@@ -1,595 +1,728 @@
 'use client'
 
-import { useState } from 'react'
-import Link from 'next/link'
+import { useState, useEffect } from 'react'
+import { supabase } from '@/lib/supabase'
 import Sidebar from '@/app/components/Sidebar'
 
-const sampleMyNumbers = [
-  { id: 1, employeeId: 1, name: '山田太郎', department: '営業部', hasMyNumber: true, registeredDate: '2020-04-15', lastAccessed: '2024-02-10', accessCount: 3 },
-  { id: 2, employeeId: 2, name: '佐藤花子', department: '人事部', hasMyNumber: true, registeredDate: '2021-06-20', lastAccessed: '2024-02-12', accessCount: 5 },
-  { id: 3, employeeId: 3, name: '鈴木一郎', department: '開発部', hasMyNumber: true, registeredDate: '2019-03-25', lastAccessed: '2024-01-28', accessCount: 2 },
-  { id: 4, employeeId: 4, name: '田中美咲', department: '経理部', hasMyNumber: false, registeredDate: null, lastAccessed: null, accessCount: 0 },
-  { id: 5, employeeId: 5, name: '高橋健太', department: '営業部', hasMyNumber: true, registeredDate: '2022-08-05', lastAccessed: '2024-02-15', accessCount: 1 },
-  { id: 6, employeeId: 6, name: '伊藤雅子', department: '人事部', hasMyNumber: false, registeredDate: null, lastAccessed: null, accessCount: 0 },
-]
+interface Employee {
+  id: number
+  name: string
+  last_name?: string
+  first_name?: string
+  email?: string
+  department?: string
+}
 
-const sampleAccessLogs = [
-  { id: 1, employeeName: '山田太郎', accessedBy: '管理者: 山田太郎', action: '閲覧', timestamp: '2024-02-15 14:30:25', ipAddress: '192.168.1.100' },
-  { id: 2, employeeName: '佐藤花子', accessedBy: '管理者: 山田太郎', action: '更新', timestamp: '2024-02-14 10:15:42', ipAddress: '192.168.1.100' },
-  { id: 3, employeeName: '鈴木一郎', accessedBy: '管理者: 人事部長', action: '閲覧', timestamp: '2024-02-13 16:20:10', ipAddress: '192.168.1.105' },
-  { id: 4, employeeName: '高橋健太', accessedBy: '管理者: 山田太郎', action: '登録', timestamp: '2024-02-12 09:45:33', ipAddress: '192.168.1.100' },
-]
+interface MyNumber {
+  id: number
+  employee_id: number
+  my_number?: string
+  identity_doc_url?: string
+  number_doc_url?: string
+  status: string
+  registered_at?: string
+}
+
+interface FamilyMember {
+  id: number
+  employee_id: number
+  relationship: string
+  last_name?: string
+  first_name?: string
+  name?: string
+  birth_date?: string
+  my_number?: string
+  identity_doc_url?: string
+  number_doc_url?: string
+  my_number_status: string
+}
+
+// ファイルアップロードフォームの型
+interface DocForm {
+  my_number: string
+  identity_doc: File | null
+  identity_doc_url: string
+  number_doc: File | null
+  number_doc_url: string
+}
 
 export default function MyNumberPage() {
+  const [employees, setEmployees] = useState<Employee[]>([])
+  const [myNumbers, setMyNumbers] = useState<MyNumber[]>([])
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([])
+  const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterStatus, setFilterStatus] = useState('すべて')
-  const [showAccessLogs, setShowAccessLogs] = useState(false)
-  const [selectedEmployee, setSelectedEmployee] = useState<any>(null)
-  const [showMyNumber, setShowMyNumber] = useState(false)
-  const [authPassword, setAuthPassword] = useState('')
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
 
-  const filteredEmployees = sampleMyNumbers.filter(emp => {
-    const matchesSearch = emp.name.includes(searchTerm) || emp.department.includes(searchTerm)
-    const matchesStatus = filterStatus === 'すべて' || 
-                         (filterStatus === '登録済み' && emp.hasMyNumber) ||
-                         (filterStatus === '未登録' && !emp.hasMyNumber)
-    return matchesSearch && matchesStatus
+  const [showRegisterModal, setShowRegisterModal] = useState(false)
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null)
+  const [regForm, setRegForm] = useState<DocForm>({ my_number: '', identity_doc: null, identity_doc_url: '', number_doc: null, number_doc_url: '' })
+  const [saving, setSaving] = useState(false)
+
+  const [showFamilyModal, setShowFamilyModal] = useState(false)
+  const [selectedFamily, setSelectedFamily] = useState<FamilyMember | null>(null)
+  const [famForm, setFamForm] = useState<DocForm>({ my_number: '', identity_doc: null, identity_doc_url: '', number_doc: null, number_doc_url: '' })
+
+  const [showPasswordModal, setShowPasswordModal] = useState(false)
+  const [passwordInput, setPasswordInput] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const [revealTarget, setRevealTarget] = useState<{ type: 'employee' | 'family'; id: number } | null>(null)
+  const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set())
+
+  const [showRequestModal, setShowRequestModal] = useState(false)
+  const [requestEmployee, setRequestEmployee] = useState<Employee | null>(null)
+  const [requestMessage, setRequestMessage] = useState('')
+  const [requestSending, setRequestSending] = useState(false)
+
+  useEffect(() => { fetchAll() }, [])
+
+  const fetchAll = async () => {
+    setLoading(true)
+    try {
+      const [{ data: emps }, { data: mns }, { data: fams }] = await Promise.all([
+        supabase.from('employees').select('id, name, last_name, first_name, email, department').eq('status', '在職').order('id'),
+        supabase.from('my_numbers').select('*'),
+        supabase.from('family_members').select('*'),
+      ])
+      setEmployees(emps || [])
+      setMyNumbers(mns || [])
+      setFamilyMembers(fams || [])
+    } catch (e) { console.error(e) }
+    finally { setLoading(false) }
+  }
+
+  const getName = (emp: Employee) =>
+    emp.last_name && emp.first_name ? `${emp.last_name} ${emp.first_name}` : emp.name
+  const getFamilyName = (f: FamilyMember) =>
+    f.last_name && f.first_name ? `${f.last_name} ${f.first_name}` : f.name || ''
+  const getMyNumber = (empId: number) => myNumbers.find(m => m.employee_id === empId)
+  const getFamilies = (empId: number) => familyMembers.filter(f => f.employee_id === empId)
+
+  const getOverallStatus = (emp: Employee) => {
+    const mn = getMyNumber(emp.id)
+    const fams = getFamilies(emp.id)
+    if (!mn || mn.status !== 'registered') return '未登録'
+    if (fams.length === 0) return '登録済み'
+    const allDone = fams.every(f => f.my_number_status === 'registered')
+    if (allDone) return '登録済み'
+    if (fams.some(f => f.my_number_status === 'registered')) return '登録中'
+    return '登録中'
+  }
+
+  const filteredEmployees = employees.filter(emp => {
+    const matchSearch = getName(emp).includes(searchTerm) || (emp.department || '').includes(searchTerm)
+    const status = getOverallStatus(emp)
+    const matchStatus = filterStatus === 'すべて' || status === filterStatus
+    return matchSearch && matchStatus
   })
 
-  const handleViewMyNumber = (employee: any) => {
-    setSelectedEmployee(employee)
-    setShowMyNumber(true)
-    setIsAuthenticated(false)
-    setAuthPassword('')
+  // ファイルアップロード
+  const uploadFile = async (file: File, path: string) => {
+    const { data, error } = await supabase.storage.from('mynumber-documents').upload(path, file, { upsert: true })
+    if (error) throw error
+    return data.path
   }
 
-  const handleAuthenticate = () => {
-    if (authPassword === 'admin') {
-      setIsAuthenticated(true)
-      alert('認証成功')
-    } else {
-      alert('パスワードが間違っています')
-    }
+  // ファイル削除（Storageから）
+  const deleteFile = async (path: string) => {
+    await supabase.storage.from('mynumber-documents').remove([path])
   }
+
+  // ファイルをクリックで閲覧
+  const handleViewDoc = async (url: string) => {
+    const { data } = await supabase.storage.from('mynumber-documents').createSignedUrl(url, 60)
+    if (data?.signedUrl) window.open(data.signedUrl, '_blank')
+    else alert('ファイルを開けませんでした')
+  }
+
+  // 本人登録モーダルを開く
+  const openRegisterModal = (emp: Employee) => {
+    const mn = getMyNumber(emp.id)
+    setSelectedEmployee(emp)
+    setRegForm({
+      my_number: mn?.my_number || '',  // 既存番号を表示
+      identity_doc: null,
+      identity_doc_url: mn?.identity_doc_url || '',
+      number_doc: null,
+      number_doc_url: mn?.number_doc_url || '',
+    })
+    setShowRegisterModal(true)
+  }
+
+  // 本人保存
+  const handleSaveEmployee = async () => {
+    if (!selectedEmployee) return
+    if (regForm.my_number && regForm.my_number.length !== 12) { alert('マイナンバーは12桁で入力してください'); return }
+    setSaving(true)
+    try {
+      let identity_doc_url = regForm.identity_doc_url
+      let number_doc_url = regForm.number_doc_url
+      if (regForm.identity_doc) identity_doc_url = await uploadFile(regForm.identity_doc, `${selectedEmployee.id}/identity_${Date.now()}`)
+      if (regForm.number_doc) number_doc_url = await uploadFile(regForm.number_doc, `${selectedEmployee.id}/number_${Date.now()}`)
+
+      const existing = getMyNumber(selectedEmployee.id)
+      // マイナンバーが入力されていれば registered、空欄なら既存ステータス維持
+      const hasNumber = !!regForm.my_number
+      const payload = {
+        employee_id: selectedEmployee.id,
+        my_number: regForm.my_number || existing?.my_number || '',
+        status: hasNumber ? 'registered' : (existing?.status || 'pending'),
+        registered_at: hasNumber ? new Date().toISOString() : existing?.registered_at,
+        updated_at: new Date().toISOString(),
+        identity_doc_url,
+        number_doc_url,
+      }
+      if (existing) {
+        await supabase.from('my_numbers').update(payload).eq('id', existing.id)
+      } else {
+        await supabase.from('my_numbers').insert(payload)
+      }
+      await fetchAll()
+      setShowRegisterModal(false)
+      alert('保存しました')
+    } catch (e) {
+      console.error(e)
+      alert('保存に失敗しました')
+    } finally { setSaving(false) }
+  }
+
+  // 本人書類削除
+  const handleDeleteEmpDoc = async (docType: 'identity' | 'number') => {
+    if (!selectedEmployee || !confirm('この書類を削除しますか？')) return
+    const mn = getMyNumber(selectedEmployee.id)
+    if (!mn) return
+    const url = docType === 'identity' ? mn.identity_doc_url : mn.number_doc_url
+    if (url) await deleteFile(url)
+    const update = docType === 'identity' ? { identity_doc_url: '' } : { number_doc_url: '' }
+    await supabase.from('my_numbers').update(update).eq('id', mn.id)
+    await fetchAll()
+    setRegForm(p => docType === 'identity' ? { ...p, identity_doc_url: '' } : { ...p, number_doc_url: '' })
+  }
+
+  // 家族登録モーダルを開く
+  const openFamilyModal = (fam: FamilyMember) => {
+    setSelectedFamily(fam)
+    setFamForm({
+      my_number: '',
+      identity_doc: null,
+      identity_doc_url: fam.identity_doc_url || '',
+      number_doc: null,
+      number_doc_url: fam.number_doc_url || '',
+    })
+    setShowFamilyModal(true)
+  }
+
+  // 家族保存
+  const handleSaveFamily = async () => {
+    if (!selectedFamily) return
+    if (!famForm.my_number || famForm.my_number.length !== 12) { alert('マイナンバーは12桁で入力してください'); return }
+    setSaving(true)
+    try {
+      let identity_doc_url = famForm.identity_doc_url
+      let number_doc_url = famForm.number_doc_url
+      if (famForm.identity_doc) identity_doc_url = await uploadFile(famForm.identity_doc, `family_${selectedFamily.id}/identity_${Date.now()}`)
+      if (famForm.number_doc) number_doc_url = await uploadFile(famForm.number_doc, `family_${selectedFamily.id}/number_${Date.now()}`)
+      await supabase.from('family_members').update({
+        my_number: famForm.my_number,
+        my_number_status: 'registered',
+        identity_doc_url,
+        number_doc_url,
+        updated_at: new Date().toISOString(),
+      }).eq('id', selectedFamily.id)
+      await fetchAll()
+      setShowFamilyModal(false)
+      alert('保存しました')
+    } catch (e) {
+      console.error(e)
+      alert('保存に失敗しました')
+    } finally { setSaving(false) }
+  }
+
+  // 家族書類削除
+  const handleDeleteFamDoc = async (docType: 'identity' | 'number') => {
+    if (!selectedFamily || !confirm('この書類を削除しますか？')) return
+    const url = docType === 'identity' ? selectedFamily.identity_doc_url : selectedFamily.number_doc_url
+    if (url) await deleteFile(url)
+    const update = docType === 'identity' ? { identity_doc_url: '' } : { number_doc_url: '' }
+    await supabase.from('family_members').update(update).eq('id', selectedFamily.id)
+    await fetchAll()
+    setFamForm(p => docType === 'identity' ? { ...p, identity_doc_url: '' } : { ...p, number_doc_url: '' })
+  }
+
+  // パスワード確認
+  const handleReveal = (type: 'employee' | 'family', id: number) => {
+    setRevealTarget({ type, id })
+    setPasswordInput('')
+    setPasswordError('')
+    setShowPasswordModal(true)
+  }
+
+  const handlePasswordSubmit = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user?.email) { setPasswordError('ユーザー情報が取得できません'); return }
+      const { error } = await supabase.auth.signInWithPassword({ email: user.email, password: passwordInput })
+      if (error) { setPasswordError('パスワードが正しくありません'); return }
+      if (revealTarget) {
+        const key = `${revealTarget.type}_${revealTarget.id}`
+        setRevealedIds(prev => new Set([...prev, key]))
+      }
+      setShowPasswordModal(false)
+      setPasswordInput('')
+    } catch { setPasswordError('認証に失敗しました') }
+  }
+
+  const isRevealed = (type: 'employee' | 'family', id: number) => revealedIds.has(`${type}_${id}`)
+
+  // 提出依頼
+  const openRequestModal = (emp: Employee) => {
+    setRequestEmployee(emp)
+    setRequestMessage(`${getName(emp)}様\n\nお世話になっております。\nマイナンバーの提出をお願いいたします。\n\n提出期限：\n\nご不明な点がございましたらご連絡ください。`)
+    setShowRequestModal(true)
+  }
+
+  const handleSendRequest = async () => {
+    if (!requestEmployee) return
+    setRequestSending(true)
+    try {
+      await supabase.from('my_number_requests').insert({ employee_id: requestEmployee.id, status: 'pending' })
+      setShowRequestModal(false)
+      alert(`${getName(requestEmployee)}さんに提出依頼を送信しました`)
+    } catch { alert('送信に失敗しました') }
+    finally { setRequestSending(false) }
+  }
+
+  const registeredCount = employees.filter(e => getMyNumber(e.id)?.status === 'registered').length
+  const inProgressCount = employees.filter(e => getOverallStatus(e) === '登録中').length
+  const unregisteredCount = employees.filter(e => getOverallStatus(e) === '未登録').length
+  const sc = (s: string) => s === '登録済み' ? { bg: '#d1fae5', color: '#065f46' } : s === '登録中' ? { bg: '#fef3c7', color: '#92400e' } : { bg: '#fee2e2', color: '#991b1b' }
+
+  // 書類フォームUI（共通）
+  const DocUploadField = ({
+    label, desc, file, fileUrl, onFile, onView, onDelete
+  }: {
+    label: string, desc: string,
+    file: File | null, fileUrl: string,
+    onFile: (f: File | null) => void,
+    onView: () => void,
+    onDelete: () => void
+  }) => (
+    <div style={{ background: '#f9fafb', borderRadius: '1.5rem', padding: '2rem' }}>
+      <label style={{ display: 'block', fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.5rem', color: '#333' }}>{label}</label>
+      <p style={{ fontSize: '1.3rem', color: '#666', marginBottom: '1.5rem' }}>{desc}</p>
+
+      {/* 既存ファイル表示 */}
+      {fileUrl && !file && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', background: '#ecfdf5', borderRadius: '0.8rem', marginBottom: '1rem' }}>
+          <span style={{ fontSize: '1.3rem', color: '#065f46', flex: 1 }}>📎 アップロード済み</span>
+          <button onClick={onView}
+            style={{ padding: '0.5rem 1rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer' }}>
+            👁 閲覧
+          </button>
+          <button onClick={onDelete}
+            style={{ padding: '0.5rem 1rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer' }}>
+            🗑 削除
+          </button>
+        </div>
+      )}
+
+      {/* 新規ファイル選択 */}
+      {file ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', background: '#eff6ff', borderRadius: '0.8rem' }}>
+          <span style={{ fontSize: '1.3rem', color: '#1d4ed8', flex: 1 }}>✅ {file.name}</span>
+          <button onClick={() => onFile(null)}
+            style={{ padding: '0.5rem 1rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer' }}>
+            ✕ 取消
+          </button>
+        </div>
+      ) : (
+        <label style={{ display: 'block', padding: '1.2rem', border: '2px dashed #d1d5db', borderRadius: '0.8rem', textAlign: 'center', cursor: 'pointer', fontSize: '1.3rem', color: '#6b7280' }}>
+          📁 ファイルを選択（PDF・画像）
+          <input type="file" accept="image/*,application/pdf" style={{ display: 'none' }}
+            onChange={e => onFile(e.target.files?.[0] || null)} />
+        </label>
+      )}
+    </div>
+  )
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
       <Sidebar />
-
-      <div style={{ flex: 1, padding: '3rem' }}>
-        <div style={{
-          background: 'white',
-          padding: '2rem 3rem',
-          borderRadius: '2rem',
-          marginBottom: '3rem',
-          boxShadow: '0 2px 10px rgba(0, 0, 0, 0.05)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}>
-          <div>
-            <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333' }}>🔒 マイナンバー管理</h1>
-            <p style={{ fontSize: '1.4rem', color: '#ef4444', marginTop: '0.5rem', fontWeight: 600 }}>
-              ⚠️ 特定個人情報 - 取扱注意
-            </p>
-          </div>
-          <Link href="/dashboard" style={{
-            padding: '1rem 2rem',
-            background: '#e5e7eb',
-            color: '#333',
-            borderRadius: '1rem',
-            textDecoration: 'none',
-            fontSize: '1.4rem',
-            fontWeight: 'bold',
-          }}>← 戻る</Link>
+      <div style={{ flex: 1, padding: '3rem', minWidth: 0 }}>
+        {/* ヘッダー */}
+        <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+          <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333' }}>🔒 マイナンバー管理</h1>
+          <p style={{ fontSize: '1.4rem', color: '#ef4444', marginTop: '0.5rem' }}>⚠️ 特定個人情報 - 取扱注意</p>
         </div>
 
-        <div style={{
-          background: '#fef2f2',
-          border: '2px solid #ef4444',
-          padding: '2rem',
-          borderRadius: '1.5rem',
-          marginBottom: '3rem',
-        }}>
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'start' }}>
-            <span style={{ fontSize: '2.5rem' }}>⚠️</span>
-            <div>
-              <h3 style={{ fontSize: '1.8rem', fontWeight: 'bold', color: '#991b1b', marginBottom: '1rem' }}>
-                セキュリティ上の注意事項
-              </h3>
-              <ul style={{ fontSize: '1.4rem', color: '#7f1d1d', lineHeight: '2', paddingLeft: '2rem' }}>
-                <li>マイナンバーは特定個人情報として厳格に管理されています</li>
-                <li>閲覧・更新はすべてアクセスログに記録されます</li>
-                <li>不正アクセスは法的責任を問われる可能性があります</li>
-                <li>必要最小限の範囲でのみ取り扱ってください</li>
-              </ul>
-            </div>
-          </div>
+        {/* 注意事項 */}
+        <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '1.5rem', padding: '2rem', marginBottom: '3rem' }}>
+          <p style={{ fontSize: '1.4rem', color: '#991b1b', fontWeight: 600 }}>⚠️ セキュリティ上の注意事項</p>
+          <ul style={{ fontSize: '1.3rem', color: '#7f1d1d', marginTop: '0.5rem', paddingLeft: '2rem' }}>
+            <li>マイナンバーは特定個人情報として厳格に管理されています</li>
+            <li>閲覧・更新はすべてアクセスログに記録されます</li>
+            <li>必要最小限の範囲でのみ取り扱ってください</li>
+          </ul>
         </div>
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: '2rem',
-          marginBottom: '3rem',
-        }}>
-          <StatCard icon="👥" title="総従業員数" value={sampleMyNumbers.length} color="#667eea" />
-          <StatCard icon="✅" title="登録済み" value={sampleMyNumbers.filter(e => e.hasMyNumber).length} color="#10b981" />
-          <StatCard icon="❌" title="未登録" value={sampleMyNumbers.filter(e => !e.hasMyNumber).length} color="#ef4444" />
-          <StatCard icon="📊" title="登録率" value={`${Math.round((sampleMyNumbers.filter(e => e.hasMyNumber).length / sampleMyNumbers.length) * 100)}%`} color="#f59e0b" />
+        {/* 統計 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '2rem', marginBottom: '3rem' }}>
+          {[
+            { icon: '👥', label: '総従業員数', value: employees.length, color: '#667eea' },
+            { icon: '✅', label: '登録済み', value: registeredCount, color: '#10b981' },
+            { icon: '🔄', label: '登録中', value: inProgressCount, color: '#f59e0b' },
+            { icon: '❌', label: '未登録', value: unregisteredCount, color: '#ef4444' },
+          ].map(s => (
+            <div key={s.label} style={{ background: 'white', padding: '2rem', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', textAlign: 'center' }}>
+              <div style={{ fontSize: '2.5rem' }}>{s.icon}</div>
+              <div style={{ fontSize: '1.3rem', color: '#999', fontWeight: 600, margin: '0.5rem 0' }}>{s.label}</div>
+              <div style={{ fontSize: '2.8rem', fontWeight: 900, color: s.color }}>{s.value}</div>
+            </div>
+          ))}
         </div>
 
-        <div style={{
-          background: 'white',
-          padding: '2.5rem',
-          borderRadius: '2rem',
-          marginBottom: '2rem',
-          boxShadow: '0 2px 10px rgba(0, 0, 0, 0.05)',
-        }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '2fr 1fr auto',
-            gap: '1.5rem',
-            alignItems: 'end',
-          }}>
-            <div>
-              <label style={{
-                display: 'block',
-                fontSize: '1.4rem',
-                fontWeight: 600,
-                color: '#666',
-                marginBottom: '0.8rem',
-              }}>検索</label>
-              <input
-                type="text"
-                placeholder="従業員名または部署で検索"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '1.2rem 1.5rem',
-                  fontSize: '1.6rem',
-                  border: '2px solid #e5e7eb',
-                  borderRadius: '1rem',
-                  outline: 'none',
-                }}
-              />
-            </div>
-
-            <div>
-              <label style={{
-                display: 'block',
-                fontSize: '1.4rem',
-                fontWeight: 600,
-                color: '#666',
-                marginBottom: '0.8rem',
-              }}>ステータス</label>
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '1.2rem 1.5rem',
-                  fontSize: '1.6rem',
-                  border: '2px solid #e5e7eb',
-                  borderRadius: '1rem',
-                  outline: 'none',
-                  cursor: 'pointer',
-                }}
-              >
-                <option>すべて</option>
-                <option>登録済み</option>
-                <option>未登録</option>
-              </select>
-            </div>
-
-            <button
-              onClick={() => setShowAccessLogs(true)}
-              style={{
-                padding: '1.2rem 2.5rem',
-                background: '#3b82f6',
-                color: 'white',
-                border: 'none',
-                borderRadius: '1rem',
-                fontSize: '1.6rem',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              📋 アクセスログ
-            </button>
-          </div>
+        {/* 検索・フィルタ */}
+        <div style={{ background: 'white', padding: '2rem', borderRadius: '1.5rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', gap: '1.5rem' }}>
+          <input type="text" placeholder="従業員名または部署で検索" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
+            style={{ flex: 1, padding: '1.2rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none' }} />
+          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
+            style={{ padding: '1.2rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', cursor: 'pointer' }}>
+            <option>すべて</option><option>登録済み</option><option>登録中</option><option>未登録</option>
+          </select>
         </div>
 
-        <div style={{
-          background: 'white',
-          borderRadius: '2rem',
-          boxShadow: '0 2px 10px rgba(0, 0, 0, 0.05)',
-          overflow: 'auto',
-        }}>
-          <table style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            minWidth: '1000px',
-          }}>
-            <thead>
-              <tr style={{
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                color: 'white',
-              }}>
-                <th style={tableHeaderStyle}>ID</th>
-                <th style={tableHeaderStyle}>氏名</th>
-                <th style={tableHeaderStyle}>部署</th>
-                <th style={tableHeaderStyle}>マイナンバー</th>
-                <th style={tableHeaderStyle}>登録日</th>
-                <th style={tableHeaderStyle}>最終アクセス</th>
-                <th style={tableHeaderStyle}>アクセス回数</th>
-                <th style={tableHeaderStyle}>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredEmployees.map((employee, index) => (
-                <tr
-                  key={employee.id}
-                  style={{
-                    background: index % 2 === 0 ? '#f9fafb' : 'white',
-                  }}
-                >
-                  <td style={tableCellStyle}>{employee.employeeId}</td>
-                  <td style={{...tableCellStyle, fontWeight: 'bold', color: '#667eea'}}>{employee.name}</td>
-                  <td style={tableCellStyle}>{employee.department}</td>
-                  <td style={tableCellStyle}>
-                    {employee.hasMyNumber ? (
-                      <span style={{
-                        padding: '0.5rem 1rem',
-                        background: '#f3f4f6',
-                        color: '#666',
-                        borderRadius: '0.5rem',
-                        fontSize: '1.3rem',
-                        fontFamily: 'monospace',
-                      }}>
-                        ●●●●-●●●●-●●●●
-                      </span>
-                    ) : (
-                      <span style={{ color: '#ef4444', fontWeight: 'bold' }}>未登録</span>
-                    )}
-                  </td>
-                  <td style={tableCellStyle}>{employee.registeredDate || '-'}</td>
-                  <td style={tableCellStyle}>{employee.lastAccessed || '-'}</td>
-                  <td style={tableCellStyle}>{employee.accessCount}</td>
-                  <td style={tableCellStyle}>
-                    <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'center' }}>
-                      {employee.hasMyNumber ? (
-                        <button 
-                          onClick={() => handleViewMyNumber(employee)}
-                          style={{
-                            padding: '0.8rem 1.5rem',
-                            background: '#3b82f6',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: '0.8rem',
-                            fontSize: '1.3rem',
-                            cursor: 'pointer',
-                            fontWeight: 'bold',
-                          }}
-                        >
-                          👁️ 表示
-                        </button>
-                      ) : (
-                        <button style={{
-                          padding: '0.8rem 1.5rem',
-                          background: '#667eea',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '0.8rem',
-                          fontSize: '1.3rem',
-                          cursor: 'pointer',
-                          fontWeight: 'bold',
-                        }}>
-                          ➕ 登録
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        {/* 一覧 */}
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '5rem', color: '#999', fontSize: '1.8rem' }}>読み込み中...</div>
+        ) : filteredEmployees.map(emp => {
+          const mn = getMyNumber(emp.id)
+          const isReg = mn?.status === 'registered'
+          const fams = getFamilies(emp.id)
+          const overall = getOverallStatus(emp)
+          const { bg, color } = sc(overall)
 
-      {showMyNumber && selectedEmployee && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.7)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-        }}
-        onClick={() => setShowMyNumber(false)}>
-          <div style={{
-            background: 'white',
-            padding: '3rem',
-            borderRadius: '2rem',
-            maxWidth: '600px',
-            width: '90%',
-            border: '3px solid #ef4444',
-          }}
-          onClick={(e) => e.stopPropagation()}>
-            <h2 style={{
-              fontSize: '2.5rem',
-              fontWeight: 900,
-              marginBottom: '2rem',
-              color: '#333',
-            }}>
-              🔒 マイナンバー表示
-            </h2>
-
-            <div style={{
-              background: '#fef2f2',
-              padding: '1.5rem',
-              borderRadius: '1rem',
-              marginBottom: '2rem',
-              border: '2px solid #fca5a5',
-            }}>
-              <p style={{ fontSize: '1.4rem', color: '#991b1b', fontWeight: 600 }}>
-                ⚠️ この操作はアクセスログに記録されます
-              </p>
-            </div>
-
-            <div style={{ marginBottom: '2rem' }}>
-              <p style={{ fontSize: '1.6rem', color: '#666', marginBottom: '0.5rem' }}>
-                <strong>対象者:</strong> {selectedEmployee.name}
-              </p>
-              <p style={{ fontSize: '1.6rem', color: '#666' }}>
-                <strong>部署:</strong> {selectedEmployee.department}
-              </p>
-            </div>
-
-            {!isAuthenticated ? (
-              <div>
-                <label style={{
-                  display: 'block',
-                  fontSize: '1.6rem',
-                  fontWeight: 600,
-                  color: '#333',
-                  marginBottom: '1rem',
-                }}>
-                  管理者パスワードを入力してください
-                </label>
-                <input
-                  type="password"
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder="パスワード（デモ: admin）"
-                  style={{
-                    width: '100%',
-                    padding: '1.2rem 1.5rem',
-                    fontSize: '1.6rem',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '1rem',
-                    outline: 'none',
-                    marginBottom: '1.5rem',
-                  }}
-                />
+          return (
+            <div key={emp.id} style={{ background: 'white', borderRadius: '1.5rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+              {/* 従業員ヘッダー */}
+              <div style={{ padding: '2rem 2.5rem', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                  <div style={{ width: '5rem', height: '5rem', borderRadius: '50%', background: 'linear-gradient(135deg, #667eea, #764ba2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '2rem', fontWeight: 900 }}>
+                    {getName(emp).charAt(0)}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#333' }}>{getName(emp)}</div>
+                    <div style={{ fontSize: '1.3rem', color: '#999' }}>{emp.department || '部署未設定'}</div>
+                  </div>
+                  <span style={{ padding: '0.5rem 1.5rem', background: bg, color, borderRadius: '2rem', fontSize: '1.3rem', fontWeight: 700 }}>{overall}</span>
+                </div>
                 <div style={{ display: 'flex', gap: '1rem' }}>
-                  <button
-                    onClick={handleAuthenticate}
-                    style={{
-                      flex: 1,
-                      padding: '1.2rem',
-                      background: '#667eea',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '1rem',
-                      fontSize: '1.6rem',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    認証
+                  <button onClick={() => openRegisterModal(emp)}
+                    style={{ padding: '0.8rem 1.8rem', background: isReg ? '#667eea' : '#10b981', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', cursor: 'pointer', fontWeight: 700 }}>
+                    {isReg ? '✏️ 編集' : '📝 登録'}
                   </button>
-                  <button
-                    onClick={() => setShowMyNumber(false)}
-                    style={{
-                      flex: 1,
-                      padding: '1.2rem',
-                      background: '#e5e7eb',
-                      color: '#333',
-                      border: 'none',
-                      borderRadius: '1rem',
-                      fontSize: '1.6rem',
-                      fontWeight: 'bold',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    キャンセル
-                  </button>
+                  {!isReg && (
+                    <button onClick={() => openRequestModal(emp)}
+                      style={{ padding: '0.8rem 1.8rem', background: '#f59e0b', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', cursor: 'pointer', fontWeight: 700 }}>
+                      📨 提出依頼
+                    </button>
+                  )}
                 </div>
               </div>
-            ) : (
-              <div>
-                <div style={{
-                  background: '#f0fdf4',
-                  padding: '2rem',
-                  borderRadius: '1rem',
-                  marginBottom: '2rem',
-                  border: '2px solid #86efac',
-                }}>
-                  <p style={{ fontSize: '1.4rem', color: '#166534', marginBottom: '1rem', fontWeight: 600 }}>
-                    マイナンバー:
-                  </p>
-                  <p style={{
-                    fontSize: '2.5rem',
-                    color: '#059669',
-                    fontWeight: 'bold',
-                    fontFamily: 'monospace',
-                    letterSpacing: '0.2rem',
-                  }}>
-                    1234-5678-9012
-                  </p>
+
+              {/* テーブルヘッダー */}
+              <div style={{ padding: '0.8rem 2.5rem', background: '#f8fafc', display: 'grid', gridTemplateColumns: '2fr 2fr 1fr 1fr 1fr', gap: '1rem', borderBottom: '1px solid #f3f4f6' }}>
+                {['対象者', 'マイナンバー', '身元確認書類', '番号確認書類', 'ステータス'].map(h => (
+                  <span key={h} style={{ fontSize: '1.2rem', color: '#999', fontWeight: 700 }}>{h}</span>
+                ))}
+              </div>
+
+              {/* 本人行 */}
+              <div style={{ padding: '1.5rem 2.5rem', borderBottom: fams.length > 0 ? '1px solid #f3f4f6' : 'none', display: 'grid', gridTemplateColumns: '2fr 2fr 1fr 1fr 1fr', gap: '1rem', alignItems: 'center' }}>
+                <div style={{ fontSize: '1.4rem', color: '#555', fontWeight: 600 }}>👤 本人</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+                  {isReg ? (
+                    <>
+                      <span style={{ fontFamily: 'monospace', fontSize: '1.4rem' }}>
+                        {isRevealed('employee', emp.id) ? mn?.my_number : '●●●● ●●●● ●●●●'}
+                      </span>
+                      <button onClick={() => isRevealed('employee', emp.id)
+                        ? setRevealedIds(prev => { const s = new Set(prev); s.delete(`employee_${emp.id}`); return s })
+                        : handleReveal('employee', emp.id)}
+                        style={{ padding: '0.3rem 0.8rem', background: '#667eea', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.1rem', cursor: 'pointer' }}>
+                        {isRevealed('employee', emp.id) ? '隠す' : '表示'}
+                      </button>
+                    </>
+                  ) : <span style={{ color: '#ccc', fontSize: '1.4rem' }}>未登録</span>}
                 </div>
-                <button
-                  onClick={() => setShowMyNumber(false)}
-                  style={{
-                    width: '100%',
-                    padding: '1.2rem',
-                    background: '#667eea',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '1rem',
-                    fontSize: '1.6rem',
-                    fontWeight: 'bold',
-                    cursor: 'pointer',
-                  }}
-                >
-                  閉じる
+                <div>
+                  {mn?.identity_doc_url
+                    ? <button onClick={() => handleViewDoc(mn.identity_doc_url!)} style={{ padding: '0.4rem 0.8rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer' }}>👁 確認</button>
+                    : <span style={{ color: '#ccc', fontSize: '1.3rem' }}>なし</span>}
+                </div>
+                <div>
+                  {mn?.number_doc_url
+                    ? <button onClick={() => handleViewDoc(mn.number_doc_url!)} style={{ padding: '0.4rem 0.8rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer' }}>👁 確認</button>
+                    : <span style={{ color: '#ccc', fontSize: '1.3rem' }}>なし</span>}
+                </div>
+                <div>
+                  <span style={{ padding: '0.4rem 1rem', background: isReg ? '#d1fae5' : '#fee2e2', color: isReg ? '#065f46' : '#991b1b', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 700 }}>
+                    {isReg ? '登録済み' : '未登録'}
+                  </span>
+                </div>
+              </div>
+
+              {/* 家族行 */}
+              {fams.map(fam => {
+                const famReg = fam.my_number_status === 'registered'
+                const fsc = sc(famReg ? '登録済み' : '未登録')
+                return (
+                  <div key={fam.id} style={{ padding: '1.5rem 2.5rem', borderBottom: '1px solid #f3f4f6', display: 'grid', gridTemplateColumns: '2fr 2fr 1fr 1fr 1fr', gap: '1rem', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+                      <span style={{ fontSize: '1.2rem', color: '#bbb' }}>└</span>
+                      <span style={{ fontSize: '1.3rem', color: '#999' }}>{fam.relationship}</span>
+                      <span style={{ fontSize: '1.4rem', color: '#555', fontWeight: 600 }}>{getFamilyName(fam)}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+                      {famReg ? (
+                        <>
+                          <span style={{ fontFamily: 'monospace', fontSize: '1.4rem' }}>
+                            {isRevealed('family', fam.id) ? fam.my_number : '●●●● ●●●● ●●●●'}
+                          </span>
+                          <button onClick={() => isRevealed('family', fam.id)
+                            ? setRevealedIds(prev => { const s = new Set(prev); s.delete(`family_${fam.id}`); return s })
+                            : handleReveal('family', fam.id)}
+                            style={{ padding: '0.3rem 0.8rem', background: '#667eea', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.1rem', cursor: 'pointer' }}>
+                            {isRevealed('family', fam.id) ? '隠す' : '表示'}
+                          </button>
+                        </>
+                      ) : <span style={{ color: '#ccc', fontSize: '1.4rem' }}>未登録</span>}
+                    </div>
+                    <div>
+                      {fam.identity_doc_url
+                        ? <button onClick={() => handleViewDoc(fam.identity_doc_url!)} style={{ padding: '0.4rem 0.8rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer' }}>👁 確認</button>
+                        : <span style={{ color: '#ccc', fontSize: '1.3rem' }}>なし</span>}
+                    </div>
+                    <div>
+                      {fam.number_doc_url
+                        ? <button onClick={() => handleViewDoc(fam.number_doc_url!)} style={{ padding: '0.4rem 0.8rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer' }}>👁 確認</button>
+                        : <span style={{ color: '#ccc', fontSize: '1.3rem' }}>なし</span>}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+                      <span style={{ padding: '0.4rem 1rem', background: fsc.bg, color: fsc.color, borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 700 }}>
+                        {famReg ? '登録済み' : '未登録'}
+                      </span>
+                      <button onClick={() => openFamilyModal(fam)}
+                        style={{ padding: '0.4rem 0.8rem', background: famReg ? '#667eea' : '#10b981', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 700 }}>
+                        {famReg ? '編集' : '登録'}
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* ====== 本人登録・編集モーダル（全画面） ====== */}
+      {showRegisterModal && selectedEmployee && (
+        <div style={{ position: 'fixed', inset: 0, background: 'white', zIndex: 1000, overflowY: 'auto' }}>
+          <div style={{ maxWidth: '800px', margin: '0 auto', padding: '4rem 3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3rem' }}>
+              <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#333' }}>
+                🔒 マイナンバー登録 - {getName(selectedEmployee)}
+              </h1>
+              <button onClick={() => setShowRegisterModal(false)}
+                style={{ padding: '1rem 2rem', background: '#e5e7eb', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', cursor: 'pointer' }}>✕ 閉じる</button>
+            </div>
+
+            <div style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: '1.5rem', padding: '1.5rem 2rem', marginBottom: '3rem' }}>
+              <p style={{ fontSize: '1.4rem', color: '#991b1b', fontWeight: 600 }}>⚠️ 特定個人情報 - この情報は厳重に管理されます</p>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3rem' }}>
+              <div style={{ background: '#f9fafb', borderRadius: '1.5rem', padding: '2rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div><span style={{ fontSize: '1.3rem', color: '#999' }}>氏名</span><div style={{ fontSize: '1.6rem', fontWeight: 600 }}>{getName(selectedEmployee)}</div></div>
+                <div><span style={{ fontSize: '1.3rem', color: '#999' }}>部署</span><div style={{ fontSize: '1.6rem', fontWeight: 600 }}>{selectedEmployee.department || '-'}</div></div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '1.6rem', fontWeight: 700, marginBottom: '1rem', color: '#333' }}>
+                  マイナンバー（12桁）
+                  <span style={{ fontSize: '1.3rem', color: '#999', fontWeight: 400, marginLeft: '1rem' }}>※空欄の場合は番号を変更しません</span>
+                </label>
+                <input type="text" maxLength={12} value={regForm.my_number}
+                  onChange={e => setRegForm(p => ({ ...p, my_number: e.target.value.replace(/\D/g, '') }))}
+                  placeholder="123456789012"
+                  style={{ width: '100%', padding: '1.5rem', fontSize: '2rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', fontFamily: 'monospace', boxSizing: 'border-box', letterSpacing: '0.2em' }} />
+                <p style={{ fontSize: '1.3rem', color: regForm.my_number.length === 12 ? '#10b981' : '#999', marginTop: '0.5rem' }}>
+                  {regForm.my_number.length}/12桁 {regForm.my_number.length === 12 && '✅'}
+                </p>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+                <DocUploadField
+                  label="📄 身元確認書類"
+                  desc="運転免許証・パスポート・健康保険証など"
+                  file={regForm.identity_doc}
+                  fileUrl={regForm.identity_doc_url}
+                  onFile={f => setRegForm(p => ({ ...p, identity_doc: f }))}
+                  onView={() => handleViewDoc(regForm.identity_doc_url)}
+                  onDelete={() => handleDeleteEmpDoc('identity')}
+                />
+                <DocUploadField
+                  label="🔢 番号確認書類"
+                  desc="マイナンバーカード・通知カードなど"
+                  file={regForm.number_doc}
+                  fileUrl={regForm.number_doc_url}
+                  onFile={f => setRegForm(p => ({ ...p, number_doc: f }))}
+                  onView={() => handleViewDoc(regForm.number_doc_url)}
+                  onDelete={() => handleDeleteEmpDoc('number')}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '1.5rem' }}>
+                <button onClick={handleSaveEmployee} disabled={saving}
+                  style={{ flex: 1, padding: '1.8rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1.2rem', fontSize: '1.8rem', fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
+                  {saving ? '保存中...' : '💾 保存する'}
+                </button>
+                <button onClick={() => setShowRegisterModal(false)}
+                  style={{ padding: '1.8rem 3rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1.2rem', fontSize: '1.8rem', fontWeight: 700, cursor: 'pointer' }}>
+                  キャンセル
                 </button>
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}
 
-      {showAccessLogs && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-        }}
-        onClick={() => setShowAccessLogs(false)}>
-          <div style={{
-            background: 'white',
-            padding: '3rem',
-            borderRadius: '2rem',
-            maxWidth: '900px',
-            width: '90%',
-            maxHeight: '80vh',
-            overflow: 'auto',
-          }}
-          onClick={(e) => e.stopPropagation()}>
-            <h2 style={{
-              fontSize: '2.5rem',
-              fontWeight: 900,
-              marginBottom: '2rem',
-              color: '#333',
-            }}>
-              📋 アクセスログ
-            </h2>
-
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem',
-            }}>
-              {sampleAccessLogs.map(log => (
-                <div
-                  key={log.id}
-                  style={{
-                    padding: '1.5rem',
-                    background: '#f9fafb',
-                    borderRadius: '1rem',
-                    border: '1px solid #e5e7eb',
-                  }}
-                >
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    marginBottom: '0.8rem',
-                  }}>
-                    <span style={{
-                      fontSize: '1.6rem',
-                      fontWeight: 'bold',
-                      color: '#333',
-                    }}>
-                      {log.employeeName}
-                    </span>
-                    <span style={{
-                      padding: '0.4rem 1rem',
-                      background: log.action === '登録' ? '#dbeafe' : log.action === '更新' ? '#fef3c7' : '#f3f4f6',
-                      color: log.action === '登録' ? '#1e40af' : log.action === '更新' ? '#92400e' : '#374151',
-                      borderRadius: '0.6rem',
-                      fontSize: '1.2rem',
-                      fontWeight: 'bold',
-                    }}>
-                      {log.action}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '1.4rem', color: '#666' }}>
-                    <p>👤 操作者: {log.accessedBy}</p>
-                    <p>🕐 日時: {log.timestamp}</p>
-                    <p>🌐 IPアドレス: {log.ipAddress}</p>
-                  </div>
-                </div>
-              ))}
+      {/* ====== 家族登録・編集モーダル（全画面） ====== */}
+      {showFamilyModal && selectedFamily && (
+        <div style={{ position: 'fixed', inset: 0, background: 'white', zIndex: 1000, overflowY: 'auto' }}>
+          <div style={{ maxWidth: '800px', margin: '0 auto', padding: '4rem 3rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3rem' }}>
+              <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#333' }}>
+                🔒 マイナンバー登録 - {selectedFamily.relationship}：{getFamilyName(selectedFamily)}
+              </h1>
+              <button onClick={() => setShowFamilyModal(false)}
+                style={{ padding: '1rem 2rem', background: '#e5e7eb', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', cursor: 'pointer' }}>✕ 閉じる</button>
             </div>
 
-            <button
-              onClick={() => setShowAccessLogs(false)}
-              style={{
-                width: '100%',
-                marginTop: '2rem',
-                padding: '1rem 2rem',
-                background: '#667eea',
-                color: 'white',
-                border: 'none',
-                borderRadius: '1rem',
-                fontSize: '1.6rem',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-              }}
-            >
-              閉じる
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '1.6rem', fontWeight: 700, marginBottom: '1rem' }}>
+                  マイナンバー（12桁） <span style={{ color: '#ef4444' }}>*</span>
+                </label>
+                <input type="text" maxLength={12} value={famForm.my_number}
+                  onChange={e => setFamForm(p => ({ ...p, my_number: e.target.value.replace(/\D/g, '') }))}
+                  placeholder="123456789012"
+                  style={{ width: '100%', padding: '1.5rem', fontSize: '2rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', fontFamily: 'monospace', boxSizing: 'border-box', letterSpacing: '0.2em' }} />
+                <p style={{ fontSize: '1.3rem', color: famForm.my_number.length === 12 ? '#10b981' : '#999', marginTop: '0.5rem' }}>
+                  {famForm.my_number.length}/12桁 {famForm.my_number.length === 12 && '✅'}
+                </p>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+                <DocUploadField
+                  label="📄 身元確認書類"
+                  desc="運転免許証・パスポート・健康保険証など"
+                  file={famForm.identity_doc}
+                  fileUrl={famForm.identity_doc_url}
+                  onFile={f => setFamForm(p => ({ ...p, identity_doc: f }))}
+                  onView={() => handleViewDoc(famForm.identity_doc_url)}
+                  onDelete={() => handleDeleteFamDoc('identity')}
+                />
+                <DocUploadField
+                  label="🔢 番号確認書類"
+                  desc="マイナンバーカード・通知カードなど"
+                  file={famForm.number_doc}
+                  fileUrl={famForm.number_doc_url}
+                  onFile={f => setFamForm(p => ({ ...p, number_doc: f }))}
+                  onView={() => handleViewDoc(famForm.number_doc_url)}
+                  onDelete={() => handleDeleteFamDoc('number')}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '1.5rem' }}>
+                <button onClick={handleSaveFamily} disabled={saving}
+                  style={{ flex: 1, padding: '1.8rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1.2rem', fontSize: '1.8rem', fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
+                  {saving ? '保存中...' : '💾 保存する'}
+                </button>
+                <button onClick={() => setShowFamilyModal(false)}
+                  style={{ padding: '1.8rem 3rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1.2rem', fontSize: '1.8rem', fontWeight: 700, cursor: 'pointer' }}>
+                  キャンセル
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ====== パスワード確認モーダル ====== */}
+      {showPasswordModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 }}>
+          <div style={{ background: 'white', borderRadius: '2rem', padding: '3rem', width: '90%', maxWidth: '420px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+            <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+              <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>🔐</div>
+              <h2 style={{ fontSize: '2rem', fontWeight: 900, color: '#333' }}>パスワード確認</h2>
+              <p style={{ fontSize: '1.4rem', color: '#666', marginTop: '0.5rem' }}>マイナンバーを表示するには管理者パスワードを入力してください</p>
+            </div>
+            <input type="password" value={passwordInput}
+              onChange={e => setPasswordInput(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handlePasswordSubmit()}
+              placeholder="パスワードを入力" autoFocus
+              style={{ width: '100%', padding: '1.5rem', fontSize: '1.6rem', border: `2px solid ${passwordError ? '#ef4444' : '#e5e7eb'}`, borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+            {passwordError && <p style={{ color: '#ef4444', fontSize: '1.3rem', marginTop: '0.5rem' }}>{passwordError}</p>}
+            <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem' }}>
+              <button onClick={handlePasswordSubmit}
+                style={{ flex: 1, padding: '1.3rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer' }}>
+                確認
+              </button>
+              <button onClick={() => setShowPasswordModal(false)}
+                style={{ flex: 1, padding: '1.3rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer' }}>
+                キャンセル
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ====== 提出依頼モーダル ====== */}
+      {showRequestModal && requestEmployee && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 }}>
+          <div style={{ background: 'white', borderRadius: '2rem', padding: '3rem', width: '90%', maxWidth: '600px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+              <h2 style={{ fontSize: '2.2rem', fontWeight: 900, color: '#333' }}>📨 提出依頼を送信</h2>
+              <button onClick={() => setShowRequestModal(false)}
+                style={{ padding: '0.8rem 1.5rem', background: '#e5e7eb', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', cursor: 'pointer' }}>✕</button>
+            </div>
+            <div style={{ background: '#f9fafb', borderRadius: '1.2rem', padding: '1.5rem 2rem', marginBottom: '2rem', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+              <div style={{ width: '4rem', height: '4rem', borderRadius: '50%', background: 'linear-gradient(135deg, #667eea, #764ba2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '1.6rem', fontWeight: 900 }}>
+                {getName(requestEmployee).charAt(0)}
+              </div>
+              <div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{getName(requestEmployee)}</div>
+                <div style={{ fontSize: '1.3rem', color: '#999' }}>{requestEmployee.email || requestEmployee.department || ''}</div>
+              </div>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '1.5rem', fontWeight: 700, marginBottom: '1rem', color: '#333' }}>メッセージ</label>
+              <textarea value={requestMessage} onChange={e => setRequestMessage(e.target.value)} rows={8}
+                style={{ width: '100%', padding: '1.5rem', fontSize: '1.4rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box', resize: 'vertical', lineHeight: 1.8 }} />
+            </div>
+            <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
+              <button onClick={handleSendRequest} disabled={requestSending}
+                style={{ flex: 1, padding: '1.5rem', background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 700, cursor: 'pointer', opacity: requestSending ? 0.6 : 1 }}>
+                {requestSending ? '送信中...' : '📨 提出依頼を送信する'}
+              </button>
+              <button onClick={() => setShowRequestModal(false)}
+                style={{ padding: '1.5rem 2.5rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 700, cursor: 'pointer' }}>
+                キャンセル
+              </button>
+            </div>
           </div>
         </div>
       )}
     </div>
   )
-}
-
-function StatCard({ icon, title, value, color }: { icon: string; title: string; value: number | string; color: string }) {
-  return (
-    <div style={{
-      background: 'white',
-      padding: '2rem',
-      borderRadius: '1.5rem',
-      boxShadow: '0 2px 10px rgba(0, 0, 0, 0.05)',
-    }}>
-      <div style={{ fontSize: '2.5rem', marginBottom: '0.8rem' }}>{icon}</div>
-      <div style={{ fontSize: '1.3rem', color: '#999', marginBottom: '0.5rem', fontWeight: 600 }}>
-        {title}
-      </div>
-      <div style={{ fontSize: '3rem', fontWeight: 900, color: color }}>
-        {value}
-      </div>
-    </div>
-  )
-}
-
-const tableHeaderStyle: React.CSSProperties = {
-  padding: '1.5rem',
-  fontSize: '1.5rem',
-  fontWeight: 'bold',
-  textAlign: 'left',
-}
-
-const tableCellStyle: React.CSSProperties = {
-  padding: '1.5rem',
-  fontSize: '1.4rem',
-  borderBottom: '1px solid #e5e7eb',
 }

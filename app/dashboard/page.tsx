@@ -82,7 +82,7 @@ export default function DashboardPage() {
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
-      <div style={{ width: isSidebarOpen ? '320px' : '80px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', transition: 'width 0.3s ease', padding: '2rem 1rem', position: 'relative', flexShrink: 0 }}>
+      <div style={{ width: isSidebarOpen ? '360px' : '80px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', transition: 'width 0.3s ease', padding: '2rem 1rem', position: 'relative', flexShrink: 0 }}>
         <div style={{ marginBottom: '3rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)' }}>
           <h2 style={{ fontSize: isSidebarOpen ? '2rem' : '1.5rem', fontWeight: 900, textAlign: 'center', transition: 'all 0.3s ease' }}>
             {isSidebarOpen ? 'HR System' : 'HR'}
@@ -91,7 +91,7 @@ export default function DashboardPage() {
         <nav>
           <MenuItem href="/dashboard" icon="🏠" label="ダッシュボード" isOpen={isSidebarOpen} />
           <MenuItem href="/dashboard/employees" icon="👥" label="従業員管理" isOpen={isSidebarOpen} />
-          <MenuItem href="/dashboard/invitations" icon="✉️" label="招待管理" isOpen={isSidebarOpen} />
+          <MenuItem href="/dashboard/invitations" icon="📨" label="招待管理" isOpen={isSidebarOpen} />
           <MenuItem href="/dashboard/documents" icon="📄" label="書類管理" isOpen={isSidebarOpen} />
           <MenuItem href="/dashboard/workflow" icon="✅" label="ワークフロー" isOpen={isSidebarOpen} />
           <MenuItem href="/dashboard/mynumber" icon="🔒" label="マイナンバー" isOpen={isSidebarOpen} />
