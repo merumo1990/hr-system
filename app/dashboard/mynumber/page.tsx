@@ -140,7 +140,7 @@ export default function MyNumberPage() {
     const mn = getMyNumber(emp.id)
     setSelectedEmployee(emp)
     setRegForm({
-      my_number: mn?.my_number || '',  // 既存番号を表示
+      my_number: mn?.my_number || '',  // 既存番号を表示（編集時）
       identity_doc: null,
       identity_doc_url: mn?.identity_doc_url || '',
       number_doc: null,
@@ -161,13 +161,14 @@ export default function MyNumberPage() {
       if (regForm.number_doc) number_doc_url = await uploadFile(regForm.number_doc, `${selectedEmployee.id}/number_${Date.now()}`)
 
       const existing = getMyNumber(selectedEmployee.id)
-      // マイナンバーが入力されていれば registered、空欄なら既存ステータス維持
-      const hasNumber = !!regForm.my_number
+      // マイナンバーが入力されていれば上書き、空欄なら削除扱い（空文字保存）
+      const newNumber = regForm.my_number  // 空欄ならそのまま空文字
+      const isRegistered = newNumber.length === 12
       const payload = {
         employee_id: selectedEmployee.id,
-        my_number: regForm.my_number || existing?.my_number || '',
-        status: hasNumber ? 'registered' : (existing?.status || 'pending'),
-        registered_at: hasNumber ? new Date().toISOString() : existing?.registered_at,
+        my_number: newNumber,
+        status: isRegistered ? 'registered' : 'pending',
+        registered_at: isRegistered ? new Date().toISOString() : null,
         updated_at: new Date().toISOString(),
         identity_doc_url,
         number_doc_url,
@@ -283,11 +284,25 @@ export default function MyNumberPage() {
 
   const handleSendRequest = async () => {
     if (!requestEmployee) return
+    if (!requestEmployee.email) { alert('この従業員にメールアドレスが登録されていません'); return }
     setRequestSending(true)
     try {
+      // メール送信
+      const res = await fetch('/api/send-mynumber-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: requestEmployee.email,
+          name: getName(requestEmployee),
+          message: requestMessage,
+        }),
+      })
+      if (!res.ok) throw new Error('メール送信失敗')
+
+      // DBに記録
       await supabase.from('my_number_requests').insert({ employee_id: requestEmployee.id, status: 'pending' })
       setShowRequestModal(false)
-      alert(`${getName(requestEmployee)}さんに提出依頼を送信しました`)
+      alert(`${getName(requestEmployee)}さんに提出依頼メールを送信しました`)
     } catch { alert('送信に失敗しました') }
     finally { setRequestSending(false) }
   }
