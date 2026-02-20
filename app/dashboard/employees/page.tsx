@@ -1,0 +1,699 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { supabase } from '@/lib/supabase'
+
+interface Employee {
+  id: number
+  name: string
+  last_name?: string
+  first_name?: string
+  email: string
+  department: string
+  department_code?: string
+  position: string
+  employment_type: string
+  location: string
+  age?: number
+  gender?: string
+  status: string
+  join_date: string
+  [key: string]: any
+}
+
+interface FormField {
+  id: number
+  field_name: string
+  field_label: string
+  field_type: string
+  options?: string
+  is_active: boolean
+  order_index: number
+}
+
+interface Column {
+  key: string
+  label: string
+  width: string
+  visible: boolean
+  filterable: boolean
+  filterValues: string[]
+}
+
+const FIXED_COLUMNS: Column[] = [
+  { key: 'id',              label: 'ID',         width: '70px',  visible: true,  filterable: false, filterValues: [] },
+  { key: 'name',            label: '名前',       width: '150px', visible: true,  filterable: false, filterValues: [] },
+  { key: 'email',           label: 'メール',     width: '200px', visible: true,  filterable: false, filterValues: [] },
+  { key: 'department',      label: '部署',       width: '120px', visible: true,  filterable: false, filterValues: [] },
+  { key: 'position',        label: '役職',       width: '100px', visible: true,  filterable: true,  filterValues: ['部長', '課長', '主任', '一般'] },
+  { key: 'employment_type', label: '雇用形態',   width: '120px', visible: true,  filterable: true,  filterValues: ['正社員', '契約社員', 'パート', 'アルバイト'] },
+  { key: 'location',        label: '勤務地',     width: '100px', visible: true,  filterable: true,  filterValues: ['東京', '大阪', '名古屋', '福岡'] },
+  { key: 'age',             label: '年齢',       width: '80px',  visible: false, filterable: false, filterValues: [] },
+  { key: 'gender',          label: '性別',       width: '80px',  visible: false, filterable: true,  filterValues: ['男性', '女性', 'その他'] },
+  { key: 'join_date',       label: '入社日',     width: '130px', visible: true,  filterable: false, filterValues: [] },
+  { key: 'status',          label: 'ステータス', width: '120px', visible: true,  filterable: true,  filterValues: ['在職', '休職', '退職'] },
+]
+
+const toWareki = (dateStr: string): string => {
+  if (!dateStr) return ''
+  const d = new Date(dateStr)
+  const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate()
+  let era = '', base = 0
+  if (y >= 2019 && (y > 2019 || m > 4)) { era = '令和'; base = 2018 }
+  else if (y >= 1989 && (y > 1989 || m > 1 || (m === 1 && day >= 8))) { era = '平成'; base = 1988 }
+  else if (y >= 1926) { era = '昭和'; base = 1925 }
+  else { era = '大正'; base = 1911 }
+  const n = y - base
+  return `${era}${n === 1 ? '元' : n}年${m}月${day}日`
+}
+
+const formatDate = (dateStr: string, mode: 'seireki' | 'wareki') => {
+  if (!dateStr) return ''
+  if (mode === 'wareki') return toWareki(dateStr)
+  const d = new Date(dateStr)
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
+}
+
+const parseOptions = (options?: string | string[]): string[] => {
+  if (!options) return []
+  if (Array.isArray(options)) return options
+  try { return JSON.parse(options) } catch { return options.split(',').map(s => s.trim()).filter(Boolean) }
+}
+
+// CSV用: BOM付きUTF-8でダウンロード
+const downloadCsv = (rows: string[][], filename: string) => {
+  const bom = '\uFEFF'
+  const content = bom + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = filename; a.click()
+  URL.revokeObjectURL(url)
+}
+
+export default function EmployeesPage() {
+  const router = useRouter()
+  const importRef = useRef<HTMLInputElement>(null)
+
+  const [employees, setEmployees] = useState<Employee[]>([])
+  const [loading, setLoading] = useState(true)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
+  const [tempFilters, setTempFilters] = useState<Record<string, string[]>>({})
+  const [showFilterModal, setShowFilterModal] = useState(false)
+  const [showColumnModal, setShowColumnModal] = useState(false)
+  const [showCsvModal, setShowCsvModal] = useState(false)
+  const [columns, setColumns] = useState<Column[]>(FIXED_COLUMNS.map(c => ({ ...c })))
+  const [sortKey, setSortKey] = useState('')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [dateMode, setDateMode] = useState<'seireki' | 'wareki'>('seireki')
+  const [importing, setImporting] = useState(false)
+  const [importResult, setImportResult] = useState<{ added: number; updated: number; errors: string[] } | null>(null)
+
+  useEffect(() => { fetchAll() }, [])
+
+  const fetchAll = async () => {
+    try {
+      setLoading(true)
+      const [empRes, fieldRes] = await Promise.all([
+        supabase.from('employees').select('*').order('id', { ascending: true }),
+        supabase.from('form_fields').select('*').eq('is_active', true).order('order_index'),
+      ])
+      if (empRes.error) throw empRes.error
+
+      const fixedKeys = FIXED_COLUMNS.map(c => c.key)
+      const customFields: FormField[] = (fieldRes.data || []).filter(
+        f => !fixedKeys.includes(f.field_name) && (f.field_type === 'select' || f.field_type === 'text')
+      )
+
+      setColumns(prev => {
+        const existingKeys = prev.map(c => c.key)
+        const newCols: Column[] = customFields
+          .filter(f => !existingKeys.includes(f.field_name))
+          .map(f => ({
+            key: f.field_name,
+            label: f.field_label,
+            width: '120px',
+            visible: false,
+            filterable: f.field_type === 'select',
+            filterValues: f.field_type === 'select' ? parseOptions(f.options) : [],
+          }))
+        return [...prev, ...newCols]
+      })
+
+      const empData: Employee[] = (empRes.data || []).map(emp => ({
+        ...emp,
+        name: emp.last_name && emp.first_name ? `${emp.last_name} ${emp.first_name}` : emp.name || '',
+      }))
+
+      if (customFields.length > 0 && empData.length > 0) {
+        const { data: customData } = await supabase
+          .from('employee_custom_data')
+          .select('employee_id, field_name, field_value')
+        for (const emp of empData) {
+          const rows = (customData || []).filter(r => r.employee_id === emp.id)
+          for (const row of rows) emp[row.field_name] = row.field_value
+        }
+      }
+
+      setEmployees(empData)
+    } catch (e) {
+      console.error('データ取得エラー:', e)
+      alert('従業員データの取得に失敗しました')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ===== CSV エクスポート =====
+  const exportCsv = (mode: 'current' | 'all') => {
+    const targetEmployees = mode === 'current' ? filteredEmployees : employees
+    const targetColumns  = mode === 'current' ? visibleColumns : columns
+
+    const header = targetColumns.map(c => c.label)
+    const rows = targetEmployees.map(emp =>
+      targetColumns.map(col =>
+        col.key === 'join_date' ? (emp[col.key] ?? '') : (emp[col.key] ?? '')
+      )
+    )
+    const date = new Date().toISOString().slice(0, 10)
+    downloadCsv([header, ...rows], `employees_${mode}_${date}.csv`)
+    setShowCsvModal(false)
+  }
+
+  // ===== CSV インポート =====
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    e.target.value = ''
+
+    setImporting(true)
+    setImportResult(null)
+
+    try {
+      const text = await file.text()
+      // BOM除去
+      const cleaned = text.replace(/^\uFEFF/, '')
+      const lines = cleaned.split(/\r?\n/).filter(l => l.trim())
+      if (lines.length < 2) { alert('データが空です'); setImporting(false); return }
+
+      // ヘッダー行をパース
+      const parseRow = (line: string) => {
+        const result: string[] = []
+        let inQ = false, cur = ''
+        for (const ch of line) {
+          if (ch === '"') { inQ = !inQ }
+          else if (ch === ',' && !inQ) { result.push(cur); cur = '' }
+          else { cur += ch }
+        }
+        result.push(cur)
+        return result
+      }
+
+      const headers = parseRow(lines[0])
+      // ラベル→keyのマッピング
+      const labelToKey: Record<string, string> = {}
+      for (const col of columns) labelToKey[col.label] = col.key
+
+      const colKeys = headers.map(h => labelToKey[h] || h)
+      const emailIdx = colKeys.indexOf('email')
+      if (emailIdx === -1) { alert('CSVに「メール」列が必要です'); setImporting(false); return }
+
+      // 既知のキー一覧（固定列 + カスタム列 + last_name/first_name）
+      const knownKeys = new Set([
+        ...columns.map(c => c.key),
+        'last_name', 'first_name', 'id', 'name',
+      ])
+      const unknownHeaders = headers.filter((h, i) => {
+        const key = colKeys[i]
+        return !knownKeys.has(key) && key !== 'id'
+      })
+      const unknownWarning = unknownHeaders.length > 0
+        ? `\n⚠️ 不明な列は無視されます: ${unknownHeaders.join('、')}`
+        : ''
+      if (unknownWarning) {
+        const ok = window.confirm(`インポートを開始します。${unknownWarning}\n\n既知の列のみインポートしますか？`)
+        if (!ok) { setImporting(false); return }
+      }
+
+      let added = 0, updated = 0
+      const errors: string[] = []
+
+      for (let i = 1; i < lines.length; i++) {
+        const vals = parseRow(lines[i])
+        if (vals.length < 2) continue
+
+        const rowData: Record<string, any> = {}
+        colKeys.forEach((key, idx) => { if (key !== 'id') rowData[key] = vals[idx] ?? '' })
+
+        const email = rowData['email']
+        if (!email) { errors.push(`行${i + 1}: メールアドレスが空です`); continue }
+
+        // last_name / first_name を name から分割
+        if (rowData['name'] && !rowData['last_name']) {
+          const parts = rowData['name'].split(' ')
+          rowData['last_name'] = parts[0] || ''
+          rowData['first_name'] = parts.slice(1).join(' ') || ''
+        }
+
+        try {
+          const { data: existing } = await supabase
+            .from('employees')
+            .select('id')
+            .eq('email', email)
+            .single()
+
+          // 固定カラムとカスタムカラムを分離
+          const fixedKeys = FIXED_COLUMNS.map(c => c.key).filter(k => k !== 'id' && k !== 'name')
+          const empRow: Record<string, any> = {}
+          const customRows: { field_name: string; field_value: string }[] = []
+
+          for (const [k, v] of Object.entries(rowData)) {
+            if (!knownKeys.has(k)) continue  // 不明な列はスキップ
+            if (fixedKeys.includes(k) || k === 'last_name' || k === 'first_name') empRow[k] = v
+            else if (k !== 'name') customRows.push({ field_name: k, field_value: String(v) })
+          }
+
+          if (existing) {
+            // 更新
+            await supabase.from('employees').update(empRow).eq('id', existing.id)
+            for (const cr of customRows) {
+              await supabase.from('employee_custom_data').upsert(
+                { employee_id: existing.id, field_name: cr.field_name, field_value: cr.field_value },
+                { onConflict: 'employee_id,field_name' }
+              )
+            }
+            updated++
+          } else {
+            // 新規追加
+            empRow.status = empRow.status || '在職'
+            const { data: newEmp, error: insErr } = await supabase
+              .from('employees')
+              .insert([empRow])
+              .select('id')
+              .single()
+            if (insErr) throw insErr
+            for (const cr of customRows) {
+              await supabase.from('employee_custom_data').insert(
+                { employee_id: newEmp.id, field_name: cr.field_name, field_value: cr.field_value }
+              )
+            }
+            added++
+          }
+        } catch (err: any) {
+          errors.push(`行${i + 1} (${email}): ${err.message || '不明なエラー'}`)
+        }
+      }
+
+      setImportResult({ added, updated, errors })
+      fetchAll()
+    } catch (err: any) {
+      alert('CSVの読み込みに失敗しました: ' + err.message)
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  const handleSort = (key: string) => {
+    if (sortKey === key) setSortOrder(p => p === 'asc' ? 'desc' : 'asc')
+    else { setSortKey(key); setSortOrder('asc') }
+  }
+
+  const toggleTempFilter = (key: string, value: string) => {
+    setTempFilters(prev => {
+      const cur = prev[key] || []
+      if (cur.includes(value)) {
+        const next = cur.filter(v => v !== value)
+        if (!next.length) { const n = { ...prev }; delete n[key]; return n }
+        return { ...prev, [key]: next }
+      }
+      return { ...prev, [key]: [...cur, value] }
+    })
+  }
+
+  const openFilterModal = () => { setTempFilters(activeFilters); setShowFilterModal(true) }
+  const applyFilters = () => { setActiveFilters(tempFilters); setShowFilterModal(false) }
+  const clearAllFilters = () => { setTempFilters({}); setActiveFilters({}); setShowFilterModal(false) }
+
+  const removeFilter = (key: string, value: string) => {
+    setActiveFilters(prev => {
+      const next = (prev[key] || []).filter(v => v !== value)
+      if (!next.length) { const n = { ...prev }; delete n[key]; return n }
+      return { ...prev, [key]: next }
+    })
+  }
+
+  const toggleColumn = (key: string) => {
+    setColumns(prev => prev.map(c => c.key === key ? { ...c, visible: !c.visible } : c))
+  }
+
+  const handleDeleteClick = (emp: Employee) => { setSelectedEmployee(emp); setShowDeleteConfirm(true) }
+
+  const handleConfirmDelete = async () => {
+    if (!selectedEmployee) return
+    try {
+      const { error } = await supabase.from('employees').delete().eq('id', selectedEmployee.id)
+      if (error) throw error
+      alert('従業員を削除しました')
+      setShowDeleteConfirm(false)
+      fetchAll()
+    } catch (e) {
+      console.error('削除エラー:', e)
+      alert('従業員の削除に失敗しました')
+    }
+  }
+
+  const filteredEmployees = employees
+    .filter(emp => {
+      const matchSearch = emp.name.includes(searchTerm) || emp.email.includes(searchTerm) || emp.department.includes(searchTerm)
+      const matchFilters = Object.entries(activeFilters).every(([key, vals]) => vals.includes(emp[key]))
+      return matchSearch && matchFilters
+    })
+    .sort((a, b) => {
+      if (!sortKey) return 0
+      const av = String(a[sortKey] || ''), bv = String(b[sortKey] || '')
+      return sortOrder === 'asc' ? av.localeCompare(bv, 'ja') : bv.localeCompare(av, 'ja')
+    })
+
+  const activeFilterCount = Object.values(activeFilters).flat().length
+  const visibleColumns = columns.filter(c => c.visible)
+  const filterableColumns = columns.filter(c => c.filterable && c.filterValues.length > 0)
+
+  if (loading) return (
+    <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ fontSize: '2rem', color: '#666' }}>読み込み中...</div>
+    </div>
+  )
+
+  return (
+    <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
+      <Sidebar />
+      <div style={{ flex: 1, padding: '3rem' }}>
+
+        {/* ヘッダー */}
+        <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333' }}>従業員管理</h1>
+          <div style={{ display: 'flex', gap: '1rem' }}>
+            <button onClick={() => router.push('/dashboard/employees/new')} style={{ padding: '1rem 2rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>➕ 新規追加</button>
+            <Link href="/dashboard" style={{ padding: '1rem 2rem', background: '#e5e7eb', color: '#333', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 'bold', display: 'flex', alignItems: 'center' }}>← 戻る</Link>
+          </div>
+        </div>
+
+        {/* 検索・ツールバー */}
+        <div style={{ background: 'white', padding: '2rem 2.5rem', borderRadius: '2rem', marginBottom: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+            <input type="text" placeholder="🔍  名前、メール、部署で検索" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} style={{ flex: 1, padding: '1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '0.8rem', outline: 'none' }} />
+            <button onClick={fetchAll} style={{ padding: '1rem 1.8rem', background: 'white', color: '#667eea', border: '2px solid #667eea', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>🔄 更新</button>
+          </div>
+          <div style={{ display: 'flex', gap: '1rem', marginTop: '1.2rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button onClick={openFilterModal} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.8rem 1.5rem', background: activeFilterCount > 0 ? '#eef2ff' : 'white', color: activeFilterCount > 0 ? '#4f46e5' : '#555', border: `2px solid ${activeFilterCount > 0 ? '#818cf8' : '#d1d5db'}`, borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              ▼ フィルター
+              {activeFilterCount > 0 && <span style={{ background: '#4f46e5', color: 'white', borderRadius: '9999px', padding: '0.1rem 0.7rem', fontSize: '1.2rem', fontWeight: 'bold' }}>{activeFilterCount}</span>}
+            </button>
+            <button onClick={() => setShowColumnModal(true)} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.8rem 1.5rem', background: 'white', color: '#555', border: '2px solid #d1d5db', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>☰ 表示項目</button>
+            {/* CSV ボタン */}
+            <button onClick={() => { setImportResult(null); setShowCsvModal(true) }} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.8rem 1.5rem', background: 'white', color: '#059669', border: '2px solid #6ee7b7', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              📊 CSV
+            </button>
+            <div style={{ display: 'flex', border: '2px solid #d1d5db', borderRadius: '0.8rem', overflow: 'hidden' }}>
+              <button onClick={() => setDateMode('seireki')} style={{ padding: '0.8rem 1.4rem', background: dateMode === 'seireki' ? '#667eea' : 'white', color: dateMode === 'seireki' ? 'white' : '#555', border: 'none', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer' }}>西暦</button>
+              <button onClick={() => setDateMode('wareki')} style={{ padding: '0.8rem 1.4rem', background: dateMode === 'wareki' ? '#667eea' : 'white', color: dateMode === 'wareki' ? 'white' : '#555', border: 'none', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer' }}>和暦</button>
+            </div>
+            {sortKey && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.2rem', background: '#f0fdf4', border: '2px solid #10b981', borderRadius: '0.8rem', fontSize: '1.3rem', color: '#065f46', fontWeight: 600 }}>
+                ↕ {columns.find(c => c.key === sortKey)?.label} {sortOrder === 'asc' ? '昇順' : '降順'}
+                <button onClick={() => setSortKey('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#065f46', fontSize: '1.4rem', padding: 0 }}>×</button>
+              </div>
+            )}
+          </div>
+          {activeFilterCount > 0 && (
+            <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap', marginTop: '1rem', alignItems: 'center' }}>
+              <span style={{ fontSize: '1.3rem', color: '#666', fontWeight: 600 }}>適用中:</span>
+              {Object.entries(activeFilters).map(([key, vals]) =>
+                vals.map(value => {
+                  const col = columns.find(c => c.key === key)
+                  return (
+                    <span key={`${key}-${value}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.4rem 1rem', background: '#eef2ff', color: '#4f46e5', border: '1px solid #c7d2fe', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
+                      {col?.label}: {value}
+                      <button onClick={() => removeFilter(key, value)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#4f46e5', fontSize: '1.4rem', lineHeight: 1, padding: 0 }}>×</button>
+                    </span>
+                  )
+                })
+              )}
+              <button onClick={clearAllFilters} style={{ padding: '0.4rem 1rem', background: 'none', color: '#ef4444', border: '1px solid #fca5a5', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer' }}>すべてクリア</button>
+            </div>
+          )}
+        </div>
+
+        {/* テーブル */}
+        <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1000px' }}>
+            <thead>
+              <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+                {visibleColumns.map(col => (
+                  <th key={col.key} style={{ ...thStyle, width: col.width, cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort(col.key)}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      {col.label}
+                      <span style={{ fontSize: '1.1rem', opacity: sortKey === col.key ? 1 : 0.35 }}>
+                        {sortKey === col.key && sortOrder === 'desc' ? '▼' : '▲'}
+                      </span>
+                    </div>
+                  </th>
+                ))}
+                <th style={thStyle}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredEmployees.map((emp, idx) => (
+                <tr key={emp.id} style={{ background: idx % 2 === 0 ? '#f9fafb' : 'white' }}>
+                  {visibleColumns.map(col => (
+                    <td key={col.key} style={{ ...tdStyle, fontWeight: col.key === 'name' ? 'bold' : 'normal', color: col.key === 'name' ? '#667eea' : '#333' }}>
+                      {col.key === 'status' ? (
+                        <span style={{ padding: '0.4rem 1rem', background: emp.status === '在職' ? '#d1fae5' : emp.status === '休職' ? '#fef3c7' : '#fee2e2', color: emp.status === '在職' ? '#065f46' : emp.status === '休職' ? '#92400e' : '#991b1b', borderRadius: '9999px', fontSize: '1.2rem', fontWeight: 'bold' }}>
+                          {emp[col.key]}
+                        </span>
+                      ) : col.key === 'join_date' ? (
+                        formatDate(emp[col.key], dateMode)
+                      ) : (
+                        emp[col.key] ?? '-'
+                      )}
+                    </td>
+                  ))}
+                  <td style={tdStyle}>
+                    <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center' }}>
+                      <button onClick={() => router.push(`/dashboard/employees/${emp.id}`)} style={{ padding: '0.6rem 1.2rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>詳細</button>
+                      <button onClick={() => router.push(`/dashboard/employees/${emp.id}/edit`)} style={{ padding: '0.6rem 1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>編集</button>
+                      <button onClick={() => handleDeleteClick(emp)} style={{ padding: '0.6rem 1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>削除</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {filteredEmployees.length === 0 && (
+                <tr><td colSpan={visibleColumns.length + 1} style={{ padding: '4rem', textAlign: 'center', color: '#999', fontSize: '1.6rem' }}>該当する従業員が見つかりませんでした</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div style={{ marginTop: '1.5rem', textAlign: 'center', fontSize: '1.5rem', color: '#666', fontWeight: 600 }}>
+          {filteredEmployees.length}件 / 全{employees.length}件
+          {activeFilterCount > 0 && ` (${activeFilterCount}個のフィルタ適用中)`}
+        </div>
+      </div>
+
+      {/* フィルターモーダル */}
+      {showFilterModal && (
+        <div style={overlayStyle}>
+          <div style={{ ...modalStyle, maxWidth: '680px' }}>
+            <div style={modalHeaderStyle}>
+              <h2 style={modalTitleStyle}>フィルター設定</h2>
+              <button onClick={() => setShowFilterModal(false)} style={closeBtn}>×</button>
+            </div>
+            <div style={{ padding: '2rem 2.5rem' }}>
+              {filterableColumns.length === 0 && <p style={{ fontSize: '1.4rem', color: '#999' }}>フィルター可能な項目がありません</p>}
+              {filterableColumns.map((col, i) => (
+                <div key={col.key} style={{ marginBottom: i < filterableColumns.length - 1 ? '2rem' : 0, paddingBottom: i < filterableColumns.length - 1 ? '2rem' : 0, borderBottom: i < filterableColumns.length - 1 ? '1px solid #f3f4f6' : 'none' }}>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#374151', marginBottom: '1rem' }}>{col.label}</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.8rem' }}>
+                    {col.filterValues.map(value => {
+                      const selected = (tempFilters[col.key] || []).includes(value)
+                      return (
+                        <button key={value} onClick={() => toggleTempFilter(col.key, value)} style={{ padding: '0.7rem 1.5rem', background: selected ? '#4f46e5' : 'white', color: selected ? 'white' : '#374151', border: `2px solid ${selected ? '#4f46e5' : '#d1d5db'}`, borderRadius: '9999px', fontSize: '1.4rem', fontWeight: selected ? 'bold' : 'normal', cursor: 'pointer' }}>
+                          {selected && '✓ '}{value}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={modalFooterStyle}>
+              <button onClick={clearAllFilters} style={{ padding: '1rem 2rem', background: 'none', color: '#ef4444', border: '2px solid #fca5a5', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer' }}>すべてクリア</button>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <button onClick={() => setShowFilterModal(false)} style={{ padding: '1rem 2rem', background: 'white', color: '#555', border: '2px solid #d1d5db', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer' }}>キャンセル</button>
+                <button onClick={applyFilters} style={{ padding: '1rem 2.5rem', background: '#4f46e5', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>適用</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 表示項目モーダル */}
+      {showColumnModal && (
+        <div style={overlayStyle}>
+          <div style={{ ...modalStyle, maxWidth: '520px' }}>
+            <div style={modalHeaderStyle}>
+              <h2 style={modalTitleStyle}>表示項目</h2>
+              <button onClick={() => setShowColumnModal(false)} style={closeBtn}>×</button>
+            </div>
+            <div style={{ padding: '2rem 2.5rem' }}>
+              <p style={{ fontSize: '1.3rem', color: '#6b7280', marginBottom: '1.5rem' }}>一覧に表示する項目を選択してください</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {columns.map(col => (
+                  <label key={col.key} style={{ display: 'flex', alignItems: 'center', gap: '1.2rem', padding: '1.2rem 1.5rem', borderRadius: '1rem', border: '2px solid', borderColor: col.visible ? '#c7d2fe' : '#e5e7eb', background: col.visible ? '#eef2ff' : 'white', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={col.visible} onChange={() => toggleColumn(col.key)} style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#4f46e5' }} />
+                    <span style={{ fontSize: '1.5rem', fontWeight: col.visible ? 600 : 'normal', color: col.visible ? '#4f46e5' : '#374151' }}>{col.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div style={modalFooterStyle}>
+              <button onClick={() => setShowColumnModal(false)} style={{ padding: '1rem 2.5rem', background: '#4f46e5', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>完了</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CSV モーダル */}
+      {showCsvModal && (
+        <div style={overlayStyle}>
+          <div style={{ ...modalStyle, maxWidth: '560px' }}>
+            <div style={modalHeaderStyle}>
+              <h2 style={modalTitleStyle}>📊 CSV エクスポート / インポート</h2>
+              <button onClick={() => setShowCsvModal(false)} style={closeBtn}>×</button>
+            </div>
+            <div style={{ padding: '2rem 2.5rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+
+              {/* エクスポートセクション */}
+              <div>
+                <h3 style={{ fontSize: '1.7rem', fontWeight: 'bold', color: '#111', marginBottom: '1rem' }}>⬇️ エクスポート</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ padding: '1.5rem 2rem', border: '2px solid #d1fae5', borderRadius: '1rem', background: '#f0fdf4' }}>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#065f46', marginBottom: '0.4rem' }}>現在の表示設定でエクスポート</div>
+                    <div style={{ fontSize: '1.3rem', color: '#6b7280', marginBottom: '1.2rem' }}>フィルター・表示項目の設定を反映（{filteredEmployees.length}件）</div>
+                    <button onClick={() => exportCsv('current')} style={{ padding: '0.8rem 2rem', background: '#059669', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>
+                      ダウンロード
+                    </button>
+                  </div>
+                  <div style={{ padding: '1.5rem 2rem', border: '2px solid #e5e7eb', borderRadius: '1rem', background: '#f9fafb' }}>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#374151', marginBottom: '0.4rem' }}>全データをエクスポート</div>
+                    <div style={{ fontSize: '1.3rem', color: '#6b7280', marginBottom: '1.2rem' }}>全項目・全従業員データ（{employees.length}件）</div>
+                    <button onClick={() => exportCsv('all')} style={{ padding: '0.8rem 2rem', background: '#374151', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>
+                      ダウンロード
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ borderTop: '2px solid #f3f4f6' }} />
+
+              {/* インポートセクション */}
+              <div>
+                <h3 style={{ fontSize: '1.7rem', fontWeight: 'bold', color: '#111', marginBottom: '0.5rem' }}>⬆️ インポート</h3>
+                <p style={{ fontSize: '1.3rem', color: '#6b7280', marginBottom: '1.2rem' }}>
+                  CSVファイルをアップロードして従業員情報を一括登録・更新します。<br />
+                  メールアドレスが一致する場合は上書き更新、一致しない場合は新規追加されます。<br />
+                  ※ エクスポートしたCSVをそのまま利用できます。
+                </p>
+                <input ref={importRef} type="file" accept=".csv" onChange={handleImportFile} style={{ display: 'none' }} />
+                <button onClick={() => importRef.current?.click()} disabled={importing} style={{ padding: '1rem 2.5rem', background: importing ? '#9ca3af' : '#4f46e5', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: importing ? 'not-allowed' : 'pointer' }}>
+                  {importing ? '処理中...' : '📂 CSVファイルを選択'}
+                </button>
+
+                {/* インポート結果 */}
+                {importResult && (
+                  <div style={{ marginTop: '1.5rem', padding: '1.5rem', borderRadius: '1rem', background: importResult.errors.length > 0 ? '#fff7ed' : '#f0fdf4', border: `2px solid ${importResult.errors.length > 0 ? '#fdba74' : '#6ee7b7'}` }}>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#111', marginBottom: '0.8rem' }}>インポート完了</div>
+                    <div style={{ fontSize: '1.4rem', color: '#065f46' }}>✅ 新規追加: {importResult.added}件</div>
+                    <div style={{ fontSize: '1.4rem', color: '#1e40af' }}>🔄 上書き更新: {importResult.updated}件</div>
+                    {importResult.errors.length > 0 && (
+                      <div style={{ marginTop: '1rem' }}>
+                        <div style={{ fontSize: '1.4rem', color: '#dc2626', fontWeight: 'bold' }}>⚠️ エラー: {importResult.errors.length}件</div>
+                        <ul style={{ fontSize: '1.3rem', color: '#dc2626', paddingLeft: '1.5rem', marginTop: '0.5rem' }}>
+                          {importResult.errors.map((e, i) => <li key={i}>{e}</li>)}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div style={modalFooterStyle}>
+              <button onClick={() => setShowCsvModal(false)} style={{ padding: '1rem 2.5rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>閉じる</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 削除確認モーダル */}
+      {showDeleteConfirm && selectedEmployee && (
+        <div style={overlayStyle}>
+          <div style={{ ...modalStyle, maxWidth: '480px' }}>
+            <div style={{ padding: '3rem' }}>
+              <h2 style={{ fontSize: '2rem', fontWeight: 'bold', marginBottom: '1.5rem' }}>削除の確認</h2>
+              <p style={{ fontSize: '1.6rem', marginBottom: '2.5rem', color: '#374151' }}>
+                <strong>{selectedEmployee.name}</strong> さんを削除してもよろしいですか？<br />
+                <span style={{ color: '#ef4444', fontSize: '1.4rem' }}>この操作は取り消せません。</span>
+              </p>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <button onClick={handleConfirmDelete} style={{ flex: 1, padding: '1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: 'pointer' }}>削除する</button>
+                <button onClick={() => setShowDeleteConfirm(false)} style={{ flex: 1, padding: '1.2rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '0.8rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: 'pointer' }}>キャンセル</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Sidebar() {
+  return (
+    <div style={{ width: '320px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 1rem', flexShrink: 0 }}>
+      <div style={{ marginBottom: '3rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)' }}>
+        <h2 style={{ fontSize: '2rem', fontWeight: 900, textAlign: 'center' }}>HR System</h2>
+      </div>
+      <nav>
+        <MenuItem href="/dashboard" icon="🏠" label="ダッシュボード" />
+        <MenuItem href="/dashboard/employees" icon="👥" label="従業員管理" active />
+        <MenuItem href="/dashboard/invitations" icon="✉️" label="招待管理" />
+        <MenuItem href="/dashboard/documents" icon="📄" label="書類管理" />
+        <MenuItem href="/dashboard/workflow" icon="✅" label="ワークフロー" />
+        <MenuItem href="/dashboard/mynumber" icon="🔒" label="マイナンバー" />
+        <MenuItem href="/dashboard/settings" icon="⚙️" label="設定" />
+      </nav>
+    </div>
+  )
+}
+
+function MenuItem({ href, icon, label, active }: { href: string; icon: string; label: string; active?: boolean }) {
+  return (
+    <Link href={href} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', padding: '1.5rem', marginBottom: '1rem', borderRadius: '1.5rem', textDecoration: 'none', color: 'white', fontSize: '1.6rem', fontWeight: 600, background: active ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.1)', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+      <span style={{ fontSize: '2rem', flexShrink: 0 }}>{icon}</span>
+      <span>{label}</span>
+    </Link>
+  )
+}
+
+const thStyle: React.CSSProperties = { padding: '1.5rem', fontSize: '1.5rem', fontWeight: 'bold', textAlign: 'left', whiteSpace: 'nowrap' }
+const tdStyle: React.CSSProperties = { padding: '1.5rem', fontSize: '1.4rem', borderBottom: '1px solid #e5e7eb' }
+const overlayStyle: React.CSSProperties = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }
+const modalStyle: React.CSSProperties = { background: 'white', borderRadius: '1.5rem', width: '90%', maxHeight: '85vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }
+const modalHeaderStyle: React.CSSProperties = { padding: '2rem 2.5rem', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: 'white', zIndex: 1 }
+const modalTitleStyle: React.CSSProperties = { fontSize: '2rem', fontWeight: 'bold', color: '#111' }
+const modalFooterStyle: React.CSSProperties = { padding: '1.5rem 2.5rem', borderTop: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', bottom: 0, background: 'white' }
+const closeBtn: React.CSSProperties = { background: 'none', border: 'none', fontSize: '2.4rem', cursor: 'pointer', color: '#666' }

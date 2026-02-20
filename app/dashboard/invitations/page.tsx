@@ -1,0 +1,366 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { supabase } from '@/lib/supabase'
+import DepartmentHierarchicalSelector from '@/app/components/DepartmentHierarchicalSelector'
+
+interface Invitation {
+  id: number
+  last_name?: string
+  first_name?: string
+  email: string
+  token: string
+  department: string
+  department_code?: string
+  position: string
+  employment_type: string
+  location: string
+  status: string
+  invited_by: string
+  invited_at: string
+  expires_at: string
+  accepted_at?: string
+  is_admin?: boolean
+}
+
+export default function InvitationsPage() {
+  const router = useRouter()
+  const [invitations, setInvitations] = useState<Invitation[]>([])
+  const [loading, setLoading] = useState(true)
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [formData, setFormData] = useState({
+    last_name: '',
+    first_name: '',
+    email: '',
+    department: '',
+    department_code: '',
+    position: '一般',
+    employment_type: '正社員',
+    invited_by: '管理者',
+    is_admin: false,
+  })
+
+  useEffect(() => { fetchInvitations() }, [])
+
+  const fetchInvitations = async () => {
+    try {
+      setLoading(true)
+      const { data, error } = await supabase
+        .from('employee_invitations')
+        .select('*')
+        .order('invited_at', { ascending: false })
+      if (error) throw error
+      setInvitations(data || [])
+    } catch (error) {
+      console.error('招待データの取得エラー:', error)
+      alert('招待データの取得に失敗しました')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const generateToken = () =>
+    Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15)
+
+  const handleSubmitInvitation = async () => {
+    if (!formData.last_name || !formData.first_name) {
+      alert('姓と名を入力してください')
+      return
+    }
+    if (!formData.email) {
+      alert('メールアドレスを入力してください')
+      return
+    }
+
+    try {
+      const token = generateToken()
+      const expiresAt = new Date()
+      expiresAt.setDate(expiresAt.getDate() + 7)
+
+      const { error: dbError } = await supabase
+        .from('employee_invitations')
+        .insert([{
+          last_name: formData.last_name,
+          first_name: formData.first_name,
+          email: formData.email,
+          department: formData.department || '未設定',
+          department_code: formData.department_code || '',
+          position: formData.position,
+          employment_type: formData.employment_type,
+          location: '',
+          invited_by: formData.invited_by,
+          is_admin: formData.is_admin,
+          token,
+          expires_at: expiresAt.toISOString(),
+          status: 'pending',
+        }])
+
+      if (dbError) throw dbError
+
+      const invitationUrl = `${window.location.origin}/invite/${token}`
+      const emailResponse = await fetch('/api/send-invitation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: formData.email,
+          name: `${formData.last_name} ${formData.first_name}`,
+          department: formData.department || '未設定',
+          position: formData.position,
+          employment_type: formData.employment_type,
+          location: '',
+          invited_by: formData.invited_by,
+          invitationUrl,
+        }),
+      })
+
+      if (!emailResponse.ok) throw new Error('メール送信に失敗しました')
+
+      alert('招待メールを送信しました')
+      setShowAddModal(false)
+      setFormData({
+        last_name: '',
+        first_name: '',
+        email: '',
+        department: '',
+        department_code: '',
+        position: '一般',
+        employment_type: '正社員',
+        invited_by: '管理者',
+        is_admin: false,
+      })
+      fetchInvitations()
+    } catch (error) {
+      console.error('招待送信エラー:', error)
+      alert('招待の送信に失敗しました')
+    }
+  }
+
+  const copyInvitationLink = (token: string) => {
+    navigator.clipboard.writeText(`${window.location.origin}/invite/${token}`)
+    alert('招待リンクをコピーしました')
+  }
+
+  const deleteInvitation = async (id: number) => {
+    if (!confirm('この招待を削除しますか？')) return
+    try {
+      const { error } = await supabase.from('employee_invitations').delete().eq('id', id)
+      if (error) throw error
+      alert('招待を削除しました')
+      fetchInvitations()
+    } catch (error) {
+      console.error('削除エラー:', error)
+      alert('招待の削除に失敗しました')
+    }
+  }
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ fontSize: '2rem', color: '#666' }}>読み込み中...</div>
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
+      <Sidebar />
+      <div style={{ flex: 1, padding: '3rem' }}>
+        <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333' }}>従業員招待管理</h1>
+          <div style={{ display: 'flex', gap: '1rem' }}>
+<button onClick={() => router.push('/dashboard/invitations/new')} style={{ padding: '1rem 2rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 15px rgba(16,185,129,0.4)' }}>
+  ✉️ 新規招待
+</button>
+            <Link href="/dashboard" style={{ padding: '1rem 2rem', background: '#e5e7eb', color: '#333', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 'bold', display: 'flex', alignItems: 'center' }}>← 戻る</Link>
+          </div>
+        </div>
+
+        <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1100px' }}>
+            <thead>
+              <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+                <th style={thStyle}>氏名</th>
+                <th style={thStyle}>メールアドレス</th>
+                <th style={thStyle}>部署</th>
+                <th style={thStyle}>役職</th>
+                <th style={thStyle}>権限</th>
+                <th style={thStyle}>ステータス</th>
+                <th style={thStyle}>招待日時</th>
+                <th style={thStyle}>有効期限</th>
+                <th style={thStyle}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {invitations.map((inv, i) => (
+                <tr key={inv.id} style={{ background: i % 2 === 0 ? '#f9fafb' : 'white' }}>
+                  <td style={tdStyle}>{inv.last_name && inv.first_name ? `${inv.last_name} ${inv.first_name}` : '未設定'}</td>
+                  <td style={tdStyle}>{inv.email}</td>
+                  <td style={tdStyle}>{inv.department}</td>
+                  <td style={tdStyle}>{inv.position}</td>
+                  <td style={tdStyle}>
+                    <span style={{ padding: '0.4rem 1rem', background: inv.is_admin ? '#ede9fe' : '#f3f4f6', color: inv.is_admin ? '#6d28d9' : '#374151', borderRadius: '0.6rem', fontSize: '1.2rem', fontWeight: 'bold' }}>
+                      {inv.is_admin ? '🔑 管理者' : '👤 一般'}
+                    </span>
+                  </td>
+                  <td style={tdStyle}>
+                    <span style={{ padding: '0.5rem 1.2rem', background: inv.status === 'accepted' ? '#d1fae5' : inv.status === 'expired' ? '#fee2e2' : '#fef3c7', color: inv.status === 'accepted' ? '#065f46' : inv.status === 'expired' ? '#991b1b' : '#92400e', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 'bold' }}>
+                      {inv.status === 'pending' ? '保留中' : inv.status === 'accepted' ? '承認済み' : '期限切れ'}
+                    </span>
+                  </td>
+                  <td style={tdStyle}>{new Date(inv.invited_at).toLocaleString('ja-JP')}</td>
+                  <td style={tdStyle}>{new Date(inv.expires_at).toLocaleString('ja-JP')}</td>
+                  <td style={tdStyle}>
+                    <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'center' }}>
+                      <button onClick={() => copyInvitationLink(inv.token)} style={{ padding: '0.8rem 1.5rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', cursor: 'pointer', fontWeight: 'bold' }}>📋 コピー</button>
+                      <button onClick={() => deleteInvitation(inv.id)} style={{ padding: '0.8rem 1.5rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', cursor: 'pointer', fontWeight: 'bold' }}>削除</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div style={{ marginTop: '2rem', textAlign: 'center', fontSize: '1.6rem', color: '#666', fontWeight: 600 }}>
+          {invitations.length}件の招待が見つかりました
+        </div>
+      </div>
+
+      {showAddModal && (
+        <Modal title="従業員を招待" onClose={() => setShowAddModal(false)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+
+            {/* 姓・名を横並び */}
+            <div style={{ display: 'flex', gap: '1rem' }}>
+              <div style={{ flex: 1 }}>
+                <FormField label="姓" required>
+                  <input
+                    type="text"
+                    value={formData.last_name}
+                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                    style={inputStyle}
+                    placeholder="山田"
+                  />
+                </FormField>
+              </div>
+              <div style={{ flex: 1 }}>
+                <FormField label="名" required>
+                  <input
+                    type="text"
+                    value={formData.first_name}
+                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                    style={inputStyle}
+                    placeholder="太郎"
+                  />
+                </FormField>
+              </div>
+            </div>
+
+            <FormField label="メールアドレス" required>
+              <input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} style={inputStyle} placeholder="example@company.com" />
+            </FormField>
+
+            <FormField label="部署">
+              <DepartmentHierarchicalSelector
+                value={formData.department_code || ''}
+                onChange={(code, fullName) => setFormData({ ...formData, department_code: code, department: fullName })}
+              />
+            </FormField>
+
+            <FormField label="役職" required>
+              <select value={formData.position} onChange={(e) => setFormData({ ...formData, position: e.target.value })} style={inputStyle}>
+                <option value="部長">部長</option>
+                <option value="課長">課長</option>
+                <option value="主任">主任</option>
+                <option value="一般">一般</option>
+              </select>
+            </FormField>
+
+            <FormField label="雇用形態" required>
+              <select value={formData.employment_type} onChange={(e) => setFormData({ ...formData, employment_type: e.target.value })} style={inputStyle}>
+                <option value="正社員">正社員</option>
+                <option value="契約社員">契約社員</option>
+                <option value="パート">パート</option>
+                <option value="アルバイト">アルバイト</option>
+              </select>
+            </FormField>
+
+            <div style={{ background: '#fef3c7', border: '2px solid #f59e0b', padding: '1.5rem', borderRadius: '1rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '1rem', cursor: 'pointer' }}>
+                <input type="checkbox" checked={formData.is_admin} onChange={(e) => setFormData({ ...formData, is_admin: e.target.checked })} style={{ width: '20px', height: '20px', cursor: 'pointer' }} />
+                <div>
+                  <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: '#92400e' }}>🔑 管理者権限を付与</div>
+                  <div style={{ fontSize: '1.3rem', color: '#78350f', marginTop: '0.3rem' }}>管理者として招待します（従業員管理・招待管理が可能）</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
+            <button onClick={handleSubmitInvitation} style={{ flex: 1, padding: '1.2rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: 'pointer' }}>招待を送信</button>
+            <button onClick={() => setShowAddModal(false)} style={{ flex: 1, padding: '1.2rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: 'pointer' }}>キャンセル</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+      <div style={{ background: 'white', borderRadius: '2rem', padding: '3rem', maxWidth: '600px', width: '90%', maxHeight: '90vh', overflow: 'auto' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+          <h2 style={{ fontSize: '2.4rem', fontWeight: 'bold' }}>{title}</h2>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '2.4rem', cursor: 'pointer', color: '#666' }}>×</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function FormField({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+  return (
+    <div>
+      <label style={{ display: 'block', fontSize: '1.4rem', fontWeight: 600, color: '#333', marginBottom: '0.5rem' }}>
+        {label} {required && <span style={{ color: '#ef4444' }}>*</span>}
+      </label>
+      {children}
+    </div>
+  )
+}
+
+function Sidebar() {
+  return (
+    <div style={{ width: '320px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 1rem' }}>
+      <div style={{ marginBottom: '3rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)' }}>
+        <h2 style={{ fontSize: '2rem', fontWeight: 900, textAlign: 'center' }}>HR System</h2>
+      </div>
+      <nav>
+        <MenuItem href="/dashboard" icon="🏠" label="ダッシュボード" />
+        <MenuItem href="/dashboard/employees" icon="👥" label="従業員管理" />
+        <MenuItem href="/dashboard/invitations" icon="✉️" label="招待管理" active />
+        <MenuItem href="/dashboard/documents" icon="📄" label="書類管理" />
+        <MenuItem href="/dashboard/workflow" icon="✅" label="ワークフロー" />
+        <MenuItem href="/dashboard/mynumber" icon="🔒" label="マイナンバー" />
+        <MenuItem href="/dashboard/settings" icon="⚙️" label="設定" />
+      </nav>
+    </div>
+  )
+}
+
+function MenuItem({ href, icon, label, active }: { href: string; icon: string; label: string; active?: boolean }) {
+  return (
+    <Link href={href} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', padding: '1.5rem', marginBottom: '1rem', borderRadius: '1.5rem', textDecoration: 'none', color: 'white', fontSize: '1.6rem', fontWeight: 600, background: active ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.1)' }}>
+      <span style={{ fontSize: '2rem' }}>{icon}</span>
+      <span>{label}</span>
+    </Link>
+  )
+}
+
+const thStyle: React.CSSProperties = { padding: '1.5rem', fontSize: '1.5rem', fontWeight: 'bold', textAlign: 'left' }
+const tdStyle: React.CSSProperties = { padding: '1.5rem', fontSize: '1.4rem', borderBottom: '1px solid #e5e7eb' }
+const inputStyle: React.CSSProperties = { width: '100%', padding: '1rem 1.2rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '0.8rem', outline: 'none' }
