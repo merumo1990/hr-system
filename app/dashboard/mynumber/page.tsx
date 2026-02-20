@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import Sidebar from '@/app/components/Sidebar'
 
 const sampleMyNumbers = [
   { id: 1, employeeId: 1, name: '山田太郎', department: '営業部', hasMyNumber: true, registeredDate: '2020-04-15', lastAccessed: '2024-02-10', accessCount: 3 },
@@ -577,57 +578,6 @@ function StatCard({ icon, title, value, color }: { icon: string; title: string; 
         {value}
       </div>
     </div>
-  )
-}
-
-function Sidebar() {
-  return (
-    <div style={{
-      width: '320px',
-      background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)',
-      color: 'white',
-      padding: '2rem 1rem',
-    }}>
-      <div style={{
-        marginBottom: '3rem',
-        paddingBottom: '2rem',
-        borderBottom: '2px solid rgba(255, 255, 255, 0.2)',
-      }}>
-        <h2 style={{ fontSize: '2rem', fontWeight: 900, textAlign: 'center' }}>HR System</h2>
-      </div>
-      <nav>
-        <MenuItem href="/dashboard" icon="🏠" label="ダッシュボード" />
-        <MenuItem href="/dashboard/employees" icon="👥" label="従業員管理" />
-        <MenuItem href="/dashboard/documents" icon="📄" label="書類管理" />
-        <MenuItem href="/dashboard/workflow" icon="✅" label="ワークフロー" />
-        <MenuItem href="/dashboard/mynumber" icon="🔒" label="マイナンバー" active />
-        <MenuItem href="/dashboard/settings" icon="⚙️" label="設定" />
-      </nav>
-    </div>
-  )
-}
-
-function MenuItem({ href, icon, label, active }: { href: string; icon: string; label: string; active?: boolean }) {
-  return (
-    <Link
-      href={href}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '1.5rem',
-        padding: '1.5rem',
-        marginBottom: '1rem',
-        borderRadius: '1.5rem',
-        textDecoration: 'none',
-        color: 'white',
-        fontSize: '1.6rem',
-        fontWeight: 600,
-        background: active ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.1)',
-      }}
-    >
-      <span style={{ fontSize: '2rem' }}>{icon}</span>
-      <span>{label}</span>
-    </Link>
   )
 }
 

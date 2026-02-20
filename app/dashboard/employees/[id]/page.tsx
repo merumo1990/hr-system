@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import Sidebar from '@/app/components/Sidebar'
 
 interface Employee {
   id: number
@@ -356,33 +357,5 @@ function InfoItem({ label, value }: { label: string; value: string }) {
       <div style={{ fontSize: '1.3rem', color: '#666', marginBottom: '0.5rem', fontWeight: 600 }}>{label}</div>
       <div style={{ fontSize: '1.7rem', color: '#333', fontWeight: 'bold' }}>{value}</div>
     </div>
-  )
-}
-
-function Sidebar() {
-  return (
-    <div style={{ width: '320px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 1rem', flexShrink: 0 }}>
-      <div style={{ marginBottom: '3rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)' }}>
-        <h2 style={{ fontSize: '2rem', fontWeight: 900, textAlign: 'center' }}>HR System</h2>
-      </div>
-      <nav>
-        <MenuItem href="/dashboard" icon="🏠" label="ダッシュボード" />
-        <MenuItem href="/dashboard/employees" icon="👥" label="従業員管理" active />
-        <MenuItem href="/dashboard/invitations" icon="✉️" label="招待管理" />
-        <MenuItem href="/dashboard/documents" icon="📄" label="書類管理" />
-        <MenuItem href="/dashboard/workflow" icon="✅" label="ワークフロー" />
-        <MenuItem href="/dashboard/mynumber" icon="🔒" label="マイナンバー" />
-        <MenuItem href="/dashboard/settings" icon="⚙️" label="設定" />
-      </nav>
-    </div>
-  )
-}
-
-function MenuItem({ href, icon, label, active }: { href: string; icon: string; label: string; active?: boolean }) {
-  return (
-    <Link href={href} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', padding: '1.5rem', marginBottom: '1rem', borderRadius: '1.5rem', textDecoration: 'none', color: 'white', fontSize: '1.6rem', fontWeight: 600, background: active ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.1)' }}>
-      <span style={{ fontSize: '2rem' }}>{icon}</span>
-      <span>{label}</span>
-    </Link>
   )
 }
