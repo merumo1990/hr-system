@@ -4,7 +4,9 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import TextAlign from '@tiptap/extension-text-align'
-import { useEffect } from 'react'
+import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table'
+import { TextStyle, Color } from '@tiptap/extension-text-style'
+import { useEffect, useState } from 'react'
 
 // 挿入できる従業員変数の定義
 export const EMPLOYEE_VARIABLES = [
@@ -19,21 +21,75 @@ export const EMPLOYEE_VARIABLES = [
   { label: '勤務地', variable: '{{location}}', category: '雇用情報' },
   { label: '在籍状況', variable: '{{status}}', category: '雇用情報' },
   { label: '今日の日付', variable: '{{today}}', category: 'システム' },
+  { label: '会社名', variable: '{{company_name}}', category: 'システム' },
 ]
 
 type Props = {
   content: string
   onChange: (html: string) => void
-  onInsertVariable?: (v: string) => void
+}
+
+// テーブル挿入ポップアップ
+function TableInsertPopup({ onInsert, onClose }: { onInsert: (rows: number, cols: number) => void; onClose: () => void }) {
+  const [hovered, setHovered] = useState<{ r: number; c: number } | null>(null)
+  const MAX = 8
+
+  return (
+    <div style={{
+      position: 'absolute',
+      top: '100%',
+      left: 0,
+      zIndex: 100,
+      background: 'white',
+      border: '1px solid #e5e7eb',
+      borderRadius: '0.8rem',
+      boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+      padding: '1rem',
+      marginTop: '0.4rem',
+    }}>
+      <div style={{ fontSize: '1.2rem', color: '#666', marginBottom: '0.8rem', textAlign: 'center' }}>
+        {hovered ? `${hovered.r} × ${hovered.c}` : 'サイズを選択'}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${MAX}, 24px)`, gap: '2px' }}>
+        {Array.from({ length: MAX * MAX }, (_, i) => {
+          const r = Math.floor(i / MAX) + 1
+          const c = (i % MAX) + 1
+          const active = hovered && r <= hovered.r && c <= hovered.c
+          return (
+            <div
+              key={i}
+              onMouseEnter={() => setHovered({ r, c })}
+              onClick={() => { onInsert(r, c); onClose() }}
+              style={{
+                width: 22, height: 22,
+                border: `1px solid ${active ? '#667eea' : '#d1d5db'}`,
+                background: active ? '#e0e7ff' : 'white',
+                cursor: 'pointer',
+                borderRadius: '2px',
+              }}
+            />
+          )
+        })}
+      </div>
+    </div>
+  )
 }
 
 export default function DocumentEditor({ content, onChange }: Props) {
+  const [showTablePopup, setShowTablePopup] = useState(false)
+
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
       StarterKit,
       Underline,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      TextStyle,
+      Color,
+      Table.configure({ resizable: true }),
+      TableRow,
+      TableHeader,
+      TableCell,
     ],
     content,
     onUpdate: ({ editor }) => {
@@ -41,7 +97,8 @@ export default function DocumentEditor({ content, onChange }: Props) {
     },
     editorProps: {
       attributes: {
-        style: 'min-height: 500px; padding: 2rem; font-size: 1.5rem; line-height: 1.8; outline: none;',
+        // A4 本文エリア高さ (297mm - 上下余白20mm×2 = 257mm) を最低確保
+        style: 'min-height: 257mm; font-size: 1.4rem; line-height: 1.8; outline: none;',
       },
     },
   })
@@ -52,61 +109,224 @@ export default function DocumentEditor({ content, onChange }: Props) {
     }
   }, [content])
 
+  // クリックでポップアップ閉じる
+  useEffect(() => {
+    if (!showTablePopup) return
+    const close = () => setShowTablePopup(false)
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [showTablePopup])
+
   if (!editor) return null
 
-  const btnStyle = (active: boolean) => ({
-    padding: '0.5rem 0.8rem',
-    background: active ? '#667eea' : 'transparent',
-    color: active ? 'white' : '#555',
-    border: '1px solid #e5e7eb',
-    borderRadius: '0.4rem',
-    fontSize: '1.3rem',
-    fontWeight: 700,
-    cursor: 'pointer',
-    minWidth: '32px',
-  })
+  const btn = (active: boolean, onClick: () => void, label: string, title?: string, extraStyle?: object) => (
+    <button
+      onMouseDown={(e) => { e.preventDefault(); onClick() }}
+      title={title || label}
+      style={{
+        padding: '0.4rem 0.7rem',
+        background: active ? '#667eea' : 'transparent',
+        color: active ? 'white' : '#444',
+        border: `1px solid ${active ? '#667eea' : '#d1d5db'}`,
+        borderRadius: '0.4rem',
+        fontSize: '1.2rem',
+        fontWeight: 600,
+        cursor: 'pointer',
+        minWidth: '30px',
+        lineHeight: 1.4,
+        whiteSpace: 'nowrap',
+        ...extraStyle,
+      }}
+    >
+      {label}
+    </button>
+  )
+
+  const sep = () => <div style={{ width: '1px', background: '#e5e7eb', margin: '0 0.3rem', alignSelf: 'stretch' }} />
+
+  const inTable = editor.isActive('table')
 
   return (
-    <div style={{ border: '2px solid #e5e7eb', borderRadius: '1rem', overflow: 'hidden', background: 'white' }}>
+    <div style={{ border: '2px solid #e5e7eb', borderRadius: '1rem', overflow: 'visible', background: 'white', position: 'relative' }}>
+
       {/* ツールバー */}
       <div style={{
         display: 'flex',
         flexWrap: 'wrap',
-        gap: '0.4rem',
-        padding: '1rem 1.5rem',
+        gap: '0.3rem',
+        padding: '0.8rem 1.2rem',
         borderBottom: '2px solid #e5e7eb',
         background: '#f9fafb',
+        alignItems: 'center',
+        position: 'sticky',
+        top: 0,
+        zIndex: 10,
+        borderRadius: '1rem 1rem 0 0',
       }}>
-        <button onClick={() => editor.chain().focus().toggleBold().run()} style={btnStyle(editor.isActive('bold'))}>B</button>
-        <button onClick={() => editor.chain().focus().toggleItalic().run()} style={{ ...btnStyle(editor.isActive('italic')), fontStyle: 'italic' }}>I</button>
-        <button onClick={() => editor.chain().focus().toggleUnderline().run()} style={{ ...btnStyle(editor.isActive('underline')), textDecoration: 'underline' }}>U</button>
-        <button onClick={() => editor.chain().focus().toggleStrike().run()} style={{ ...btnStyle(editor.isActive('strike')), textDecoration: 'line-through' }}>S</button>
 
-        <div style={{ width: '1px', background: '#e5e7eb', margin: '0 0.4rem' }} />
+        {/* テキストスタイル */}
+        <div style={{ fontSize: '1.1rem', color: '#999', fontWeight: 600, padding: '0 0.3rem' }}>文字</div>
+        {btn(editor.isActive('bold'), () => editor.chain().focus().toggleBold().run(), 'B', '太字', { fontWeight: 900 })}
+        {btn(editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run(), 'I', '斜体', { fontStyle: 'italic' })}
+        {btn(editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run(), 'U', '下線', { textDecoration: 'underline' })}
+        {btn(editor.isActive('strike'), () => editor.chain().focus().toggleStrike().run(), 'S̶', '取り消し線', { textDecoration: 'line-through' })}
+        {sep()}
 
-        <button onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} style={btnStyle(editor.isActive('heading', { level: 1 }))}>H1</button>
-        <button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} style={btnStyle(editor.isActive('heading', { level: 2 }))}>H2</button>
-        <button onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} style={btnStyle(editor.isActive('heading', { level: 3 }))}>H3</button>
+        {/* 見出し */}
+        <div style={{ fontSize: '1.1rem', color: '#999', fontWeight: 600, padding: '0 0.3rem' }}>見出し</div>
+        {btn(editor.isActive('heading', { level: 1 }), () => editor.chain().focus().toggleHeading({ level: 1 }).run(), 'H1')}
+        {btn(editor.isActive('heading', { level: 2 }), () => editor.chain().focus().toggleHeading({ level: 2 }).run(), 'H2')}
+        {btn(editor.isActive('heading', { level: 3 }), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), 'H3')}
+        {sep()}
 
-        <div style={{ width: '1px', background: '#e5e7eb', margin: '0 0.4rem' }} />
+        {/* 配置 */}
+        <div style={{ fontSize: '1.1rem', color: '#999', fontWeight: 600, padding: '0 0.3rem' }}>配置</div>
+        {btn(editor.isActive({ textAlign: 'left' }), () => editor.chain().focus().setTextAlign('left').run(), '⬛︎左')}
+        {btn(editor.isActive({ textAlign: 'center' }), () => editor.chain().focus().setTextAlign('center').run(), '中央')}
+        {btn(editor.isActive({ textAlign: 'right' }), () => editor.chain().focus().setTextAlign('right').run(), '右⬛︎')}
+        {sep()}
 
-        <button onClick={() => editor.chain().focus().setTextAlign('left').run()} style={btnStyle(editor.isActive({ textAlign: 'left' }))}>≡</button>
-        <button onClick={() => editor.chain().focus().setTextAlign('center').run()} style={btnStyle(editor.isActive({ textAlign: 'center' }))}>≡</button>
-        <button onClick={() => editor.chain().focus().setTextAlign('right').run()} style={btnStyle(editor.isActive({ textAlign: 'right' }))}>≡</button>
+        {/* リスト */}
+        <div style={{ fontSize: '1.1rem', color: '#999', fontWeight: 600, padding: '0 0.3rem' }}>リスト</div>
+        {btn(editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), '• 箇条書き')}
+        {btn(editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), '1. 番号付き')}
+        {sep()}
 
-        <div style={{ width: '1px', background: '#e5e7eb', margin: '0 0.4rem' }} />
+        {/* テーブル挿入 */}
+        <div style={{ fontSize: '1.1rem', color: '#999', fontWeight: 600, padding: '0 0.3rem' }}>表</div>
+        <div style={{ position: 'relative' }} onMouseDown={(e) => e.stopPropagation()}>
+          <button
+            onMouseDown={(e) => { e.preventDefault(); setShowTablePopup(v => !v) }}
+            style={{
+              padding: '0.4rem 0.8rem',
+              background: showTablePopup ? '#667eea' : 'transparent',
+              color: showTablePopup ? 'white' : '#444',
+              border: '1px solid #d1d5db',
+              borderRadius: '0.4rem',
+              fontSize: '1.2rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            ＋表を挿入 ▾
+          </button>
+          {showTablePopup && (
+            <TableInsertPopup
+              onInsert={(rows, cols) => {
+                editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run()
+              }}
+              onClose={() => setShowTablePopup(false)}
+            />
+          )}
+        </div>
 
-        <button onClick={() => editor.chain().focus().toggleBulletList().run()} style={btnStyle(editor.isActive('bulletList'))}>•≡</button>
-        <button onClick={() => editor.chain().focus().toggleOrderedList().run()} style={btnStyle(editor.isActive('orderedList'))}>1≡</button>
+        {/* テーブル内操作（テーブル選択中のみ表示） */}
+        {inTable && (
+          <>
+            {sep()}
+            <div style={{ fontSize: '1.1rem', color: '#667eea', fontWeight: 700, padding: '0 0.3rem' }}>行</div>
+            {btn(false, () => editor.chain().focus().addRowBefore().run(), '↑行追加', '上に行を追加')}
+            {btn(false, () => editor.chain().focus().addRowAfter().run(), '↓行追加', '下に行を追加')}
+            {btn(false, () => editor.chain().focus().deleteRow().run(), '行削除', '行を削除', { color: '#ef4444', borderColor: '#fca5a5' })}
+            {sep()}
+            <div style={{ fontSize: '1.1rem', color: '#667eea', fontWeight: 700, padding: '0 0.3rem' }}>列</div>
+            {btn(false, () => editor.chain().focus().addColumnBefore().run(), '←列追加', '左に列を追加')}
+            {btn(false, () => editor.chain().focus().addColumnAfter().run(), '→列追加', '右に列を追加')}
+            {btn(false, () => editor.chain().focus().deleteColumn().run(), '列削除', '列を削除', { color: '#ef4444', borderColor: '#fca5a5' })}
+            {sep()}
+            <div style={{ fontSize: '1.1rem', color: '#667eea', fontWeight: 700, padding: '0 0.3rem' }}>セル</div>
+            {btn(false, () => editor.chain().focus().mergeCells().run(), 'セル結合', 'セルを結合')}
+            {btn(false, () => editor.chain().focus().splitCell().run(), 'セル分割', 'セルを分割')}
+            {btn(false, () => editor.chain().focus().toggleHeaderRow().run(), 'ヘッダ行', 'ヘッダ行の切り替え')}
+            {btn(false, () => editor.chain().focus().deleteTable().run(), '表を削除', '表全体を削除', { color: '#ef4444', borderColor: '#fca5a5' })}
+          </>
+        )}
 
-        <div style={{ width: '1px', background: '#e5e7eb', margin: '0 0.4rem' }} />
-
-        <button onClick={() => editor.chain().focus().undo().run()} style={btnStyle(false)}>↩</button>
-        <button onClick={() => editor.chain().focus().redo().run()} style={btnStyle(false)}>↪</button>
+        {sep()}
+        {/* 元に戻す・やり直し */}
+        {btn(false, () => editor.chain().focus().undo().run(), '↩ 元に戻す')}
+        {btn(false, () => editor.chain().focus().redo().run(), '↪ やり直し')}
       </div>
 
-      {/* エディタ本体 */}
-      <EditorContent editor={editor} />
+      {/* A4 用紙エリア（グレー背景 + 白い紙） */}
+      <div style={{
+        background: '#c8c8c8',
+        padding: '2.5rem 1.5rem 3rem',
+        borderRadius: '0 0 1rem 1rem',
+        overflowX: 'auto',
+      }}>
+        {/* テーブルCSS */}
+        <style>{`
+          .tiptap table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 1.5rem 0;
+            table-layout: fixed;
+          }
+          .tiptap table td,
+          .tiptap table th {
+            border: 1px solid #555;
+            padding: 0.6rem 0.8rem;
+            vertical-align: top;
+            position: relative;
+            min-width: 60px;
+            font-size: 1.4rem;
+            line-height: 1.6;
+          }
+          .tiptap table th {
+            background: #f3f4f6;
+            font-weight: 700;
+          }
+          .tiptap table .selectedCell:after {
+            background: rgba(102, 126, 234, 0.15);
+            content: "";
+            left: 0; right: 0; top: 0; bottom: 0;
+            pointer-events: none;
+            position: absolute;
+            z-index: 2;
+          }
+          .tiptap table .column-resize-handle {
+            background-color: #667eea;
+            bottom: -2px;
+            pointer-events: none;
+            position: absolute;
+            right: -2px;
+            top: 0;
+            width: 4px;
+          }
+          .tiptap p { margin: 0; }
+          .tiptap h1 { font-size: 2.4rem; font-weight: 900; margin: 1rem 0; }
+          .tiptap h2 { font-size: 2rem; font-weight: 800; margin: 0.8rem 0; }
+          .tiptap h3 { font-size: 1.8rem; font-weight: 700; margin: 0.6rem 0; }
+          .tiptap ul, .tiptap ol { padding-left: 2rem; }
+          .tableWrapper { overflow-x: auto; }
+        `}</style>
+
+        {/* A4 用紙（210mm × 297mm） */}
+        <div style={{
+          width: '210mm',
+          minHeight: '297mm',
+          margin: '0 auto',
+          background: 'white',
+          boxShadow: '0 4px 24px rgba(0,0,0,0.28)',
+          padding: '20mm',
+          boxSizing: 'border-box',
+        }}>
+          <EditorContent editor={editor} />
+        </div>
+
+        {/* 用紙サイズ表示 */}
+        <div style={{
+          textAlign: 'center',
+          marginTop: '1rem',
+          fontSize: '1.1rem',
+          color: '#888',
+          fontWeight: 500,
+        }}>
+          A4 (210 × 297 mm)
+        </div>
+      </div>
     </div>
   )
 }
