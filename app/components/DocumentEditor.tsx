@@ -249,22 +249,11 @@ export default function DocumentEditor({ content, onChange }: Props) {
         {btn(false, () => editor.chain().focus().redo().run(), '↪ やり直し')}
       </div>
 
-      {/* A4 用紙エリア（グレー背景 + 白い紙） */}
-      {/* 外側: 白背景で左右を埋める */}
-      <div style={{
-        background: '#f0f0f0',
-        padding: '2rem 0 2.5rem',
-        borderRadius: '0 0 1rem 1rem',
-      }}>
-      {/* 内側: A4用紙を囲む最小限のグレー枠（用紙幅 + 左右2rem） */}
+      {/* A4 用紙エリア：グレー背景 + 白い用紙（全幅表示） */}
       <div style={{
         background: '#c8c8c8',
-        maxWidth: 'calc(210mm + 4rem)',
-        margin: '0 auto',
-        padding: '2rem 2rem 2rem',
-        boxSizing: 'border-box' as const,
-        borderRadius: '0.6rem',
-        boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.08)',
+        padding: '1.5rem 0.5rem 2rem',
+        borderRadius: '0 0 1rem 1rem',
         overflowX: 'auto',
       }}>
         {/* テーブルCSS */}
@@ -314,11 +303,10 @@ export default function DocumentEditor({ content, onChange }: Props) {
           .tableWrapper { overflow-x: auto; }
         `}</style>
 
-        {/* A4 用紙（210mm × 297mm） */}
+        {/* 白い用紙：エディター列の全幅を使用（全体の約2/3） */}
         <div style={{
-          width: '210mm',
+          width: '100%',
           minHeight: '297mm',
-          margin: '0 auto',
           background: 'white',
           boxShadow: '0 4px 24px rgba(0,0,0,0.28)',
           padding: '20mm',
@@ -337,7 +325,6 @@ export default function DocumentEditor({ content, onChange }: Props) {
         }}>
           A4 (210 × 297 mm)
         </div>
-      </div>
       </div>
     </div>
   )
