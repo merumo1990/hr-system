@@ -250,10 +250,21 @@ export default function DocumentEditor({ content, onChange }: Props) {
       </div>
 
       {/* A4 用紙エリア（グレー背景 + 白い紙） */}
+      {/* 外側: 白背景で左右を埋める */}
+      <div style={{
+        background: '#f0f0f0',
+        padding: '2rem 0 2.5rem',
+        borderRadius: '0 0 1rem 1rem',
+      }}>
+      {/* 内側: A4用紙を囲む最小限のグレー枠（用紙幅 + 左右2rem） */}
       <div style={{
         background: '#c8c8c8',
-        padding: '2.5rem 1.5rem 3rem',
-        borderRadius: '0 0 1rem 1rem',
+        maxWidth: 'calc(210mm + 4rem)',
+        margin: '0 auto',
+        padding: '2rem 2rem 2rem',
+        boxSizing: 'border-box' as const,
+        borderRadius: '0.6rem',
+        boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.08)',
         overflowX: 'auto',
       }}>
         {/* テーブルCSS */}
@@ -326,6 +337,7 @@ export default function DocumentEditor({ content, onChange }: Props) {
         }}>
           A4 (210 × 297 mm)
         </div>
+      </div>
       </div>
     </div>
   )
