@@ -363,14 +363,12 @@ export default function NewTemplatePage() {
                   レイアウト <span style={{ fontSize: '1.2rem', fontWeight: 400, marginLeft: '0.5rem', opacity: 0.8 }}>必須</span>
                 </div>
               </div>
-              {/* ヒント（パディング付き） */}
-              <div style={{ padding: '1.5rem 2rem' }}>
-                <div style={{ fontSize: '1.3rem', color: '#777', background: '#fffbeb', padding: '1rem 1.5rem', borderRadius: '0.8rem', borderLeft: '3px solid #f59e0b' }}>
+              <div style={{ padding: '2rem' }}>
+                <div style={{ fontSize: '1.3rem', color: '#777', marginBottom: '1.5rem', background: '#fffbeb', padding: '1rem 1.5rem', borderRadius: '0.8rem', borderLeft: '3px solid #f59e0b' }}>
                   💡 右側のパネルから従業員情報を変数として挿入できます。変数は書類送付時に実際の従業員データに置換されます。表はツールバーの「＋表を挿入」から追加、セル選択後に結合・分割できます。
                 </div>
+                <DocumentEditor content={content} onChange={setContent} />
               </div>
-              {/* エディターはカード端まで広げる（パディングなし） */}
-              <DocumentEditor content={content} onChange={setContent} />
             </div>
 
             {/* 保存ボタン */}
