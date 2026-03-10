@@ -4,6 +4,7 @@ import Link from 'next/link'
 import Sidebar from '@/app/components/Sidebar'
 
 const SETTINGS = [
+  { href: '/dashboard/settings/company',     icon: '🏢', title: '会社情報',               description: '会社の基本情報や事業所を管理します',         color: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)' },
   { href: '/dashboard/settings/form-fields', icon: '📝', title: 'フォームフィールド設定', description: '従業員招待時の入力項目をカスタマイズします', color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
   { href: '/dashboard/settings/system',      icon: '⚙️', title: 'システム設定',           description: 'システム全体の基本設定を管理します',       color: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' },
   { href: '/dashboard/settings/email',       icon: '✉️', title: 'メール設定',             description: '招待メールやお知らせメールの設定を行います', color: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)' },

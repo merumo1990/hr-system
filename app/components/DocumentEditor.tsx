@@ -10,18 +10,32 @@ import { useEffect, useState } from 'react'
 
 // 挿入できる従業員変数の定義
 export const EMPLOYEE_VARIABLES = [
+  // 基本情報
   { label: '姓', variable: '{{last_name}}', category: '基本情報' },
   { label: '名', variable: '{{first_name}}', category: '基本情報' },
   { label: '氏名（姓名）', variable: '{{last_name}}{{first_name}}', category: '基本情報' },
   { label: 'メールアドレス', variable: '{{email}}', category: '基本情報' },
+  // 雇用情報
   { label: '入社日', variable: '{{join_date}}', category: '雇用情報' },
   { label: '部署', variable: '{{department}}', category: '雇用情報' },
   { label: '役職', variable: '{{position}}', category: '雇用情報' },
   { label: '雇用形態', variable: '{{employment_type}}', category: '雇用情報' },
   { label: '勤務地', variable: '{{location}}', category: '雇用情報' },
   { label: '在籍状況', variable: '{{status}}', category: '雇用情報' },
+  // 会社情報
+  { label: '会社名', variable: '{{company_name}}', category: '会社情報' },
+  { label: '会社電話番号', variable: '{{company_phone}}', category: '会社情報' },
+  { label: '会社郵便番号', variable: '{{company_postal_code}}', category: '会社情報' },
+  { label: '会社住所', variable: '{{company_address}}', category: '会社情報' },
+  { label: '代表者名', variable: '{{company_representative}}', category: '会社情報' },
+  { label: '代表者名（ヨミガナ）', variable: '{{company_representative_kana}}', category: '会社情報' },
+  { label: '代表者メール', variable: '{{company_email}}', category: '会社情報' },
+  // 事業所情報（従業員の所属事業所）
+  { label: '事業所名', variable: '{{office_name}}', category: '会社情報' },
+  { label: '事業所住所', variable: '{{office_address}}', category: '会社情報' },
+  { label: '事業所電話', variable: '{{office_phone}}', category: '会社情報' },
+  // システム
   { label: '今日の日付', variable: '{{today}}', category: 'システム' },
-  { label: '会社名', variable: '{{company_name}}', category: 'システム' },
 ]
 
 type Props = {

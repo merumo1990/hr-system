@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
@@ -149,6 +149,25 @@ export default function NewTemplatePage() {
   })
   const [content, setContent] = useState(BLANK_CONTENT)
   const [activeCategory, setActiveCategory] = useState('基本情報')
+  const [customVars, setCustomVars] = useState<{ label: string; variable: string; category: string }[]>([])
+
+  // カスタムフィールドをSupabaseから取得して変数リストに追加
+  useEffect(() => {
+    supabase
+      .from('form_fields')
+      .select('field_name, field_label')
+      .eq('is_active', true)
+      .order('order_index')
+      .then(({ data }) => {
+        if (data) {
+          setCustomVars(data.map(f => ({
+            label: f.field_label,
+            variable: `{{custom_${f.field_name}}}`,
+            category: 'カスタム情報',
+          })))
+        }
+      })
+  }, [])
 
   function applyPreset(preset: typeof PRESET_TEMPLATES[0]) {
     setSelectedPreset(preset.id)
@@ -170,7 +189,6 @@ export default function NewTemplatePage() {
     }
     setSaving(true)
 
-    const today = new Date().toISOString().split('T')[0]
     const { error } = await supabase.from('document_templates').insert({
       name: form.name,
       admin_name: form.admin_name || null,
@@ -190,8 +208,10 @@ export default function NewTemplatePage() {
     router.push('/dashboard/documents/templates')
   }
 
-  const categories = [...new Set(EMPLOYEE_VARIABLES.map(v => v.category))]
-  const filteredVars = EMPLOYEE_VARIABLES.filter(v => v.category === activeCategory)
+  // 全変数（固定 + カスタム）を結合
+  const allVars = [...EMPLOYEE_VARIABLES, ...customVars]
+  const categories = [...new Set(allVars.map(v => v.category))]
+  const filteredVars = allVars.filter(v => v.category === activeCategory)
 
   const inputStyle = {
     width: '100%',
