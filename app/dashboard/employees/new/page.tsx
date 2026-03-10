@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import DepartmentHierarchicalSelector from '@/app/components/DepartmentHierarchicalSelector'
+import { ImeInput, ImeTextarea } from '@/app/components/ImeInput'
 
 const FIXED_FIELDS = ['last_name', 'first_name', 'name', 'email', 'department', 'department_code', 'position', 'employment_type', 'location', 'status', 'join_date', 'age', 'gender']
 
@@ -328,7 +329,7 @@ export default function NewEmployeePage() {
       case 'number':
         return <input type="number" value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle} />
       case 'textarea':
-        return <textarea value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={{ ...inputStyle, minHeight: '100px', resize: 'vertical' }} />
+        return <ImeTextarea value={val} onChange={v => handleChange(field.field_name, v)} style={{ ...inputStyle, minHeight: '100px', resize: 'vertical' }} />
       case 'checkbox':
         return (
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', cursor: 'pointer' }}>
@@ -337,7 +338,7 @@ export default function NewEmployeePage() {
           </label>
         )
       default:
-        return <input type="text" value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle} />
+        return <ImeInput type="text" value={val} onChange={v => handleChange(field.field_name, v)} style={inputStyle} />
     }
   }
 
@@ -372,8 +373,8 @@ export default function NewEmployeePage() {
         <section id="basic" style={sectionStyle}>
           <h2 style={sectionTitleStyle}>基本情報</h2>
           <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '1.5rem' }}>
-            <div style={{ flex: 1 }}><FormField label="姓" required><input type="text" value={formValues.last_name} onChange={e => handleChange('last_name', e.target.value)} style={inputStyle} placeholder="山田" /></FormField></div>
-            <div style={{ flex: 1 }}><FormField label="名" required><input type="text" value={formValues.first_name} onChange={e => handleChange('first_name', e.target.value)} style={inputStyle} placeholder="太郎" /></FormField></div>
+            <div style={{ flex: 1 }}><FormField label="姓" required><ImeInput type="text" value={formValues.last_name} onChange={v => handleChange('last_name', v)} style={inputStyle} placeholder="山田" /></FormField></div>
+            <div style={{ flex: 1 }}><FormField label="名" required><ImeInput type="text" value={formValues.first_name} onChange={v => handleChange('first_name', v)} style={inputStyle} placeholder="太郎" /></FormField></div>
           </div>
           <FormField label="メールアドレス" required>
             <input type="email" value={formValues.email} onChange={e => handleChange('email', e.target.value)} style={inputStyle} placeholder="yamada@example.com" />
