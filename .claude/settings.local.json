@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -c \" import sys, json lines = sys.stdin.readlines\\(\\) print\\(f''Total lines: {len\\(lines\\)}''\\) # Print last few messages for line in lines[-20:]: try: data = json.loads\\(line\\) if data.get\\(''type''\\) == ''user'' or data.get\\(''type''\\) == ''assistant'': msg = data.get\\(''message'', {}\\) role = msg.get\\(''role'', ''''\\) content = msg.get\\(''content'', ''''\\) if isinstance\\(content, list\\): for c in content: if isinstance\\(c, dict\\) and c.get\\(''type''\\) == ''text'': print\\(f''[{role}]: {c[\"\"text\"\"][:200]}''\\) elif isinstance\\(content, str\\): print\\(f''[{role}]: {content[:200]}''\\) except: pass \")",
+      "Bash(python3 -c \" import sys, json lines = sys.stdin.readlines\\(\\) print\\(f''Total lines: {len\\(lines\\)}''\\) for line in lines[-30:]: try: data = json.loads\\(line\\) if data.get\\(''type''\\) == ''user'' or data.get\\(''type''\\) == ''assistant'': msg = data.get\\(''message'', {}\\) role = msg.get\\(''role'', ''''\\) content = msg.get\\(''content'', ''''\\) if isinstance\\(content, list\\): for c in content: if isinstance\\(c, dict\\) and c.get\\(''type''\\) == ''text'': text = c[''text''] if text.strip\\(\\): print\\(f''[{role}]: {text[:300]}''\\) print\\(''---''\\) elif isinstance\\(content, str\\) and content.strip\\(\\): print\\(f''[{role}]: {content[:300]}''\\) print\\(''---''\\) except: pass \")",
+      "Bash(python3 -c \" import sys, json lines = sys.stdin.readlines\\(\\) print\\(f''Total lines: {len\\(lines\\)}''\\) for line in lines[-50:]: try: data = json.loads\\(line\\) if data.get\\(''type''\\) == ''user'' or data.get\\(''type''\\) == ''assistant'': msg = data.get\\(''message'', {}\\) role = msg.get\\(''role'', ''''\\) content = msg.get\\(''content'', ''''\\) if isinstance\\(content, list\\): for c in content: if isinstance\\(c, dict\\) and c.get\\(''type''\\) == ''text'': text = c[''text''] if text.strip\\(\\): print\\(f''[{role}]: {text[:400]}''\\) print\\(''---''\\) elif isinstance\\(content, str\\) and content.strip\\(\\): print\\(f''[{role}]: {content[:400]}''\\) print\\(''---''\\) except: pass \")",
+      "Bash(npx tsc --noEmit)",
+      "Bash(git -C /c/Users/PL2001A0784/Desktop/hr-system-final log --oneline --all)",
+      "Bash(git -C /c/Users/PL2001A0784/Desktop/hr-system-final log --oneline main)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(where npm)"
+    ]
+  }
+}

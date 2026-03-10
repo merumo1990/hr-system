@@ -113,9 +113,9 @@ export default function DashboardPage() {
             <div style={{ fontSize: '1.4rem', color: '#9ca3af', marginBottom: '0.2rem' }}>
               {loading ? '' : `こんにちは、${userName}さん`}
             </div>
-            <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#1f2937' }}>ダッシュボード</h1>
+            <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#333' }}>ダッシュボード</h1>
           </div>
-          <button onClick={handleLogout} style={{ padding: '1rem 2.5rem', background: '#1f2937', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>
+          <button onClick={handleLogout} style={{ padding: '1rem 2.5rem', background: '#667eea', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>
             ログアウト
           </button>
         </div>
@@ -123,9 +123,9 @@ export default function DashboardPage() {
         {/* サマリーカード */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '2rem', marginBottom: '3rem' }}>
           <Link href="/dashboard/employees?status=在職" style={{ textDecoration: 'none' }}>
-            <div style={{ background: 'white', padding: '2.5rem', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', borderLeft: '5px solid #1f2937', cursor: 'pointer', transition: 'transform 0.15s' }}>
+            <div style={{ background: 'white', padding: '2.5rem', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', borderLeft: '5px solid #667eea', cursor: 'pointer', transition: 'transform 0.15s' }}>
               <div style={{ fontSize: '1.3rem', color: '#6b7280', fontWeight: 600, marginBottom: '0.8rem' }}>👥 在職従業員数</div>
-              <div style={{ fontSize: '3.6rem', fontWeight: 900, color: '#1f2937' }}>{loading ? '...' : stats.active}<span style={{ fontSize: '1.6rem', fontWeight: 600, color: '#6b7280' }}>名</span></div>
+              <div style={{ fontSize: '3.6rem', fontWeight: 900, color: '#667eea' }}>{loading ? '...' : stats.active}<span style={{ fontSize: '1.6rem', fontWeight: 600, color: '#6b7280' }}>名</span></div>
               <div style={{ fontSize: '1.2rem', color: '#9ca3af', marginTop: '0.5rem' }}>現在の在職者</div>
             </div>
           </Link>
@@ -167,7 +167,7 @@ export default function DashboardPage() {
                       <span style={{ fontSize: '1.4rem', color: '#6b7280', fontWeight: 700 }}>{d.count}名</span>
                     </div>
                     <div style={{ background: '#f3f4f6', borderRadius: '2rem', height: '1rem', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', background: 'linear-gradient(90deg, #374151, #6b7280)', borderRadius: '2rem', width: `${(d.count / maxDeptCount) * 100}%`, transition: 'width 0.6s ease' }} />
+                      <div style={{ height: '100%', background: 'linear-gradient(90deg, #667eea, #764ba2)', borderRadius: '2rem', width: `${(d.count / maxDeptCount) * 100}%`, transition: 'width 0.6s ease' }} />
                     </div>
                   </div>
                 ))}
@@ -180,10 +180,10 @@ export default function DashboardPage() {
             <h2 style={{ fontSize: '2rem', fontWeight: 900, color: '#1f2937', marginBottom: '2.5rem' }}>⚡ クイックアクション</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               {[
-                { href: '/dashboard/employees/new', icon: '➕', label: '従業員を追加', desc: '新しい従業員を登録する', color: '#1f2937' },
-                { href: '/dashboard/invitations', icon: '📨', label: '招待を送る', desc: '入社予定者に招待メールを送付', color: '#374151' },
-                { href: '/dashboard/workflow', icon: '📋', label: 'ワークフロー確認', desc: '申請・承認状況を確認する', color: '#4b5563' },
-                { href: '/dashboard/settings', icon: '⚙️', label: '設定', desc: 'システム設定を変更する', color: '#6b7280' },
+                { href: '/dashboard/employees/new', icon: '➕', label: '従業員を追加', desc: '新しい従業員を登録する', color: '#667eea' },
+                { href: '/dashboard/invitations', icon: '📨', label: '招待を送る', desc: '入社予定者に招待メールを送付', color: '#f093fb' },
+                { href: '/dashboard/workflow', icon: '📋', label: 'ワークフロー確認', desc: '申請・承認状況を確認する', color: '#4facfe' },
+                { href: '/dashboard/settings', icon: '⚙️', label: '設定', desc: 'システム設定を変更する', color: '#43e97b' },
               ].map(item => (
                 <Link key={item.href} href={item.href} style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '1.5rem', padding: '1.5rem 2rem', background: '#f9fafb', borderRadius: '1.2rem', border: '1px solid #e5e7eb', transition: 'background 0.15s' }}>
                   <div style={{ width: '4.5rem', height: '4.5rem', background: item.color, borderRadius: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem', flexShrink: 0 }}>

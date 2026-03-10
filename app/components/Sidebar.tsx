@@ -20,7 +20,7 @@ export default function Sidebar() {
       width: '360px',
       minWidth: '360px',
       flexShrink: 0,
-      background: 'linear-gradient(180deg, #1f2937 0%, #111827 100%)',
+      background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)',
       color: 'white',
       padding: '2rem 1rem',
       overflowY: 'auto',
@@ -67,8 +67,8 @@ export default function Sidebar() {
                 fontSize: '1.6rem',
                 fontWeight: 600,
                 whiteSpace: 'nowrap',
-                background: active ? 'rgba(220,38,38,0.25)' : 'rgba(255,255,255,0.05)',
-                borderLeft: active ? '4px solid #dc2626' : '4px solid transparent',
+                background: active ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)',
+                borderLeft: active ? '4px solid white' : '4px solid transparent',
               }}
             >
               <span style={{ fontSize: '2rem', flexShrink: 0 }}>{item.icon}</span>
