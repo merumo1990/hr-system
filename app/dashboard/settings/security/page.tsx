@@ -33,7 +33,7 @@ export default function SecuritySettingsPage() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
           <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-            <div style={{ background: 'linear-gradient(135deg, #1f2937 0%, #374151 100%)', padding: '2rem 3rem' }}>
+            <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '2rem 3rem' }}>
               <div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'white' }}>セッション・認証</div>
             </div>
             <div style={{ padding: '3rem', display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
@@ -62,7 +62,7 @@ export default function SecuritySettingsPage() {
           </div>
 
           <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-            <div style={{ background: 'linear-gradient(135deg, #374151 0%, #4b5563 100%)', padding: '2rem 3rem' }}>
+            <div style={{ background: 'linear-gradient(135deg, #764ba2 0%, #667eea 100%)', padding: '2rem 3rem' }}>
               <div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'white' }}>パスワードポリシー</div>
             </div>
             <div style={{ padding: '3rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -86,7 +86,7 @@ export default function SecuritySettingsPage() {
           </div>
 
           <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-            <button onClick={handleSave} style={{ padding: '1.2rem 3rem', background: '#1f2937', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer' }}>変更を保存</button>
+            <button onClick={handleSave} style={{ padding: '1.2rem 3rem', background: '#667eea', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer' }}>変更を保存</button>
             {saved && <div style={{ color: '#10b981', fontSize: '1.4rem', fontWeight: 600 }}>✅ 保存しました</div>}
           </div>
         </div>

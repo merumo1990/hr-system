@@ -47,7 +47,7 @@ export default function NotificationsSettingsPage() {
         </div>
 
         <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-          <div style={{ background: 'linear-gradient(135deg, #1f2937 0%, #374151 100%)', padding: '2rem 3rem', display: 'grid', gridTemplateColumns: '1fr 8rem 8rem' }}>
+          <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '2rem 3rem', display: 'grid', gridTemplateColumns: '1fr 8rem 8rem' }}>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'white' }}>通知タイプ</div>
             <div style={{ fontSize: '1.3rem', fontWeight: 600, color: 'rgba(255,255,255,0.7)', textAlign: 'center' }}>メール</div>
             <div style={{ fontSize: '1.3rem', fontWeight: 600, color: 'rgba(255,255,255,0.7)', textAlign: 'center' }}>ブラウザ</div>
@@ -76,7 +76,7 @@ export default function NotificationsSettingsPage() {
         </div>
 
         <div style={{ marginTop: '2rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <button onClick={handleSave} style={{ padding: '1.2rem 3rem', background: '#1f2937', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer' }}>変更を保存</button>
+          <button onClick={handleSave} style={{ padding: '1.2rem 3rem', background: '#667eea', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer' }}>変更を保存</button>
           {saved && <div style={{ color: '#10b981', fontSize: '1.4rem', fontWeight: 600 }}>✅ 保存しました</div>}
         </div>
       </div>

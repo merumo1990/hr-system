@@ -4,12 +4,12 @@ import Link from 'next/link'
 import Sidebar from '@/app/components/Sidebar'
 
 const SETTINGS = [
-  { href: '/dashboard/settings/form-fields', icon: '📝', title: 'フォームフィールド設定', description: '従業員招待時の入力項目をカスタマイズします', color: '#1f2937' },
-  { href: '/dashboard/settings/system',      icon: '⚙️', title: 'システム設定',           description: 'システム全体の基本設定を管理します',       color: '#374151' },
-  { href: '/dashboard/settings/email',       icon: '✉️', title: 'メール設定',             description: '招待メールやお知らせメールの設定を行います', color: '#4b5563' },
-  { href: '/dashboard/settings/security',    icon: '🔒', title: 'セキュリティ設定',       description: 'アクセス権限やセキュリティポリシーを設定します', color: '#374151' },
-  { href: '/dashboard/settings/notifications', icon: '🔔', title: '通知設定',             description: 'システム通知の設定を管理します',             color: '#1f2937' },
-  { href: '/dashboard/settings/backup',      icon: '💾', title: 'バックアップ設定',       description: 'データのバックアップを設定・実行します',     color: '#4b5563' },
+  { href: '/dashboard/settings/form-fields', icon: '📝', title: 'フォームフィールド設定', description: '従業員招待時の入力項目をカスタマイズします', color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
+  { href: '/dashboard/settings/system',      icon: '⚙️', title: 'システム設定',           description: 'システム全体の基本設定を管理します',       color: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' },
+  { href: '/dashboard/settings/email',       icon: '✉️', title: 'メール設定',             description: '招待メールやお知らせメールの設定を行います', color: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)' },
+  { href: '/dashboard/settings/security',    icon: '🔒', title: 'セキュリティ設定',       description: 'アクセス権限やセキュリティポリシーを設定します', color: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)' },
+  { href: '/dashboard/settings/notifications', icon: '🔔', title: '通知設定',             description: 'システム通知の設定を管理します',             color: 'linear-gradient(135deg, #30cfd0 0%, #330867 100%)' },
+  { href: '/dashboard/settings/backup',      icon: '💾', title: 'バックアップ設定',       description: 'データのバックアップを設定・実行します',     color: 'linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)' },
 ]
 
 export default function SettingsPage() {
@@ -29,7 +29,7 @@ export default function SettingsPage() {
                 <div style={{ width: '7rem', height: '7rem', background: s.color, borderRadius: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '3rem', marginBottom: '2rem' }}>{s.icon}</div>
                 <h3 style={{ fontSize: '1.9rem', fontWeight: 'bold', color: '#1f2937', marginBottom: '1rem' }}>{s.title}</h3>
                 <p style={{ fontSize: '1.5rem', color: '#6b7280', lineHeight: 1.6, flex: 1 }}>{s.description}</p>
-                <div style={{ marginTop: '2rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#374151', fontSize: '1.5rem', fontWeight: 'bold' }}>設定を開く →</div>
+                <div style={{ marginTop: '2rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#667eea', fontSize: '1.5rem', fontWeight: 'bold' }}>設定を開く →</div>
               </div>
             </Link>
           ))}
