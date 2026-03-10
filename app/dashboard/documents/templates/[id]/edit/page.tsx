@@ -17,6 +17,7 @@ export default function EditTemplatePage() {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
   const [activeCategory, setActiveCategory] = useState('基本情報')
+  const [customVars, setCustomVars] = useState<{ label: string; variable: string; category: string }[]>([])
   const [form, setForm] = useState({
     name: '',
     admin_name: '',
@@ -24,6 +25,13 @@ export default function EditTemplatePage() {
     created_by: '',
   })
   const [content, setContent] = useState('')
+
+  useEffect(() => {
+    supabase.from('form_fields').select('field_name, field_label').eq('is_active', true).order('order_index')
+      .then(({ data }) => {
+        if (data) setCustomVars(data.map(f => ({ label: f.field_label, variable: `{{custom_${f.field_name}}}`, category: 'カスタム情報' })))
+      })
+  }, [])
 
   useEffect(() => {
     supabase.from('document_templates').select('*').eq('id', id).single()
@@ -63,8 +71,9 @@ export default function EditTemplatePage() {
     router.push(`/dashboard/documents/templates/${id}`)
   }
 
-  const categories = [...new Set(EMPLOYEE_VARIABLES.map(v => v.category))]
-  const filteredVars = EMPLOYEE_VARIABLES.filter(v => v.category === activeCategory)
+  const allVars = [...EMPLOYEE_VARIABLES, ...customVars]
+  const categories = [...new Set(allVars.map(v => v.category))]
+  const filteredVars = allVars.filter(v => v.category === activeCategory)
 
   const inputStyle = {
     width: '100%',
@@ -210,9 +219,9 @@ export default function EditTemplatePage() {
                 <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'white' }}>従業員項目を挿入</div>
                 <div style={{ fontSize: '1.1rem', color: 'rgba(255,255,255,0.7)', marginTop: '0.3rem' }}>クリックでコピー → エディタにペースト</div>
               </div>
-              <div style={{ display: 'flex', borderBottom: '2px solid #e5e7eb' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: '2px solid #e5e7eb' }}>
                 {categories.map(cat => (
-                  <button key={cat} onClick={() => setActiveCategory(cat)} style={{ flex: 1, padding: '1rem 0.5rem', background: activeCategory === cat ? '#f0f0ff' : 'white', color: activeCategory === cat ? '#667eea' : '#666', border: 'none', borderBottom: activeCategory === cat ? '2px solid #667eea' : '2px solid transparent', fontSize: '1.2rem', fontWeight: activeCategory === cat ? 700 : 400, cursor: 'pointer' }}>
+                  <button key={cat} onClick={() => setActiveCategory(cat)} style={{ flex: 'none', padding: '0.7rem 1rem', background: activeCategory === cat ? '#f0f0ff' : 'white', color: activeCategory === cat ? '#667eea' : '#666', border: 'none', borderBottom: activeCategory === cat ? '2px solid #667eea' : '2px solid transparent', fontSize: '1.2rem', fontWeight: activeCategory === cat ? 700 : 400, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                     {cat}
                   </button>
                 ))}
