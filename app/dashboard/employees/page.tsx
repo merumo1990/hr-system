@@ -47,7 +47,7 @@ const FIXED_COLUMNS: Column[] = [
   { key: 'id',              label: 'ID',         width: '70px',  visible: true,  filterable: false, filterValues: [] },
   { key: 'name',            label: '名前',       width: '150px', visible: true,  filterable: false, filterValues: [] },
   { key: 'email',           label: 'メール',     width: '200px', visible: true,  filterable: false, filterValues: [] },
-  { key: 'department',      label: '部署',       width: '120px', visible: true,  filterable: false, filterValues: [] },
+  { key: 'department',      label: '部署',       width: '120px', visible: true,  filterable: true,  filterValues: [] },
   { key: 'position',        label: '役職',       width: '100px', visible: true,  filterable: true,  filterValues: ['部長', '課長', '主任', '一般'] },
   { key: 'employment_type', label: '雇用形態',   width: '120px', visible: true,  filterable: true,  filterValues: ['正社員', '契約社員', 'パート', 'アルバイト'] },
   { key: 'location',        label: '勤務地',     width: '100px', visible: true,  filterable: true,  filterValues: ['東京', '大阪', '名古屋', '福岡'] },
@@ -101,6 +101,7 @@ export default function EmployeesPage() {
   const [employees, setEmployees] = useState<Employee[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
+  const [hoveredRow, setHoveredRow] = useState<number | null>(null)
   const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
   const [tempFilters, setTempFilters] = useState<Record<string, string[]>>({})
   const [showFilterModal, setShowFilterModal] = useState(false)
@@ -150,6 +151,10 @@ export default function EmployeesPage() {
         ...emp,
         name: emp.last_name && emp.first_name ? `${emp.last_name} ${emp.first_name}` : emp.name || '',
       }))
+
+      // 部署の動的フィルター値を生成
+      const depts = [...new Set(empData.map(e => e.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'))
+      setColumns(prev => prev.map(c => c.key === 'department' ? { ...c, filterable: true, filterValues: depts } : c))
 
       if (customFields.length > 0 && empData.length > 0) {
         const { data: customData } = await supabase
@@ -397,18 +402,35 @@ export default function EmployeesPage() {
 
         {/* ヘッダー */}
         <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333' }}>従業員管理</h1>
+          <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#1f2937' }}>従業員管理</h1>
           <div style={{ display: 'flex', gap: '1rem' }}>
-            <button onClick={() => router.push('/dashboard/employees/new')} style={{ padding: '1rem 2rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>➕ 新規追加</button>
+            <button onClick={() => router.push('/dashboard/employees/new')} style={{ padding: '1rem 2rem', background: '#1f2937', color: 'white', borderRadius: '1rem', border: 'none', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>➕ 新規追加</button>
             <Link href="/dashboard" style={{ padding: '1rem 2rem', background: '#e5e7eb', color: '#333', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 'bold', display: 'flex', alignItems: 'center' }}>← 戻る</Link>
           </div>
         </div>
+
+        {/* ステータスサマリーバー */}
+        {!loading && (
+          <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '2rem' }}>
+            {[
+              { label: '在職', color: '#10b981', bg: '#d1fae5', value: employees.filter(e => e.status === '在職').length },
+              { label: '休職', color: '#f59e0b', bg: '#fef3c7', value: employees.filter(e => e.status === '休職').length },
+              { label: '退職', color: '#ef4444', bg: '#fee2e2', value: employees.filter(e => e.status === '退職').length },
+              { label: '合計', color: '#6b7280', bg: '#f3f4f6', value: employees.length },
+            ].map(s => (
+              <div key={s.label} style={{ flex: 1, background: s.bg, borderRadius: '1.2rem', padding: '1.2rem 2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: '1.4rem', fontWeight: 700, color: s.color }}>{s.label}</span>
+                <span style={{ fontSize: '2.4rem', fontWeight: 900, color: s.color }}>{s.value}<span style={{ fontSize: '1.2rem', fontWeight: 600 }}>名</span></span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* 検索・ツールバー */}
         <div style={{ background: 'white', padding: '2rem 2.5rem', borderRadius: '2rem', marginBottom: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
           <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
             <input type="text" placeholder="🔍  名前、メール、部署で検索" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} style={{ flex: 1, padding: '1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '0.8rem', outline: 'none' }} />
-            <button onClick={fetchAll} style={{ padding: '1rem 1.8rem', background: 'white', color: '#667eea', border: '2px solid #667eea', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>🔄 更新</button>
+            <button onClick={fetchAll} style={{ padding: '1rem 1.8rem', background: 'white', color: '#374151', border: '2px solid #374151', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}>🔄 更新</button>
           </div>
           <div style={{ display: 'flex', gap: '1rem', marginTop: '1.2rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <button onClick={openFilterModal} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.8rem 1.5rem', background: activeFilterCount > 0 ? '#eef2ff' : 'white', color: activeFilterCount > 0 ? '#4f46e5' : '#555', border: `2px solid ${activeFilterCount > 0 ? '#818cf8' : '#d1d5db'}`, borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -421,8 +443,8 @@ export default function EmployeesPage() {
               📊 CSV
             </button>
             <div style={{ display: 'flex', border: '2px solid #d1d5db', borderRadius: '0.8rem', overflow: 'hidden' }}>
-              <button onClick={() => setDateMode('seireki')} style={{ padding: '0.8rem 1.4rem', background: dateMode === 'seireki' ? '#667eea' : 'white', color: dateMode === 'seireki' ? 'white' : '#555', border: 'none', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer' }}>西暦</button>
-              <button onClick={() => setDateMode('wareki')} style={{ padding: '0.8rem 1.4rem', background: dateMode === 'wareki' ? '#667eea' : 'white', color: dateMode === 'wareki' ? 'white' : '#555', border: 'none', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer' }}>和暦</button>
+              <button onClick={() => setDateMode('seireki')} style={{ padding: '0.8rem 1.4rem', background: dateMode === 'seireki' ? '#374151' : 'white', color: dateMode === 'seireki' ? 'white' : '#555', border: 'none', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer' }}>西暦</button>
+              <button onClick={() => setDateMode('wareki')} style={{ padding: '0.8rem 1.4rem', background: dateMode === 'wareki' ? '#374151' : 'white', color: dateMode === 'wareki' ? 'white' : '#555', border: 'none', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer' }}>和暦</button>
             </div>
             {sortKey && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.2rem', background: '#f0fdf4', border: '2px solid #10b981', borderRadius: '0.8rem', fontSize: '1.3rem', color: '#065f46', fontWeight: 600 }}>
@@ -454,7 +476,7 @@ export default function EmployeesPage() {
         <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1000px' }}>
             <thead>
-              <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+              <tr style={{ background: 'linear-gradient(135deg, #1f2937 0%, #374151 100%)', color: 'white' }}>
                 {visibleColumns.map(col => (
                   <th key={col.key} style={{ ...thStyle, width: col.width, cursor: 'pointer', userSelect: 'none' }} onClick={() => handleSort(col.key)}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -470,10 +492,20 @@ export default function EmployeesPage() {
             </thead>
             <tbody>
               {filteredEmployees.map((emp, idx) => (
-                <tr key={emp.id} style={{ background: idx % 2 === 0 ? '#f9fafb' : 'white' }}>
+                <tr key={emp.id}
+                  onMouseEnter={() => setHoveredRow(emp.id)}
+                  onMouseLeave={() => setHoveredRow(null)}
+                  style={{ background: hoveredRow === emp.id ? '#f0f4ff' : idx % 2 === 0 ? '#f9fafb' : 'white', transition: 'background 0.15s' }}>
                   {visibleColumns.map(col => (
-                    <td key={col.key} style={{ ...tdStyle, fontWeight: col.key === 'name' ? 'bold' : 'normal', color: col.key === 'name' ? '#667eea' : '#333' }}>
-                      {col.key === 'status' ? (
+                    <td key={col.key} style={tdStyle}>
+                      {col.key === 'name' ? (
+                        <Link href={`/dashboard/employees/${emp.id}`} style={{ display: 'flex', alignItems: 'center', gap: '1rem', textDecoration: 'none' }}>
+                          <div style={{ width: '3.2rem', height: '3.2rem', borderRadius: '50%', background: 'linear-gradient(135deg, #374151, #6b7280)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.3rem', fontWeight: 900, flexShrink: 0 }}>
+                            {(emp.last_name || emp.name || '?').charAt(0)}
+                          </div>
+                          <span style={{ fontWeight: 700, color: '#1f2937' }}>{emp[col.key]}</span>
+                        </Link>
+                      ) : col.key === 'status' ? (
                         <span style={{ padding: '0.4rem 1rem', background: emp.status === '在職' ? '#d1fae5' : emp.status === '休職' ? '#fef3c7' : '#fee2e2', color: emp.status === '在職' ? '#065f46' : emp.status === '休職' ? '#92400e' : '#991b1b', borderRadius: '9999px', fontSize: '1.2rem', fontWeight: 'bold' }}>
                           {emp[col.key]}
                         </span>
@@ -486,7 +518,7 @@ export default function EmployeesPage() {
                   ))}
                   <td style={tdStyle}>
                     <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center' }}>
-                      <button onClick={() => router.push(`/dashboard/employees/${emp.id}`)} style={{ padding: '0.6rem 1.2rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>詳細</button>
+                      <button onClick={() => router.push(`/dashboard/employees/${emp.id}`)} style={{ padding: '0.6rem 1.2rem', background: '#374151', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>詳細</button>
                       <button onClick={() => router.push(`/dashboard/employees/${emp.id}/edit`)} style={{ padding: '0.6rem 1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>編集</button>
                       <button onClick={() => handleDeleteClick(emp)} style={{ padding: '0.6rem 1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>削除</button>
                     </div>

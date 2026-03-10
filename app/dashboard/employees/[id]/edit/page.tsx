@@ -9,6 +9,12 @@ import { ImeInput, ImeTextarea } from '@/app/components/ImeInput'
 
 const FIXED_FIELDS = ['last_name', 'first_name', 'name', 'email', 'department', 'department_code', 'position', 'employment_type', 'location', 'status', 'join_date', 'age', 'gender']
 
+const FIXED_FIELD_LABELS: Record<string, string> = {
+  last_name: '姓', first_name: '名', email: 'メールアドレス', department: '部署',
+  position: '役職', employment_type: '雇用形態', location: '勤務地',
+  status: 'ステータス', join_date: '入社日', age: '年齢', gender: '性別',
+}
+
 interface FormCategory { id: number; category_name: string; category_label: string; description?: string; order_index: number }
 interface FormField { id: number; field_name: string; field_label: string; field_type: string; category_id?: number; field_group?: string; placeholder?: string; options?: any; required: boolean; order_index: number; is_active: boolean }
 interface FamilyMember {
@@ -94,6 +100,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     last_name: '', first_name: '', email: '', department: '', department_code: '',
     position: '一般', employment_type: '正社員', location: '東京', status: '在職', join_date: '', age: '', gender: '',
   })
+  const [originalValues, setOriginalValues] = useState<Record<string, any>>({})
 
   // 家族情報
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([])
@@ -136,6 +143,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       const { data: customData } = await supabase.from('employee_custom_data').select('field_name, field_value').eq('employee_id', id)
       for (const row of customData || []) base[row.field_name] = row.field_value
       setFormValues(base)
+      setOriginalValues({ ...base })
       await fetchFamilyMembers()
     } catch (e) {
       console.error(e); alert('データ取得に失敗しました'); router.push('/dashboard/employees')
@@ -207,10 +215,6 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
 
   const handleSubmit = async () => {
     if (!formValues.last_name || !formValues.first_name) { alert('姓と名を入力してください'); return }
-    if (!formValues.email) { alert('メールアドレスを入力してください'); return }
-    for (const f of fields) {
-      if (f.required && !FIXED_FIELDS.includes(f.field_name) && f.field_type !== 'file' && !formValues[f.field_name]) { alert(`「${f.field_label}」は必須項目です`); return }
-    }
     try {
       setSaving(true)
       const { error: empError } = await supabase.from('employees').update({
@@ -229,6 +233,26 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         const rows = customFields.filter(f => formValues[f.field_name] !== undefined && formValues[f.field_name] !== '').map(f => ({ employee_id: parseInt(id), field_name: f.field_name, field_value: String(formValues[f.field_name]) }))
         if (rows.length > 0) { const { error } = await supabase.from('employee_custom_data').upsert(rows, { onConflict: 'employee_id,field_name' }); if (error) throw error }
       }
+      // 変更ログ保存
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        const { data: adminData } = await supabase.from('employees').select('name').eq('auth_user_id', user?.id).single()
+        const changedByName = adminData?.name || user?.email || '管理者'
+        const allFieldLabels = { ...FIXED_FIELD_LABELS, ...Object.fromEntries(fields.map(f => [f.field_name, f.field_label])) }
+        const logRows: any[] = []
+        for (const [key, newVal] of Object.entries(formValues)) {
+          if (key === 'name' || key === 'department_code') continue
+          const oldStr = String(originalValues[key] ?? '')
+          const newStr = String(newVal ?? '')
+          if (oldStr !== newStr) logRows.push({
+            employee_id: parseInt(id), changed_by_name: changedByName,
+            field_name: key, field_label: allFieldLabels[key] || key,
+            before_value: oldStr, after_value: newStr, change_type: 'update',
+          })
+        }
+        if (logRows.length > 0) await supabase.from('employee_change_logs').insert(logRows)
+        setOriginalValues({ ...formValues })
+      } catch (logErr) { console.warn('変更ログ保存失敗:', logErr) }
       alert('従業員情報を更新しました')
       router.push(`/dashboard/employees/${id}`)
     } catch (e) { console.error(e); alert('従業員情報の更新に失敗しました') }
@@ -646,7 +670,14 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         {/* ヘッダー */}
         <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#333' }}>従業員情報を編集</h1>
-          <Link href={`/dashboard/employees/${id}`} style={{ padding: '1rem 2rem', background: '#e5e7eb', color: '#333', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 'bold' }}>← 詳細に戻る</Link>
+          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+            {activeTab === 'info' && (
+              <button onClick={handleSubmit} disabled={saving} style={{ padding: '1rem 2rem', background: saving ? '#9ca3af' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: saving ? 'not-allowed' : 'pointer' }}>
+                {saving ? '保存中...' : '✅ 更新する'}
+              </button>
+            )}
+            <Link href={`/dashboard/employees/${id}`} style={{ padding: '1rem 2rem', background: '#e5e7eb', color: '#333', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 'bold' }}>← 詳細に戻る</Link>
+          </div>
         </div>
 
         {/* タブ切替 */}
@@ -656,7 +687,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
             { key: 'family', label: `👨‍👩‍👧 家族情報 ${familyMembers.length > 0 ? `(${familyMembers.length})` : ''}` },
           ].map(tab => (
             <button key={tab.key} onClick={() => setActiveTab(tab.key as any)}
-              style={{ padding: '1rem 2.5rem', background: activeTab === tab.key ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'transparent', color: activeTab === tab.key ? 'white' : '#666', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>
+              style={{ padding: '1rem 2.5rem', background: activeTab === tab.key ? 'linear-gradient(135deg, #374151 0%, #1f2937 100%)' : 'transparent', color: activeTab === tab.key ? 'white' : '#666', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>
               {tab.label}
             </button>
           ))}

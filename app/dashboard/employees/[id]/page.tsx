@@ -56,6 +56,16 @@ interface EmployeeFile {
   uploaded_at: string
 }
 
+interface ChangeLog {
+  id: string
+  field_name: string
+  field_label?: string
+  before_value?: string
+  after_value?: string
+  changed_by_name?: string
+  changed_at: string
+}
+
 interface FamilyMember {
   id: number
   employee_id: number
@@ -109,6 +119,7 @@ export default function EmployeeDetailPage() {
   const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({})
 
   const [showFamilyDeleteConfirm, setShowFamilyDeleteConfirm] = useState<number | null>(null)
+  const [changeLogs, setChangeLogs] = useState<ChangeLog[]>([])
 
   useEffect(() => { if (params.id) fetchAllData() }, [params.id])
 
@@ -131,9 +142,14 @@ export default function EmployeeDetailPage() {
   const fetchAllData = async () => {
     try {
       setLoading(true)
-      await Promise.all([fetchEmployee(), fetchCategories(), fetchFields(), fetchCustomData(), fetchFiles(), fetchFamilyMembers()])
+      await Promise.all([fetchEmployee(), fetchCategories(), fetchFields(), fetchCustomData(), fetchFiles(), fetchFamilyMembers(), fetchChangeLogs()])
     } catch (e) { console.error(e) }
     finally { setLoading(false) }
+  }
+
+  const fetchChangeLogs = async () => {
+    const { data } = await supabase.from('employee_change_logs').select('*').eq('employee_id', params.id).order('changed_at', { ascending: false })
+    setChangeLogs(data || [])
   }
 
   const fetchEmployee = async () => {
@@ -200,6 +216,8 @@ export default function EmployeeDetailPage() {
 
   const navItems = [
     { key: 'status', label: '📊 ステータス' },
+    { key: 'basic', label: '👤 基本情報' },
+    { key: 'job', label: '💼 職務情報' },
     ...categories.map(c => ({ key: `cat-${c.id}`, label: c.category_label })),
   ]
 
@@ -245,7 +263,7 @@ export default function EmployeeDetailPage() {
             { key: 'family', label: `👨‍👩‍👧 家族情報 ${familyMembers.length > 0 ? `(${familyMembers.length})` : ''}` },
           ].map(tab => (
             <button key={tab.key} onClick={() => setActiveTab(tab.key as any)}
-              style={{ padding: '1rem 2.5rem', background: activeTab === tab.key ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'transparent', color: activeTab === tab.key ? 'white' : '#666', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>
+              style={{ padding: '1rem 2.5rem', background: activeTab === tab.key ? 'linear-gradient(135deg, #374151 0%, #1f2937 100%)' : 'transparent', color: activeTab === tab.key ? 'white' : '#666', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>
               {tab.label}
             </button>
           ))}
@@ -260,6 +278,33 @@ export default function EmployeeDetailPage() {
               <div style={{ fontSize: '2.8rem', fontWeight: 'bold' }}>{employee.status}</div>
               <div style={{ fontSize: '1.4rem', opacity: 0.85, marginTop: '0.5rem' }}>
                 {employee.department} ／ {employee.position} ／ 入社日: {formatDate(employee.join_date, dateMode)}
+              </div>
+            </div>
+
+            {/* 基本情報セクション */}
+            <div ref={el => { sectionRefs.current['basic'] = el }}
+              style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
+              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '2rem', color: '#333', paddingBottom: '1rem', borderBottom: '2px solid #f3f4f6' }}>👤 基本情報</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                <InfoItem label="姓" value={employee.last_name || '-'} fieldName="last_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="名" value={employee.first_name || '-'} fieldName="first_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="メールアドレス" value={employee.email || '-'} fieldName="email" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="年齢" value={employee.age ? `${employee.age}歳` : '-'} fieldName="age" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="性別" value={employee.gender || '-'} fieldName="gender" changeLogs={changeLogs} employeeId={String(employee.id)} />
+              </div>
+            </div>
+
+            {/* 職務情報セクション */}
+            <div ref={el => { sectionRefs.current['job'] = el }}
+              style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
+              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '2rem', color: '#333', paddingBottom: '1rem', borderBottom: '2px solid #f3f4f6' }}>💼 職務情報</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                <InfoItem label="部署" value={employee.department || '-'} fieldName="department" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="役職" value={employee.position || '-'} fieldName="position" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="雇用形態" value={employee.employment_type || '-'} fieldName="employment_type" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="勤務地" value={employee.location || '-'} fieldName="location" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="在籍状況" value={employee.status || '-'} fieldName="status" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="入社日" value={formatDate(employee.join_date, dateMode)} fieldName="join_date" changeLogs={changeLogs} employeeId={String(employee.id)} />
               </div>
             </div>
 
@@ -298,7 +343,7 @@ export default function EmployeeDetailPage() {
                               </div>
                             )
                           }
-                          return <InfoItem key={field.id} label={`${field.field_label}${field.required ? ' *' : ''}`} value={getFieldValue(field.field_name)} />
+                          return <InfoItem key={field.id} label={field.field_label} value={getFieldValue(field.field_name)} fieldName={field.field_name} changeLogs={changeLogs} employeeId={String(employee.id)} />
                         })}
                       </div>
                     </div>
@@ -332,7 +377,7 @@ export default function EmployeeDetailPage() {
                   <div key={fam.id} style={{ padding: '2rem', background: '#f9fafb', borderRadius: '1.5rem', border: '1px solid #e5e7eb' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-                        <div style={{ width: '5rem', height: '5rem', borderRadius: '50%', background: 'linear-gradient(135deg, #667eea, #764ba2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '2rem', fontWeight: 900 }}>
+                        <div style={{ width: '5rem', height: '5rem', borderRadius: '50%', background: 'linear-gradient(135deg, #374151, #1f2937)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '2rem', fontWeight: 900 }}>
                           {getFamilyName(fam).charAt(0) || '？'}
                         </div>
                         <div>
@@ -380,7 +425,7 @@ export default function EmployeeDetailPage() {
       {activeTab === 'info' && (
         <div style={{ width: '220px', flexShrink: 0, padding: '3rem 1.5rem 3rem 0' }}>
           <div style={{ position: 'sticky', top: '2rem', background: 'white', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
-            <div style={{ padding: '1.5rem 1.8rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+            <div style={{ padding: '1.5rem 1.8rem', background: 'linear-gradient(135deg, #1f2937 0%, #111827 100%)', color: 'white' }}>
               <div style={{ fontSize: '1.3rem', fontWeight: 'bold' }}>セクション</div>
             </div>
             <nav style={{ padding: '0.8rem 0' }}>
@@ -388,7 +433,7 @@ export default function EmployeeDetailPage() {
                 const isActive = activeSection === item.key
                 return (
                   <button key={item.key} onClick={() => scrollToSection(item.key)}
-                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '1rem 1.8rem', background: isActive ? '#eef2ff' : 'transparent', color: isActive ? '#4f46e5' : '#555', border: 'none', borderLeft: isActive ? '3px solid #4f46e5' : '3px solid transparent', fontSize: '1.3rem', fontWeight: isActive ? 700 : 500, cursor: 'pointer' }}>
+                    style={{ display: 'block', width: '100%', textAlign: 'left', padding: '1rem 1.8rem', background: isActive ? '#fef2f2' : 'transparent', color: isActive ? '#dc2626' : '#555', border: 'none', borderLeft: isActive ? '3px solid #dc2626' : '3px solid transparent', fontSize: '1.3rem', fontWeight: isActive ? 700 : 500, cursor: 'pointer' }}>
                     {item.label}
                   </button>
                 )
@@ -432,10 +477,22 @@ export default function EmployeeDetailPage() {
   )
 }
 
-function InfoItem({ label, value }: { label: string; value: string }) {
+function InfoItem({ label, value, fieldName, changeLogs, employeeId }: {
+  label: string; value: string
+  fieldName?: string; changeLogs?: ChangeLog[]; employeeId?: string
+}) {
+  const historyCount = fieldName && changeLogs ? changeLogs.filter(l => l.field_name === fieldName).length : 0
   return (
     <div style={{ padding: '1.5rem', background: '#f9fafb', borderRadius: '1rem', border: '1px solid #e5e7eb' }}>
-      <div style={{ fontSize: '1.3rem', color: '#666', marginBottom: '0.5rem', fontWeight: 600 }}>{label}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+        <div style={{ fontSize: '1.3rem', color: '#666', fontWeight: 600 }}>{label}</div>
+        {fieldName && employeeId && (
+          <Link href={`/dashboard/employees/${employeeId}/history/${encodeURIComponent(fieldName)}`}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', padding: '0.2rem 0.7rem', background: historyCount > 0 ? '#fef2f2' : '#f3f4f6', color: historyCount > 0 ? '#dc2626' : '#9ca3af', border: `1px solid ${historyCount > 0 ? '#fecaca' : '#e5e7eb'}`, borderRadius: '2rem', fontSize: '1.1rem', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+            📋 {historyCount > 0 ? `${historyCount}件` : '履歴'}
+          </Link>
+        )}
+      </div>
       <div style={{ fontSize: '1.7rem', color: '#333', fontWeight: 'bold' }}>{value}</div>
     </div>
   )
