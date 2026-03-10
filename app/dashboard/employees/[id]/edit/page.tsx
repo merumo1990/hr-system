@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import DepartmentHierarchicalSelector from '@/app/components/DepartmentHierarchicalSelector'
+import { ImeInput, ImeTextarea } from '@/app/components/ImeInput'
 
 const FIXED_FIELDS = ['last_name', 'first_name', 'name', 'email', 'department', 'department_code', 'position', 'employment_type', 'location', 'status', 'join_date', 'age', 'gender']
 
@@ -368,9 +369,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       }
       case 'date': return <input type="date" value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle} />
       case 'number': return <input type="number" value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle} placeholder={field.placeholder || ''} />
-      case 'textarea': return <textarea value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={{ ...inputStyle, minHeight: '100px', resize: 'vertical' }} placeholder={field.placeholder || ''} />
+      case 'textarea': return <ImeTextarea value={val} onChange={v => handleChange(field.field_name, v)} style={{ ...inputStyle, minHeight: '100px', resize: 'vertical' }} placeholder={field.placeholder || ''} />
       case 'checkbox': return <label style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', cursor: 'pointer' }}><input type="checkbox" checked={!!val} onChange={e => handleChange(field.field_name, e.target.checked)} style={{ width: '18px', height: '18px' }} /><span style={{ fontSize: '1.4rem' }}>{field.placeholder || field.field_label}</span></label>
-      default: return <input type="text" value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle} placeholder={field.placeholder || ''} />
+      default: return <ImeInput type="text" value={val} onChange={v => handleChange(field.field_name, v)} style={inputStyle} placeholder={field.placeholder || ''} />
     }
   }
 
@@ -436,10 +437,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
 
             {/* 氏名 */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-              <FamField label="姓" required><input type="text" value={ff('last_name')} onChange={e => setFF('last_name', e.target.value)} placeholder="山田" style={inputStyle} /></FamField>
-              <FamField label="名" required><input type="text" value={ff('first_name')} onChange={e => setFF('first_name', e.target.value)} placeholder="花子" style={inputStyle} /></FamField>
-              <FamField label="姓（ヨミガナ）"><input type="text" value={ff('last_name_kana')} onChange={e => setFF('last_name_kana', e.target.value)} placeholder="ヤマダ" style={inputStyle} /></FamField>
-              <FamField label="名（ヨミガナ）"><input type="text" value={ff('first_name_kana')} onChange={e => setFF('first_name_kana', e.target.value)} placeholder="ハナコ" style={inputStyle} /></FamField>
+              <FamField label="姓" required><ImeInput type="text" value={ff('last_name')} onChange={v => setFF('last_name', v)} placeholder="山田" style={inputStyle} /></FamField>
+              <FamField label="名" required><ImeInput type="text" value={ff('first_name')} onChange={v => setFF('first_name', v)} placeholder="花子" style={inputStyle} /></FamField>
+              <FamField label="姓（ヨミガナ）"><ImeInput type="text" value={ff('last_name_kana')} onChange={v => setFF('last_name_kana', v)} placeholder="ヤマダ" style={inputStyle} /></FamField>
+              <FamField label="名（ヨミガナ）"><ImeInput type="text" value={ff('first_name_kana')} onChange={v => setFF('first_name_kana', v)} placeholder="ハナコ" style={inputStyle} /></FamField>
             </div>
 
             {/* 生年月日・性別 */}
@@ -458,9 +459,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
 
             {/* 電話・職業 */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginTop: '1.5rem' }}>
-              <FamField label="電話番号"><input type="text" value={ff('phone')} onChange={e => setFF('phone', e.target.value)} placeholder="例: 090-0000-0000" style={inputStyle} /></FamField>
+              <FamField label="電話番号"><ImeInput type="text" value={ff('phone')} onChange={v => setFF('phone', v)} placeholder="例: 090-0000-0000" style={inputStyle} /></FamField>
               <FamField label="職業">
-                <input type="text" value={ff('occupation')} onChange={e => setFF('occupation', e.target.value)} placeholder="例: 無職、パート、小学2年生など" style={inputStyle} />
+                <ImeInput type="text" value={ff('occupation')} onChange={v => setFF('occupation', v)} placeholder="例: 無職、パート、小学2年生など" style={inputStyle} />
                 <p style={{ fontSize: '1.2rem', color: '#666', marginTop: '0.4rem' }}>「職業」にこだわらず、実態がわかるよう入力します。</p>
               </FamField>
             </div>
@@ -478,7 +479,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
             {/* 家族コード */}
             <div style={{ marginTop: '1.5rem' }}>
               <FamField label="家族コード">
-                <input type="text" value={ff('family_code')} onChange={e => setFF('family_code', e.target.value)} placeholder="例: 0123456789" style={inputStyle} maxLength={10} />
+                <ImeInput type="text" value={ff('family_code')} onChange={v => setFF('family_code', v)} placeholder="例: 0123456789" style={inputStyle} maxLength={10} />
                 <p style={{ fontSize: '1.2rem', color: '#666', marginTop: '0.4rem' }}>他社システムとの連携で必要な場合、家族ごとの固有な値（IDやナンバー）を入力してください。</p>
               </FamField>
             </div>
@@ -533,7 +534,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     <p style={{ fontSize: '1.2rem', color: '#666', marginTop: '0.4rem' }}>入社した場合：入社年月日 / 子が産まれた場合：子の生年月日 / 婚姻の場合：婚姻年月日</p>
                   </FamField>
                   <FamField label="社会保険の扶養に追加された理由">
-                    <input type="text" value={ff('social_insurance_reason')} onChange={e => setFF('social_insurance_reason', e.target.value)} placeholder="例: 就職、婚姻、出生、離職、収入減少など" style={inputStyle} />
+                    <ImeInput type="text" value={ff('social_insurance_reason')} onChange={v => setFF('social_insurance_reason', v)} placeholder="例: 就職、婚姻、出生、離職、収入減少など" style={inputStyle} />
                   </FamField>
                 </div>
               </div>
@@ -571,7 +572,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     <p style={{ fontSize: '1.2rem', color: '#666', marginTop: '0.4rem' }}>入社した場合：入社年月日 / 子が産まれた場合：子の生年月日 / 婚姻の場合：婚姻年月日</p>
                   </FamField>
                   <FamField label="税法上の扶養に追加された理由">
-                    <input type="text" value={ff('tax_reason')} onChange={e => setFF('tax_reason', e.target.value)} placeholder="例: 就職、婚姻、出生、離職、収入減少など" style={inputStyle} />
+                    <ImeInput type="text" value={ff('tax_reason')} onChange={v => setFF('tax_reason', v)} placeholder="例: 就職、婚姻、出生、離職、収入減少など" style={inputStyle} />
                   </FamField>
                 </div>
               </div>
@@ -667,8 +668,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
             <section id="basic" style={sectionStyle}>
               <h2 style={sectionTitleStyle}>基本情報</h2>
               <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '1.5rem' }}>
-                <div style={{ flex: 1 }}><FieldWrapper label="姓" required><input type="text" value={formValues.last_name} onChange={e => handleChange('last_name', e.target.value)} style={inputStyle} placeholder="山田" /></FieldWrapper></div>
-                <div style={{ flex: 1 }}><FieldWrapper label="名" required><input type="text" value={formValues.first_name} onChange={e => handleChange('first_name', e.target.value)} style={inputStyle} placeholder="太郎" /></FieldWrapper></div>
+                <div style={{ flex: 1 }}><FieldWrapper label="姓" required><ImeInput type="text" value={formValues.last_name} onChange={v => handleChange('last_name', v)} style={inputStyle} placeholder="山田" /></FieldWrapper></div>
+                <div style={{ flex: 1 }}><FieldWrapper label="名" required><ImeInput type="text" value={formValues.first_name} onChange={v => handleChange('first_name', v)} style={inputStyle} placeholder="太郎" /></FieldWrapper></div>
               </div>
               <FieldWrapper label="メールアドレス" required>
                 <input type="email" value={formValues.email} onChange={e => handleChange('email', e.target.value)} style={inputStyle} placeholder="yamada@example.com" />
