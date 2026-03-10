@@ -435,14 +435,14 @@ export default function NewTemplatePage() {
               </div>
 
               {/* カテゴリタブ */}
-              <div style={{ display: 'flex', borderBottom: '2px solid #e5e7eb' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: '2px solid #e5e7eb', gap: '0' }}>
                 {categories.map(cat => (
                   <button
                     key={cat}
                     onClick={() => setActiveCategory(cat)}
                     style={{
-                      flex: 1,
-                      padding: '1rem 0.5rem',
+                      flex: 'none',
+                      padding: '0.7rem 1rem',
                       background: activeCategory === cat ? '#f0f0ff' : 'white',
                       color: activeCategory === cat ? '#667eea' : '#666',
                       border: 'none',
@@ -450,6 +450,7 @@ export default function NewTemplatePage() {
                       fontSize: '1.2rem',
                       fontWeight: activeCategory === cat ? 700 : 400,
                       cursor: 'pointer',
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {cat}
