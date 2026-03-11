@@ -402,9 +402,10 @@ export default function DocumentSetDetailPage() {
                       .doc-preview h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }
                       .doc-preview h3 { font-size: 1.6rem; font-weight: 600; margin: 1rem 0 0.6rem; }
                       .doc-preview p { margin: 0.6rem 0; }
-                      .doc-preview table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
-                      .doc-preview th, .doc-preview td { border: 1px solid #d1d5db; padding: 0.6rem 1rem; text-align: left; }
-                      .doc-preview th { background: #f3f4f6; font-weight: 600; }
+                      .doc-preview table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
+                      .doc-preview th, .doc-preview td { border: 1px solid #555; padding: 0.6rem 0.8rem; }
+                      .doc-preview th { background: #f3f4f6; font-weight: 700; }
+                      .doc-preview col { width: auto; }
                       .doc-preview ul, .doc-preview ol { padding-left: 2rem; margin: 0.6rem 0; }
                       .doc-preview strong { font-weight: 700; }
                       .doc-preview em { font-style: italic; }

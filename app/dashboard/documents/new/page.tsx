@@ -619,14 +619,17 @@ export default function NewDocumentPage() {
                   .doc-preview-single h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }
                   .doc-preview-single h3 { font-size: 1.6rem; font-weight: 600; margin: 1rem 0 0.6rem; }
                   .doc-preview-single p { margin: 0.6rem 0; }
-                  .doc-preview-single table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
-                  .doc-preview-single th, .doc-preview-single td { border: 1px solid #d1d5db; padding: 0.6rem 1rem; text-align: left; }
-                  .doc-preview-single th { background: #f3f4f6; font-weight: 600; }
+                  .doc-preview-single table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
+                  .doc-preview-single th, .doc-preview-single td { border: 1px solid #555; padding: 0.6rem 0.8rem; }
+                  .doc-preview-single th { background: #f3f4f6; font-weight: 700; }
+                  .doc-preview-single col { width: auto; }
                   .doc-preview-single ul, .doc-preview-single ol { padding-left: 2rem; margin: 0.6rem 0; }
                   .doc-preview-single strong { font-weight: 700; }
                   .doc-preview-single em { font-style: italic; }
                   .doc-preview-single u { text-decoration: underline; }
                   .doc-preview-single s { text-decoration: line-through; }
+                  .doc-preview-single [style*="text-align: center"] { text-align: center; }
+                  .doc-preview-single [style*="text-align: right"] { text-align: right; }
                 `}</style>
                 <div className="doc-preview-single" dangerouslySetInnerHTML={{ __html: highlightUnreplacedVariables(previewContent) }} />
               </div>
