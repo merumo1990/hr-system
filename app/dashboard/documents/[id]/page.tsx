@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
-import { highlightUnreplacedVariables, printDocumentAsPdf } from '@/app/lib/documentUtils'
+import { highlightUnreplacedVariables, downloadDocumentAsPdf } from '@/app/lib/documentUtils'
 
 type Document = {
   id: number
@@ -208,7 +208,7 @@ export default function DocumentDetailPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                     <span style={{ fontSize: '1.2rem', color: 'rgba(255,255,255,0.8)' }}>A4プレビュー</span>
                     <button
-                      onClick={() => doc.content && printDocumentAsPdf(doc.content, doc.title)}
+                      onClick={() => doc.content && downloadDocumentAsPdf(doc.content, doc.title)}
                       style={{ padding: '0.6rem 1.4rem', background: 'rgba(255,255,255,0.15)', color: 'white', border: '1px solid rgba(255,255,255,0.6)', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
                     >
                       📥 PDFダウンロード

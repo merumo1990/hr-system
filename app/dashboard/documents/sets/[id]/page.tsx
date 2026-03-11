@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
-import { replaceTemplateVariables, highlightUnreplacedVariables, printDocumentAsPdf } from '@/app/lib/documentUtils'
+import { replaceTemplateVariables, highlightUnreplacedVariables, downloadDocumentAsPdf } from '@/app/lib/documentUtils'
 
 type SetTemplate = {
   id: number
@@ -389,7 +389,7 @@ export default function DocumentSetDetailPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexShrink: 0 }}>
                     <button onClick={() => window.open(`/dashboard/documents/templates/${currentPreview.templateId}/edit`, '_blank')} style={{ padding: '0.6rem 1.2rem', background: '#fef3c7', color: '#92400e', border: 'none', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>✏️ テンプレート編集</button>
                     <button onClick={handleGeneratePreview} disabled={generating} style={{ padding: '0.6rem 1.2rem', background: '#f0fdf4', color: '#166534', border: 'none', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 600, cursor: generating ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}>{generating ? '⏳' : '🔄 再生成'}</button>
-                    <button onClick={() => printDocumentAsPdf(currentPreview.content, `${currentPreview.employeeName}_${currentPreview.templateName}`)} style={{ padding: '0.6rem 1.2rem', background: '#1e3a5f', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>📥 PDFダウンロード</button>
+                    <button onClick={() => downloadDocumentAsPdf(currentPreview.content, `${currentPreview.employeeName}_${currentPreview.templateName}`)} style={{ padding: '0.6rem 1.2rem', background: '#1e3a5f', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>📥 PDFダウンロード</button>
                     <button onClick={() => setPreviewIndex(i => Math.max(0, i - 1))} disabled={previewIndex === 0} style={{ width: '3.5rem', height: '3.5rem', background: previewIndex === 0 ? '#f3f4f6' : '#e0e7ff', color: previewIndex === 0 ? '#ccc' : '#3730a3', border: 'none', borderRadius: '0.8rem', fontSize: '1.8rem', cursor: previewIndex === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>‹</button>
                     <div style={{ fontSize: '1.4rem', color: '#666', minWidth: '6rem', textAlign: 'center' }}>{previewIndex + 1} / {previewItems.length}</div>
                     <button onClick={() => setPreviewIndex(i => Math.min(previewItems.length - 1, i + 1))} disabled={previewIndex === previewItems.length - 1} style={{ width: '3.5rem', height: '3.5rem', background: previewIndex === previewItems.length - 1 ? '#f3f4f6' : '#e0e7ff', color: previewIndex === previewItems.length - 1 ? '#ccc' : '#3730a3', border: 'none', borderRadius: '0.8rem', fontSize: '1.8rem', cursor: previewIndex === previewItems.length - 1 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>›</button>

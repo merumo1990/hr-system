@@ -154,71 +154,69 @@ function prepareHtmlForPrint(htmlContent: string): string {
   return result
 }
 
+/** PDFに使用するCSSスタイル */
+const PDF_STYLES = `
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', 'Noto Sans JP', sans-serif;
+    font-size: 9pt; line-height: 1.6; color: #333;
+  }
+  h1 { font-size: 14pt; font-weight: 800; margin: 1.2em 0 0.8em; }
+  h2 { font-size: 12pt; font-weight: 700; margin: 1em 0 0.6em; }
+  h3 { font-size: 10pt; font-weight: 600; margin: 0.8em 0 0.5em; }
+  p { margin: 0.5em 0; }
+  table { width: 100%; border-collapse: collapse; margin: 1em 0; table-layout: fixed; }
+  th, td { border: 1px solid #555; padding: 2pt 4pt; word-break: break-word; }
+  th { background: #f3f4f6; font-weight: 700; }
+  ul, ol { padding-left: 1.5em; margin: 0.5em 0; }
+  li { margin: 0.2em 0; }
+  strong { font-weight: 700; }
+  em { font-style: italic; }
+  u { text-decoration: underline; }
+  s { text-decoration: line-through; }
+  [style*="text-align: center"] { text-align: center !important; }
+  [style*="text-align: right"] { text-align: right !important; }
+  [style*="text-align: left"] { text-align: left !important; }
+  img { max-width: 100%; height: auto; }
+`
+
 /**
- * ドキュメントコンテンツをA4サイズのPDFとして印刷ダイアログを開く
- * ブラウザの「PDFに保存」からダウンロード可能
+ * ドキュメントコンテンツをA4 PDFとして直接ダウンロードする
+ * サーバーサイドでPuppeteerを使用するため印刷ダイアログは表示されない
  */
-export function printDocumentAsPdf(htmlContent: string, title: string): void {
+export async function downloadDocumentAsPdf(htmlContent: string, title: string): Promise<void> {
   if (typeof window === 'undefined') return
 
-  const printWindow = window.open('', '_blank')
-  if (!printWindow) {
-    alert('ポップアップがブロックされています。\nブラウザの設定でこのサイトのポップアップを許可してから再試行してください。')
-    return
-  }
-
-  const safeTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
-  // DOM実測で列幅を%変換・min-widthを除去した印刷用HTML
   const processedHtml = prepareHtmlForPrint(htmlContent)
 
-  const printHtml = `<!DOCTYPE html>
+  const fullHtml = `<!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <title>${safeTitle}</title>
-  <style>
-    @page { size: A4; margin: 20mm; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; padding: 0;
-      font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', 'Noto Sans JP', sans-serif;
-      font-size: 9pt; line-height: 1.6; color: #333;
-    }
-    h1 { font-size: 14pt; font-weight: 800; margin: 1.2em 0 0.8em; }
-    h2 { font-size: 12pt; font-weight: 700; margin: 1em 0 0.6em; }
-    h3 { font-size: 10pt; font-weight: 600; margin: 0.8em 0 0.5em; }
-    p { margin: 0.5em 0; }
-    table {
-      width: 100%; border-collapse: collapse; margin: 1em 0; table-layout: fixed;
-    }
-    th, td {
-      border: 1px solid #555; padding: 2pt 4pt; word-break: break-word;
-    }
-    th { background: #f3f4f6; font-weight: 700; }
-    ul, ol { padding-left: 1.5em; margin: 0.5em 0; }
-    li { margin: 0.2em 0; }
-    strong { font-weight: 700; }
-    em { font-style: italic; }
-    u { text-decoration: underline; }
-    s { text-decoration: line-through; }
-    [style*="text-align: center"] { text-align: center !important; }
-    [style*="text-align: right"] { text-align: right !important; }
-    [style*="text-align: left"] { text-align: left !important; }
-    img { max-width: 100%; height: auto; }
-  </style>
+  <style>${PDF_STYLES}</style>
 </head>
-<body>
-${processedHtml}
-<script>
-  window.onload = function() {
-    setTimeout(function() { window.print(); }, 300);
-  };
-<\/script>
-</body>
+<body>${processedHtml}</body>
 </html>`
 
-  printWindow.document.open()
-  printWindow.document.write(printHtml)
-  printWindow.document.close()
+  try {
+    const res = await fetch('/api/pdf/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ htmlContent: fullHtml, filename: title }),
+    })
+
+    if (!res.ok) throw new Error(`PDF生成失敗: ${res.status}`)
+
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${title}.pdf`
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (err) {
+    console.error('[downloadDocumentAsPdf]', err)
+    alert('PDFのダウンロードに失敗しました。しばらくしてから再試行してください。')
+  }
 }
