@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
+import { replaceTemplateVariables } from '@/app/lib/documentUtils'
 
 type SetTemplate = {
   id: number
@@ -15,6 +16,7 @@ type SetTemplate = {
     admin_name: string | null
     requires_agreement: boolean
     status: string
+    content: string | null
   }
 }
 
@@ -27,6 +29,14 @@ type DocumentSet = {
   updated_at: string
 }
 
+type Employee = {
+  id: number
+  last_name: string
+  first_name: string
+  department: string | null
+  position: string | null
+}
+
 export default function DocumentSetDetailPage() {
   const params = useParams()
   const router = useRouter()
@@ -35,6 +45,14 @@ export default function DocumentSetDetailPage() {
   const [set, setSet] = useState<DocumentSet | null>(null)
   const [setTemplates, setSetTemplates] = useState<SetTemplate[]>([])
   const [loading, setLoading] = useState(true)
+
+  // 送付モーダル関連
+  const [showSendModal, setShowSendModal] = useState(false)
+  const [allEmployees, setAllEmployees] = useState<Employee[]>([])
+  const [employeeSearch, setEmployeeSearch] = useState('')
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<number>>(new Set())
+  const [sending, setSending] = useState(false)
+  const [sendResult, setSendResult] = useState<{ success: number; errors: string[] } | null>(null)
 
   useEffect(() => {
     fetchData()
@@ -47,7 +65,7 @@ export default function DocumentSetDetailPage() {
       supabase.from('document_sets').select('*').eq('id', id).single(),
       supabase
         .from('document_set_templates')
-        .select('id, order_index, template:template_id(id, name, admin_name, requires_agreement, status)')
+        .select('id, order_index, template:template_id(id, name, admin_name, requires_agreement, status, content)')
         .eq('set_id', id)
         .order('order_index'),
     ])
@@ -69,6 +87,103 @@ export default function DocumentSetDetailPage() {
     await supabase.from('document_sets').delete().eq('id', id)
     router.push('/dashboard/documents/sets')
   }
+
+  async function openSendModal() {
+    const { data } = await supabase
+      .from('employees')
+      .select('id, last_name, first_name, department, position')
+      .order('last_name')
+    setAllEmployees(data || [])
+    setSelectedEmployeeIds(new Set())
+    setEmployeeSearch('')
+    setSendResult(null)
+    setShowSendModal(true)
+  }
+
+  function toggleEmployee(empId: number) {
+    setSelectedEmployeeIds(prev => {
+      const next = new Set(prev)
+      if (next.has(empId)) next.delete(empId)
+      else next.add(empId)
+      return next
+    })
+  }
+
+  function toggleAll(visible: Employee[]) {
+    const visibleIds = visible.map(e => e.id)
+    const allSelected = visibleIds.every(id => selectedEmployeeIds.has(id))
+    setSelectedEmployeeIds(prev => {
+      const next = new Set(prev)
+      if (allSelected) {
+        visibleIds.forEach(id => next.delete(id))
+      } else {
+        visibleIds.forEach(id => next.add(id))
+      }
+      return next
+    })
+  }
+
+  async function handleSend() {
+    if (selectedEmployeeIds.size === 0) {
+      alert('従業員を選択してください')
+      return
+    }
+    if (!set) return
+
+    setSending(true)
+    const today = new Date().toISOString().split('T')[0]
+    let successCount = 0
+    const errors: string[] = []
+
+    for (const empId of Array.from(selectedEmployeeIds)) {
+      const emp = allEmployees.find(e => e.id === empId)
+      if (!emp) continue
+
+      for (const st of setTemplates) {
+        if (!st.template) continue
+
+        try {
+          // 変数置換
+          const rawContent = st.template.content || ''
+          const generatedContent = rawContent
+            ? await replaceTemplateVariables(rawContent, empId, supabase)
+            : ''
+
+          const status = st.template.requires_agreement ? '承認待ち' : '承認済み'
+
+          const { error } = await supabase.from('documents').insert({
+            title: `${st.template.name}（${emp.last_name}${emp.first_name}）`,
+            type: st.template.name,
+            employee_id: empId,
+            employee_name: `${emp.last_name}${emp.first_name}`,
+            status,
+            content: generatedContent,
+            template_id: st.template.id,
+            created_date: today,
+            updated_date: today,
+            notes: `書類セット「${set.name}」から送付`,
+          })
+
+          if (error) {
+            errors.push(`${emp.last_name}${emp.first_name} / ${st.template.name}: ${error.message}`)
+          } else {
+            successCount++
+          }
+        } catch (e: unknown) {
+          errors.push(`${emp.last_name}${emp.first_name} / ${st.template.name}: エラー発生`)
+        }
+      }
+    }
+
+    setSending(false)
+    setSendResult({ success: successCount, errors })
+  }
+
+  const filteredEmployees = allEmployees.filter(emp =>
+    employeeSearch === '' ||
+    `${emp.last_name}${emp.first_name}`.includes(employeeSearch) ||
+    (emp.department || '').includes(employeeSearch)
+  )
 
   if (loading) {
     return (
@@ -216,7 +331,7 @@ export default function DocumentSetDetailPage() {
               )}
             </div>
 
-            {/* 将来の合意依頼送付ボタン（プレースホルダー） */}
+            {/* 従業員に送付 */}
             <div style={{
               background: 'white',
               borderRadius: '2rem',
@@ -228,24 +343,27 @@ export default function DocumentSetDetailPage() {
               <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#333', marginBottom: '0.8rem' }}>
                 従業員に送付する
               </div>
-              <div style={{ fontSize: '1.4rem', color: '#666', marginBottom: '2rem' }}>
-                このセットに含まれる書類を選択した従業員に送付し、合意・確認を依頼できます
+              <div style={{ fontSize: '1.4rem', color: '#666', marginBottom: '2rem', lineHeight: 1.7 }}>
+                このセットに含まれる書類を選択した従業員に送付し、合意・確認を依頼できます。<br />
+                <span style={{ color: '#f59e0b', fontWeight: 600 }}>✍️ 合意必要</span> の書類は「承認待ち」、
+                <span style={{ color: '#10b981', fontWeight: 600 }}> 📧 通知のみ</span> は「承認済み」で作成されます。
               </div>
               <button
-                disabled
+                onClick={openSendModal}
+                disabled={setTemplates.length === 0}
                 style={{
                   padding: '1.2rem 3rem',
-                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  background: setTemplates.length === 0 ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                   color: 'white',
                   border: 'none',
                   borderRadius: '1rem',
                   fontSize: '1.6rem',
                   fontWeight: 'bold',
-                  cursor: 'not-allowed',
-                  opacity: 0.6,
+                  cursor: setTemplates.length === 0 ? 'not-allowed' : 'pointer',
+                  boxShadow: setTemplates.length === 0 ? 'none' : '0 4px 15px rgba(102,126,234,0.4)',
                 }}
               >
-                従業員を選択して送付（準備中）
+                👥 従業員を選択して送付
               </button>
             </div>
           </div>
@@ -288,6 +406,193 @@ export default function DocumentSetDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* 従業員選択モーダル */}
+      {showSendModal && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: '2rem',
+        }}>
+          <div style={{
+            background: 'white', borderRadius: '2rem',
+            width: '100%', maxWidth: '680px',
+            maxHeight: '85vh', display: 'flex', flexDirection: 'column',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+          }}>
+            {/* モーダルヘッダー */}
+            <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '2rem 2.5rem', borderRadius: '2rem 2rem 0 0', flexShrink: 0 }}>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'white', marginBottom: '0.4rem' }}>📨 従業員を選択して送付</div>
+              <div style={{ fontSize: '1.3rem', color: 'rgba(255,255,255,0.85)' }}>
+                書類セット「{set.name}」を送付する従業員を選択してください
+              </div>
+            </div>
+
+            {sendResult ? (
+              /* 送付結果 */
+              <div style={{ padding: '3rem', flex: 1, overflowY: 'auto' }}>
+                <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+                  <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>
+                    {sendResult.errors.length === 0 ? '✅' : '⚠️'}
+                  </div>
+                  <div style={{ fontSize: '2rem', fontWeight: 700, color: '#333', marginBottom: '0.5rem' }}>
+                    送付完了
+                  </div>
+                  <div style={{ fontSize: '1.5rem', color: '#666' }}>
+                    {sendResult.success}件の書類を正常に作成しました
+                  </div>
+                </div>
+                {sendResult.errors.length > 0 && (
+                  <div style={{ background: '#fee2e2', borderRadius: '1rem', padding: '1.5rem', marginBottom: '2rem' }}>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 600, color: '#991b1b', marginBottom: '0.8rem' }}>
+                      エラーが発生した書類:
+                    </div>
+                    {sendResult.errors.map((e, i) => (
+                      <div key={i} style={{ fontSize: '1.3rem', color: '#991b1b', marginBottom: '0.4rem' }}>・{e}</div>
+                    ))}
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+                  <button
+                    onClick={() => { setShowSendModal(false); setSendResult(null) }}
+                    style={{ padding: '1.2rem 3rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}
+                  >
+                    閉じる
+                  </button>
+                  <button
+                    onClick={() => router.push('/dashboard/documents')}
+                    style={{ padding: '1.2rem 3rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}
+                  >
+                    書類一覧を見る →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* 検索・一覧 */}
+                <div style={{ padding: '2rem 2.5rem 1rem', flexShrink: 0 }}>
+                  <input
+                    type="text"
+                    value={employeeSearch}
+                    onChange={(e) => setEmployeeSearch(e.target.value)}
+                    placeholder="従業員名・部署で検索..."
+                    style={{
+                      width: '100%',
+                      padding: '1.2rem 1.5rem',
+                      fontSize: '1.5rem',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '1rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' }}>
+                    <div style={{ fontSize: '1.3rem', color: '#666' }}>
+                      {filteredEmployees.length}名表示 / {selectedEmployeeIds.size}名選択中
+                    </div>
+                    <button
+                      onClick={() => toggleAll(filteredEmployees)}
+                      style={{ fontSize: '1.3rem', color: '#667eea', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}
+                    >
+                      {filteredEmployees.every(e => selectedEmployeeIds.has(e.id)) ? '全選択解除' : '全て選択'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 従業員リスト */}
+                <div style={{ flex: 1, overflowY: 'auto', padding: '0 2.5rem' }}>
+                  {filteredEmployees.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '3rem', color: '#999', fontSize: '1.4rem' }}>
+                      該当する従業員が見つかりません
+                    </div>
+                  ) : (
+                    filteredEmployees.map(emp => (
+                      <label
+                        key={emp.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '1.5rem',
+                          padding: '1.2rem 1.5rem',
+                          marginBottom: '0.8rem',
+                          background: selectedEmployeeIds.has(emp.id) ? '#f0f0ff' : '#f9fafb',
+                          borderRadius: '1rem',
+                          border: `2px solid ${selectedEmployeeIds.has(emp.id) ? '#667eea' : '#e5e7eb'}`,
+                          cursor: 'pointer',
+                          transition: 'all 0.15s',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedEmployeeIds.has(emp.id)}
+                          onChange={() => toggleEmployee(emp.id)}
+                          style={{ width: '1.8rem', height: '1.8rem', cursor: 'pointer', accentColor: '#667eea' }}
+                        />
+                        <div style={{
+                          width: '3.5rem', height: '3.5rem',
+                          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                          borderRadius: '50%',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          color: 'white', fontSize: '1.4rem', fontWeight: 700, flexShrink: 0,
+                        }}>
+                          {emp.last_name[0]}
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: '1.5rem', fontWeight: 600, color: '#333' }}>
+                            {emp.last_name}{emp.first_name}
+                          </div>
+                          {(emp.department || emp.position) && (
+                            <div style={{ fontSize: '1.2rem', color: '#666', marginTop: '0.2rem' }}>
+                              {[emp.department, emp.position].filter(Boolean).join(' / ')}
+                            </div>
+                          )}
+                        </div>
+                      </label>
+                    ))
+                  )}
+                </div>
+
+                {/* フッター */}
+                <div style={{ padding: '1.5rem 2.5rem 2rem', flexShrink: 0, borderTop: '1px solid #e5e7eb' }}>
+                  {selectedEmployeeIds.size > 0 && (
+                    <div style={{ background: '#f0f0ff', borderRadius: '1rem', padding: '1rem 1.5rem', marginBottom: '1rem', fontSize: '1.3rem', color: '#3730a3' }}>
+                      💡 {selectedEmployeeIds.size}名 × {setTemplates.length}テンプレート = <strong>{selectedEmployeeIds.size * setTemplates.length}件</strong>の書類が作成されます
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: '1rem' }}>
+                    <button
+                      onClick={() => setShowSendModal(false)}
+                      style={{ flex: 1, padding: '1.2rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}
+                    >
+                      キャンセル
+                    </button>
+                    <button
+                      onClick={handleSend}
+                      disabled={sending || selectedEmployeeIds.size === 0}
+                      style={{
+                        flex: 2,
+                        padding: '1.2rem',
+                        background: sending || selectedEmployeeIds.size === 0
+                          ? '#ccc'
+                          : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '1rem',
+                        fontSize: '1.5rem',
+                        fontWeight: 'bold',
+                        cursor: sending || selectedEmployeeIds.size === 0 ? 'not-allowed' : 'pointer',
+                        boxShadow: sending || selectedEmployeeIds.size === 0 ? 'none' : '0 4px 15px rgba(102,126,234,0.4)',
+                      }}
+                    >
+                      {sending ? '送付中...' : `📨 ${selectedEmployeeIds.size}名に送付する`}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
