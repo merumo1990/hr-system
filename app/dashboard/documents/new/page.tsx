@@ -34,6 +34,12 @@ export default function NewDocumentPage() {
   const [file, setFile] = useState<File | null>(null)
   const [mode, setMode] = useState<'upload' | 'template'>('upload')
 
+  // プレビュー関連
+  const [showPreview, setShowPreview] = useState(false)
+  const [previewContent, setPreviewContent] = useState('')
+  const [generating, setGenerating] = useState(false)
+  const [pendingSendStatus, setPendingSendStatus] = useState<string | null>(null)
+
   // ファイルアップロードフォーム
   const [form, setForm] = useState({
     title: '',
@@ -140,52 +146,49 @@ export default function NewDocumentPage() {
     router.push('/dashboard/documents')
   }
 
-  async function handleTemplateSend(sendStatus: string) {
-    if (!templateForm.template_id) {
-      alert('テンプレートを選択してください')
-      return
-    }
-    if (!templateForm.employee_id) {
-      alert('従業員を選択してください')
-      return
-    }
-    setSaving(true)
-
+  async function handleOpenPreview(sendStatus: string) {
+    if (!templateForm.template_id) { alert('テンプレートを選択してください'); return }
+    if (!templateForm.employee_id) { alert('従業員を選択してください'); return }
+    setGenerating(true)
+    setPendingSendStatus(sendStatus)
     const empId = parseInt(templateForm.employee_id)
     const tmpl = selectedTemplate
-    if (!tmpl) { setSaving(false); return }
-
+    if (!tmpl) { setGenerating(false); return }
     try {
-      const rawContent = tmpl.content || ''
-      const generatedContent = rawContent
-        ? await replaceTemplateVariables(rawContent, empId, supabase)
-        : ''
-
-      const today = new Date().toISOString().split('T')[0]
-      const { error } = await supabase.from('documents').insert({
-        title: `${tmpl.name}（${templateForm.employee_name}）`,
-        type: tmpl.name,
-        employee_id: empId,
-        employee_name: templateForm.employee_name || null,
-        status: sendStatus,
-        content: generatedContent,
-        template_id: tmpl.id,
-        notes: templateForm.notes || null,
-        created_by: templateForm.created_by || null,
-        created_date: today,
-        updated_date: today,
-      })
-
-      if (error) {
-        alert('保存に失敗しました: ' + error.message)
-        setSaving(false)
-        return
-      }
-      router.push('/dashboard/documents')
+      const rawContent = tmpl.content || '<p>（コンテンツなし）</p>'
+      const generated = await replaceTemplateVariables(rawContent, empId, supabase)
+      setPreviewContent(generated)
+      setShowPreview(true)
     } catch {
-      alert('エラーが発生しました')
-      setSaving(false)
+      alert('プレビューの生成に失敗しました')
     }
+    setGenerating(false)
+  }
+
+  async function handleTemplateSend() {
+    if (!pendingSendStatus || !selectedTemplate || !templateForm.employee_id) return
+    setSaving(true)
+    const empId = parseInt(templateForm.employee_id)
+    const today = new Date().toISOString().split('T')[0]
+    const { error } = await supabase.from('documents').insert({
+      title: `${selectedTemplate.name}（${templateForm.employee_name}）`,
+      type: selectedTemplate.name,
+      employee_id: empId,
+      employee_name: templateForm.employee_name || null,
+      status: pendingSendStatus,
+      content: previewContent,
+      template_id: selectedTemplate.id,
+      notes: templateForm.notes || null,
+      created_by: templateForm.created_by || null,
+      created_date: today,
+      updated_date: today,
+    })
+    if (error) {
+      alert('保存に失敗しました: ' + error.message)
+      setSaving(false)
+      return
+    }
+    router.push('/dashboard/documents')
   }
 
   const inputStyle = {
@@ -541,9 +544,9 @@ export default function NewDocumentPage() {
               </div>
             )}
 
-            {/* 送付ボタン */}
+            {/* ボタン */}
             <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', padding: '2.5rem' }}>
-              <div style={{ display: 'flex', gap: '1.5rem', justifyContent: 'flex-end' }}>
+              <div style={{ display: 'flex', gap: '1.5rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                 <button
                   onClick={() => router.push('/dashboard/documents')}
                   style={{ padding: '1.2rem 3rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: 'pointer' }}
@@ -551,45 +554,95 @@ export default function NewDocumentPage() {
                   キャンセル
                 </button>
                 <button
-                  onClick={() => handleTemplateSend('下書き')}
-                  disabled={saving || !templateForm.template_id || !templateForm.employee_id}
+                  onClick={() => handleOpenPreview('下書き')}
+                  disabled={generating || !templateForm.template_id || !templateForm.employee_id}
                   style={{
                     padding: '1.2rem 2.5rem',
-                    background: saving || !templateForm.template_id || !templateForm.employee_id ? '#ccc' : '#e0e7ff',
-                    color: saving || !templateForm.template_id || !templateForm.employee_id ? '#fff' : '#3730a3',
-                    border: 'none',
-                    borderRadius: '1rem',
-                    fontSize: '1.5rem',
-                    fontWeight: 'bold',
-                    cursor: saving || !templateForm.template_id || !templateForm.employee_id ? 'not-allowed' : 'pointer',
+                    background: generating || !templateForm.template_id || !templateForm.employee_id ? '#ccc' : '#e0e7ff',
+                    color: generating || !templateForm.template_id || !templateForm.employee_id ? '#fff' : '#3730a3',
+                    border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold',
+                    cursor: generating || !templateForm.template_id || !templateForm.employee_id ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  📋 下書き保存
+                  📋 下書きでプレビュー
                 </button>
                 <button
-                  onClick={() => handleTemplateSend(selectedTemplate?.requires_agreement ? '承認待ち' : '承認済み')}
-                  disabled={saving || !templateForm.template_id || !templateForm.employee_id}
+                  onClick={() => handleOpenPreview(selectedTemplate?.requires_agreement ? '承認待ち' : '承認済み')}
+                  disabled={generating || !templateForm.template_id || !templateForm.employee_id}
                   style={{
                     padding: '1.2rem 3rem',
-                    background: saving || !templateForm.template_id || !templateForm.employee_id
-                      ? '#ccc'
-                      : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '1rem',
-                    fontSize: '1.6rem',
-                    fontWeight: 'bold',
-                    cursor: saving || !templateForm.template_id || !templateForm.employee_id ? 'not-allowed' : 'pointer',
-                    boxShadow: saving || !templateForm.template_id || !templateForm.employee_id ? 'none' : '0 4px 15px rgba(102,126,234,0.4)',
+                    background: generating || !templateForm.template_id || !templateForm.employee_id ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold',
+                    cursor: generating || !templateForm.template_id || !templateForm.employee_id ? 'not-allowed' : 'pointer',
+                    boxShadow: generating || !templateForm.template_id || !templateForm.employee_id ? 'none' : '0 4px 15px rgba(102,126,234,0.4)',
                   }}
                 >
-                  {saving ? '送付中...' : selectedTemplate?.requires_agreement ? '✍️ 合意依頼を送付' : '📧 通知として送付'}
+                  {generating ? '⏳ 生成中...' : '👁️ プレビューを確認する'}
                 </button>
               </div>
             </div>
           </div>
         )}
       </div>
+
+      {/* プレビューモーダル */}
+      {showPreview && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '2rem' }}>
+          <div style={{ background: 'white', borderRadius: '2rem', width: '100%', maxWidth: '820px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+
+            {/* プレビューヘッダー */}
+            <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '2rem 2.5rem', borderRadius: '2rem 2rem 0 0', flexShrink: 0 }}>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'white', marginBottom: '0.5rem' }}>👁️ 送付前プレビュー</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '1.4rem', color: 'rgba(255,255,255,0.9)' }}>
+                  {selectedTemplate?.name}（{templateForm.employee_name}）
+                </span>
+                <span style={{ padding: '0.3rem 0.8rem', borderRadius: '0.5rem', fontSize: '1.2rem', fontWeight: 600, background: 'rgba(255,255,255,0.25)', color: 'white' }}>
+                  {pendingSendStatus === '下書き' ? '📋 下書き' : selectedTemplate?.requires_agreement ? '✍️ 承認待ち' : '📧 承認済み'}
+                </span>
+              </div>
+            </div>
+
+            {/* A4プレビュー */}
+            <div style={{ flex: 1, overflowY: 'auto', background: '#e5e7eb', padding: '2rem' }}>
+              <div style={{ background: 'white', margin: '0 auto', maxWidth: '210mm', minHeight: '297mm', padding: '20mm', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontSize: '1.4rem', lineHeight: 1.8, color: '#333' }}>
+                <style>{`
+                  .doc-preview-single h1 { font-size: 2.2rem; font-weight: 800; margin: 1.5rem 0 1rem; }
+                  .doc-preview-single h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }
+                  .doc-preview-single h3 { font-size: 1.6rem; font-weight: 600; margin: 1rem 0 0.6rem; }
+                  .doc-preview-single p { margin: 0.6rem 0; }
+                  .doc-preview-single table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+                  .doc-preview-single th, .doc-preview-single td { border: 1px solid #d1d5db; padding: 0.6rem 1rem; text-align: left; }
+                  .doc-preview-single th { background: #f3f4f6; font-weight: 600; }
+                  .doc-preview-single ul, .doc-preview-single ol { padding-left: 2rem; margin: 0.6rem 0; }
+                  .doc-preview-single strong { font-weight: 700; }
+                  .doc-preview-single em { font-style: italic; }
+                  .doc-preview-single u { text-decoration: underline; }
+                  .doc-preview-single s { text-decoration: line-through; }
+                `}</style>
+                <div className="doc-preview-single" dangerouslySetInnerHTML={{ __html: previewContent }} />
+              </div>
+            </div>
+
+            {/* フッター */}
+            <div style={{ padding: '1.5rem 2.5rem 2rem', flexShrink: 0, borderTop: '1px solid #e5e7eb' }}>
+              <div style={{ fontSize: '1.3rem', color: '#666', marginBottom: '1rem', textAlign: 'center' }}>
+                内容を確認して「この内容で保存/送付」をクリックしてください
+              </div>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <button onClick={() => setShowPreview(false)} style={{ flex: 1, padding: '1.2rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}>← 戻って修正</button>
+                <button
+                  onClick={handleTemplateSend}
+                  disabled={saving}
+                  style={{ flex: 2, padding: '1.2rem', background: saving ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: saving ? 'not-allowed' : 'pointer', boxShadow: saving ? 'none' : '0 4px 15px rgba(102,126,234,0.4)' }}
+                >
+                  {saving ? '⏳ 保存中...' : pendingSendStatus === '下書き' ? '📋 下書きとして保存' : selectedTemplate?.requires_agreement ? '✍️ この内容で合意依頼を送付' : '📧 この内容で通知として送付'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
