@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
+import { highlightUnreplacedVariables } from '@/app/lib/documentUtils'
 
 type Document = {
   id: number
@@ -15,6 +16,8 @@ type Document = {
   status: string
   file_path: string | null
   file_size: string | null
+  content: string | null
+  template_id: number | null
   created_date: string
   updated_date: string
   created_at: string
@@ -167,7 +170,15 @@ export default function DocumentDetailPage() {
             </div>
             <h1 style={{ fontSize: '2.6rem', fontWeight: 900, color: '#333' }}>{doc.title}</h1>
           </div>
-          <div style={{ display: 'flex', gap: '1rem' }}>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            {doc.template_id && (
+              <button
+                onClick={() => router.push(`/dashboard/documents/templates/${doc.template_id}/edit`)}
+                style={{ padding: '1rem 2rem', background: '#e0e7ff', color: '#3730a3', border: 'none', borderRadius: '1rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}
+              >
+                ✏️ テンプレート編集
+              </button>
+            )}
             <button
               onClick={() => router.push('/dashboard/documents')}
               style={{ padding: '1rem 2rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}
@@ -188,6 +199,37 @@ export default function DocumentDetailPage() {
 
           {/* 左カラム */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+
+            {/* テンプレート生成コンテンツのA4プレビュー */}
+            {doc.content && (
+              <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+                <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '1.5rem 2.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'white' }}>書類内容</div>
+                  <div style={{ fontSize: '1.2rem', color: 'rgba(255,255,255,0.8)' }}>A4プレビュー</div>
+                </div>
+                <div style={{ background: '#e5e7eb', padding: '2rem' }}>
+                  <div style={{ background: 'white', margin: '0 auto', maxWidth: '210mm', minHeight: '297mm', padding: '20mm', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontSize: '1.4rem', lineHeight: 1.8, color: '#333' }}>
+                    <style>{`
+                      .doc-detail h1 { font-size: 2.2rem; font-weight: 800; margin: 1.5rem 0 1rem; }
+                      .doc-detail h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }
+                      .doc-detail h3 { font-size: 1.6rem; font-weight: 600; margin: 1rem 0 0.6rem; }
+                      .doc-detail p { margin: 0.6rem 0; }
+                      .doc-detail table { width: 100%; min-width: 0 !important; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
+                      .doc-detail th, .doc-detail td { border: 1px solid #555; padding: 0.6rem 0.8rem; min-width: 0 !important; }
+                      .doc-detail th { background: #f3f4f6; font-weight: 700; }
+                      .doc-detail ul, .doc-detail ol { padding-left: 2rem; margin: 0.6rem 0; }
+                      .doc-detail strong { font-weight: 700; }
+                      .doc-detail em { font-style: italic; }
+                      .doc-detail u { text-decoration: underline; }
+                      .doc-detail s { text-decoration: line-through; }
+                      .doc-detail [style*="text-align: center"] { text-align: center; }
+                      .doc-detail [style*="text-align: right"] { text-align: right; }
+                    `}</style>
+                    <div className="doc-detail" dangerouslySetInnerHTML={{ __html: highlightUnreplacedVariables(doc.content) }} />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* 書類情報 */}
             <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
@@ -294,13 +336,25 @@ export default function DocumentDetailPage() {
                 {/* ワークフロー操作 */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
                   {doc.status === '下書き' && (
-                    <button
-                      onClick={() => updateStatus('承認待ち')}
-                      disabled={actionLoading}
-                      style={{ width: '100%', padding: '1.2rem', background: '#f59e0b', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}
-                    >
-                      📤 承認申請する
-                    </button>
+                    <>
+                      <div style={{ fontSize: '1.3rem', color: '#666', background: '#f9fafb', padding: '1rem', borderRadius: '0.8rem', lineHeight: 1.7 }}>
+                        従業員に送付する方法を選択してください
+                      </div>
+                      <button
+                        onClick={() => updateStatus('承認待ち')}
+                        disabled={actionLoading}
+                        style={{ width: '100%', padding: '1.2rem', background: '#f59e0b', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: actionLoading ? 'not-allowed' : 'pointer', boxShadow: '0 4px 12px rgba(245,158,11,0.4)' }}
+                      >
+                        ✍️ 合意依頼として送付
+                      </button>
+                      <button
+                        onClick={() => updateStatus('承認済み')}
+                        disabled={actionLoading}
+                        style={{ width: '100%', padding: '1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: actionLoading ? 'not-allowed' : 'pointer', boxShadow: '0 4px 12px rgba(16,185,129,0.4)' }}
+                      >
+                        📧 通知として送付
+                      </button>
+                    </>
                   )}
 
                   {doc.status === '承認待ち' && (

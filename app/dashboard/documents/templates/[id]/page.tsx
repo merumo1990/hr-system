@@ -203,8 +203,8 @@ export default function TemplateDetailPage() {
               </div>
               <div style={{ padding: '3rem', minHeight: '600px', fontSize: '1.5rem', lineHeight: 1.8, color: '#333' }}>
                 <style>{`
-                  .tpl-preview table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
-                  .tpl-preview th, .tpl-preview td { border: 1px solid #555; padding: 0.6rem 0.8rem; }
+                  .tpl-preview table { width: 100%; min-width: 0 !important; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
+                  .tpl-preview th, .tpl-preview td { border: 1px solid #555; padding: 0.6rem 0.8rem; min-width: 0 !important; }
                   .tpl-preview th { background: #f3f4f6; font-weight: 700; }
                   .tpl-preview h1 { font-size: 2.2rem; font-weight: 800; margin: 1.5rem 0 1rem; }
                   .tpl-preview h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }

@@ -7,7 +7,7 @@ import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
 
 const DOC_TABS = [
-  { label: '書類一覧', href: '/dashboard/documents' },
+  { label: '依頼一覧', href: '/dashboard/documents' },
   { label: '書類テンプレート', href: '/dashboard/documents/templates' },
   { label: '書類セット', href: '/dashboard/documents/sets' },
 ]
@@ -85,7 +85,7 @@ export default function DocumentsPage() {
           justifyContent: 'space-between',
           alignItems: 'center',
         }}>
-          <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333' }}>書類管理</h1>
+          <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333' }}>依頼一覧</h1>
           <button
             onClick={() => router.push('/dashboard/documents/new')}
             style={{

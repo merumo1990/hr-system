@@ -65,7 +65,7 @@ export default function DocumentSetDetailPage() {
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([])
   const [previewIndex, setPreviewIndex] = useState(0)
   const [sending, setSending] = useState(false)
-  const [sendResult, setSendResult] = useState<{ success: number; errors: string[] } | null>(null)
+  const [sendResult, setSendResult] = useState<{ success: number; errors: string[]; asDraft: boolean } | null>(null)
 
   useEffect(() => {
     fetchData()
@@ -159,7 +159,7 @@ export default function DocumentSetDetailPage() {
     setModalStep('preview')
   }
 
-  async function handleSend() {
+  async function handleSend(asDraft = false) {
     if (!set) return
     setSending(true)
     const today = new Date().toISOString().split('T')[0]
@@ -167,24 +167,25 @@ export default function DocumentSetDetailPage() {
     const errors: string[] = []
 
     for (const item of previewItems) {
+      const status = asDraft ? '下書き' : (item.requiresAgreement ? '承認待ち' : '承認済み')
       const { error } = await supabase.from('documents').insert({
         title: `${item.templateName}（${item.employeeName}）`,
         type: item.templateName,
         employee_id: item.employeeId,
         employee_name: item.employeeName,
-        status: item.requiresAgreement ? '承認待ち' : '承認済み',
+        status,
         content: item.content,
         template_id: item.templateId,
         created_date: today,
         updated_date: today,
-        notes: `書類セット「${set.name}」から送付`,
+        notes: `書類セット「${set.name}」から${asDraft ? '下書き保存' : '送付'}`,
       })
       if (error) errors.push(`${item.employeeName} / ${item.templateName}: ${error.message}`)
       else successCount++
     }
 
     setSending(false)
-    setSendResult({ success: successCount, errors })
+    setSendResult({ success: successCount, errors, asDraft })
     setModalStep('done')
   }
 
@@ -402,10 +403,9 @@ export default function DocumentSetDetailPage() {
                       .doc-preview h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }
                       .doc-preview h3 { font-size: 1.6rem; font-weight: 600; margin: 1rem 0 0.6rem; }
                       .doc-preview p { margin: 0.6rem 0; }
-                      .doc-preview table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
-                      .doc-preview th, .doc-preview td { border: 1px solid #555; padding: 0.6rem 0.8rem; }
+                      .doc-preview table { width: 100%; min-width: 0 !important; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
+                      .doc-preview th, .doc-preview td { border: 1px solid #555; padding: 0.6rem 0.8rem; min-width: 0 !important; }
                       .doc-preview th { background: #f3f4f6; font-weight: 700; }
-                      .doc-preview col { width: auto; }
                       .doc-preview ul, .doc-preview ol { padding-left: 2rem; margin: 0.6rem 0; }
                       .doc-preview strong { font-weight: 700; }
                       .doc-preview em { font-style: italic; }
@@ -424,12 +424,15 @@ export default function DocumentSetDetailPage() {
                 {/* フッター */}
                 <div style={{ padding: '1.5rem 2.5rem 2rem', flexShrink: 0, borderTop: '1px solid #e5e7eb' }}>
                   <div style={{ fontSize: '1.3rem', color: '#666', marginBottom: '1rem', textAlign: 'center' }}>
-                    全{previewItems.length}件を確認したら「送付する」をクリックしてください
+                    内容を確認して「下書き保存」または「送付する」をクリックしてください
                   </div>
                   <div style={{ display: 'flex', gap: '1rem' }}>
                     <button onClick={() => setModalStep('select')} style={{ flex: 1, padding: '1.2rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}>← 戻って修正</button>
-                    <button onClick={handleSend} disabled={sending} style={{ flex: 2, padding: '1.2rem', background: sending ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: sending ? 'not-allowed' : 'pointer', boxShadow: sending ? 'none' : '0 4px 15px rgba(102,126,234,0.4)' }}>
-                      {sending ? '⏳ 送付中...' : `📨 ${previewItems.length}件を一括送付する`}
+                    <button onClick={() => handleSend(true)} disabled={sending} style={{ flex: 1, padding: '1.2rem', background: sending ? '#ccc' : '#f3f4f6', color: sending ? '#fff' : '#374151', border: '2px solid #d1d5db', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: sending ? 'not-allowed' : 'pointer' }}>
+                      {sending ? '⏳' : `📋 下書き保存`}
+                    </button>
+                    <button onClick={() => handleSend(false)} disabled={sending} style={{ flex: 2, padding: '1.2rem', background: sending ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: sending ? 'not-allowed' : 'pointer', boxShadow: sending ? 'none' : '0 4px 15px rgba(102,126,234,0.4)' }}>
+                      {sending ? '⏳ 処理中...' : `📨 ${previewItems.length}件を一括送付する`}
                     </button>
                   </div>
                 </div>
@@ -440,9 +443,10 @@ export default function DocumentSetDetailPage() {
             {modalStep === 'done' && sendResult && (
               <div style={{ padding: '3rem', flex: 1, overflowY: 'auto' }}>
                 <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-                  <div style={{ fontSize: '5rem', marginBottom: '1rem' }}>{sendResult.errors.length === 0 ? '✅' : '⚠️'}</div>
-                  <div style={{ fontSize: '2rem', fontWeight: 700, color: '#333', marginBottom: '0.5rem' }}>送付完了</div>
-                  <div style={{ fontSize: '1.5rem', color: '#666' }}>{sendResult.success}件の書類を正常に作成しました</div>
+                  <div style={{ fontSize: '5rem', marginBottom: '1rem' }}>{sendResult.errors.length === 0 ? (sendResult.asDraft ? '📋' : '✅') : '⚠️'}</div>
+                  <div style={{ fontSize: '2rem', fontWeight: 700, color: '#333', marginBottom: '0.5rem' }}>{sendResult.asDraft ? '下書き保存完了' : '送付完了'}</div>
+                  <div style={{ fontSize: '1.5rem', color: '#666' }}>{sendResult.success}件の書類を{sendResult.asDraft ? '下書きとして保存' : '正常に送付'}しました</div>
+                  {sendResult.asDraft && <div style={{ fontSize: '1.3rem', color: '#667eea', marginTop: '0.5rem' }}>書類一覧から送付することができます</div>}
                 </div>
                 {sendResult.errors.length > 0 && (
                   <div style={{ background: '#fee2e2', borderRadius: '1rem', padding: '1.5rem', marginBottom: '2rem' }}>

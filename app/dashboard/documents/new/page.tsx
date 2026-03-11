@@ -619,10 +619,9 @@ export default function NewDocumentPage() {
                   .doc-preview-single h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }
                   .doc-preview-single h3 { font-size: 1.6rem; font-weight: 600; margin: 1rem 0 0.6rem; }
                   .doc-preview-single p { margin: 0.6rem 0; }
-                  .doc-preview-single table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
-                  .doc-preview-single th, .doc-preview-single td { border: 1px solid #555; padding: 0.6rem 0.8rem; }
+                  .doc-preview-single table { width: 100%; min-width: 0 !important; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
+                  .doc-preview-single th, .doc-preview-single td { border: 1px solid #555; padding: 0.6rem 0.8rem; min-width: 0 !important; }
                   .doc-preview-single th { background: #f3f4f6; font-weight: 700; }
-                  .doc-preview-single col { width: auto; }
                   .doc-preview-single ul, .doc-preview-single ol { padding-left: 2rem; margin: 0.6rem 0; }
                   .doc-preview-single strong { font-weight: 700; }
                   .doc-preview-single em { font-style: italic; }
