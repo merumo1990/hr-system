@@ -124,11 +124,12 @@ export function printDocumentAsPdf(htmlContent: string, title: string): void {
     h3 { font-size: 12pt; font-weight: 600; margin: 0.8em 0 0.5em; }
     p { margin: 0.5em 0; }
     table {
-      width: 100%; border-collapse: collapse; margin: 1em 0; table-layout: fixed;
+      width: 100% !important; border-collapse: collapse; margin: 1em 0;
+      table-layout: fixed; min-width: 0 !important;
     }
     th, td {
       border: 1px solid #555; padding: 4pt 6pt;
-      word-break: break-word; min-width: 0;
+      word-break: break-word; min-width: 0 !important; overflow: hidden;
     }
     th { background: #f3f4f6; font-weight: 700; }
     ul, ol { padding-left: 1.5em; margin: 0.5em 0; }
