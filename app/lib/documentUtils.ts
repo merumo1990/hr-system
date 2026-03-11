@@ -100,52 +100,78 @@ function prepareHtmlForPrint(htmlContent: string): string {
   const host = document.createElement('div')
   host.style.cssText = [
     'position:fixed', 'top:-9999px', 'left:0',
-    'width:170mm', 'visibility:hidden', 'pointer-events:none', 'z-index:-9999',
+    'width:643px', // A4コンテンツ幅(170mm@96dpi)に固定 → Puppeteerと一致
+    'visibility:hidden', 'pointer-events:none', 'z-index:-9999',
   ].join(';')
   document.body.appendChild(host)
   host.innerHTML = htmlContent
 
   host.querySelectorAll('table').forEach((table) => {
     const t = table as HTMLTableElement
-    t.style.tableLayout = 'fixed'
-    t.style.width = '100%'
-    t.style.minWidth = '0'
-    t.querySelectorAll('td, th').forEach((cell) => {
-      (cell as HTMLElement).style.minWidth = '0'
-    })
 
     const cols = Array.from(t.querySelectorAll('colgroup > col')) as HTMLElement[]
     if (cols.length === 0) return
 
-    // <col style="width: Xpx"> を直接読み取って合計比率で%変換
-    // → DOMの描画幅ではなく設計値を使うのでプレビューと罫線位置が一致する
-    const pxWidths = cols.map(col => {
-      const w = col.style.width || ''
-      return w.endsWith('px') ? (parseFloat(w) || 0) : 0
-    })
-    const totalPx = pxWidths.reduce((s, w) => s + w, 0)
+    // TipTapはセルに style="min-width: Xpx" を設定する（最も信頼性が高い）
+    // min-widthを除去する前に先に値を読み取る
+    const firstRow = t.querySelector('tr')
+    const firstCells = firstRow
+      ? Array.from(firstRow.querySelectorAll('td, th')) as HTMLElement[]
+      : []
 
-    if (totalPx > 0 && pxWidths.every(w => w > 0)) {
+    let rawWidths: number[] = []
+
+    // 優先1: tdのmin-widthから読む（TipTapの確実なデータ）
+    if (firstCells.length === cols.length) {
+      rawWidths = firstCells.map(cell => {
+        const minW = cell.style.minWidth
+        if (minW && minW.endsWith('px')) return parseFloat(minW) || 0
+        const w = cell.style.width
+        if (w && w.endsWith('px')) return parseFloat(w) || 0
+        return 0
+      })
+    }
+
+    // 優先2: <col style="width: Xpx"> から読む
+    if (rawWidths.length === 0 || !rawWidths.every(w => w > 0)) {
+      rawWidths = cols.map(col => {
+        const w = col.style.width || ''
+        return w.endsWith('px') ? (parseFloat(w) || 0) : 0
+      })
+    }
+
+    // min-width等を除去してfixed layout適用
+    t.style.tableLayout = 'fixed'
+    t.style.width = '100%'
+    t.style.minWidth = '0'
+    t.querySelectorAll('td, th').forEach(cell => {
+      (cell as HTMLElement).style.minWidth = '0'
+    })
+
+    const totalPx = rawWidths.reduce((s, w) => s + w, 0)
+
+    if (totalPx > 0 && rawWidths.every(w => w > 0)) {
+      // 読み取ったpx値を%に変換 → プレビューと同じ列比率
       cols.forEach((col, i) => {
-        col.style.width = `${(pxWidths[i] / totalPx * 100).toFixed(3)}%`
+        col.style.width = `${(rawWidths[i] / totalPx * 100).toFixed(3)}%`
         col.style.minWidth = '0'
       })
     } else {
-      // fallback: pxが取れない場合はDOMで計測
+      // 最終フォールバック: DOM実測（A4幅643pxで測定）
       const tableW = t.getBoundingClientRect().width
-      if (tableW <= 0) return
-      const firstRow = t.querySelector('tr')
-      const firstCells = firstRow ? Array.from(firstRow.querySelectorAll('td, th')) as HTMLElement[] : []
-      if (firstCells.length === cols.length) {
+      if (tableW > 0 && firstCells.length === cols.length) {
         const total = firstCells.reduce((s, c) => s + c.getBoundingClientRect().width, 0)
-        cols.forEach((col, i) => {
-          col.style.width = `${(firstCells[i].getBoundingClientRect().width / total * 100).toFixed(3)}%`
-          col.style.minWidth = '0'
-        })
-      } else {
-        const pct = (100 / cols.length).toFixed(3)
-        cols.forEach(col => { col.style.width = `${pct}%`; col.style.minWidth = '0' })
+        if (total > 0) {
+          cols.forEach((col, i) => {
+            col.style.width = `${(firstCells[i].getBoundingClientRect().width / total * 100).toFixed(3)}%`
+            col.style.minWidth = '0'
+          })
+          return
+        }
       }
+      // 均等分割
+      const pct = (100 / cols.length).toFixed(3)
+      cols.forEach(col => { col.style.width = `${pct}%`; col.style.minWidth = '0' })
     }
   })
 
