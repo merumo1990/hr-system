@@ -96,14 +96,17 @@ export function highlightUnreplacedVariables(html: string): string {
  * これにより画面プレビューと同じ列比率をA4でも維持できる
  */
 function prepareHtmlForPrint(htmlContent: string): string {
-  // 非表示コンテナで実際にレンダリングして列幅を計測
+  // A4印刷幅（170mm）で計測することで画面幅に依存せず正確な列比率を取得
   const host = document.createElement('div')
   host.style.cssText = [
     'position:fixed', 'top:-9999px', 'left:0',
-    'width:100%', 'visibility:hidden', 'pointer-events:none', 'z-index:-9999',
+    'width:170mm', 'visibility:hidden', 'pointer-events:none', 'z-index:-9999',
   ].join(';')
   document.body.appendChild(host)
   host.innerHTML = htmlContent
+
+  // A4印刷時の最小列幅(CSSピクセル): 9ptフォントで「時間外労働」(5文字)+padding分
+  const MIN_COL_PX = 80
 
   host.querySelectorAll('table').forEach((table) => {
     const t = table as HTMLTableElement
@@ -115,26 +118,49 @@ function prepareHtmlForPrint(htmlContent: string): string {
       (cell as HTMLElement).style.minWidth = '0'
     })
 
-    // 実際のテーブル幅と各列幅を取得
+    // A4幅でのテーブル実測幅と各列幅を取得
     const tableW = t.getBoundingClientRect().width
     if (tableW <= 0) return
 
     const cols = Array.from(t.querySelectorAll('colgroup > col')) as HTMLElement[]
+    if (cols.length === 0) return
+
     const firstRow = t.querySelector('tr')
     const firstCells = firstRow ? Array.from(firstRow.querySelectorAll('td, th')) as HTMLElement[] : []
 
-    if (cols.length > 0 && firstCells.length === cols.length) {
-      // セルの実測幅からcolの幅を%に変換
-      firstCells.forEach((cell, i) => {
-        const cellW = cell.getBoundingClientRect().width
-        cols[i].style.width = `${(cellW / tableW * 100).toFixed(3)}%`
-        cols[i].style.minWidth = '0'
-      })
-    } else if (cols.length > 0) {
-      // セル数が合わない場合は均等分割
-      const pct = (100 / cols.length).toFixed(3)
-      cols.forEach((col) => { col.style.width = `${pct}%`; col.style.minWidth = '0' })
+    let widths: number[]
+    if (firstCells.length === cols.length) {
+      widths = firstCells.map(cell => cell.getBoundingClientRect().width)
+    } else {
+      widths = cols.map(() => tableW / cols.length)
     }
+
+    // 最小列幅を保証: 狭すぎる列を80pxに引き上げ、最も広い列から補填
+    let excess = widths.reduce((acc, w) => acc + Math.max(0, MIN_COL_PX - w), 0)
+    widths = widths.map(w => Math.max(w, MIN_COL_PX))
+
+    if (excess > 0) {
+      const sortedIdx = widths
+        .map((w, i) => ({ w, i }))
+        .filter(({ w }) => w > MIN_COL_PX)
+        .sort((a, b) => b.w - a.w)
+        .map(({ i }) => i)
+
+      for (const idx of sortedIdx) {
+        if (excess <= 0) break
+        const maxReduce = widths[idx] - MIN_COL_PX
+        const reduce = Math.min(maxReduce, excess)
+        widths[idx] -= reduce
+        excess -= reduce
+      }
+    }
+
+    // %に変換して適用
+    const total = widths.reduce((s, w) => s + w, 0)
+    cols.forEach((col, i) => {
+      col.style.width = `${(widths[i] / total * 100).toFixed(3)}%`
+      col.style.minWidth = '0'
+    })
   })
 
   const result = host.innerHTML
@@ -171,7 +197,7 @@ export function printDocumentAsPdf(htmlContent: string, title: string): void {
     body {
       margin: 0; padding: 0;
       font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', 'Noto Sans JP', sans-serif;
-      font-size: 8.5pt; line-height: 1.6; color: #333;
+      font-size: 9pt; line-height: 1.6; color: #333;
     }
     h1 { font-size: 14pt; font-weight: 800; margin: 1.2em 0 0.8em; }
     h2 { font-size: 12pt; font-weight: 700; margin: 1em 0 0.6em; }
