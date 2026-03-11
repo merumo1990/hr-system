@@ -92,6 +92,33 @@ export function highlightUnreplacedVariables(html: string): string {
 }
 
 /**
+ * TipTapの<colgroup>内のpx列幅を比率(%)に変換する
+ * これにより画面幅とは無関係にA4でも同じ列比率が維持される
+ */
+function convertColWidthsToPercent(html: string): string {
+  return html.replace(/<colgroup[^>]*>[\s\S]*?<\/colgroup>/gi, (colGroup) => {
+    // width: Xpx の値を収集（min-width は除外）
+    const widths: number[] = []
+    const scanRe = /(?<!min-)width\s*:\s*(\d+(?:\.\d+)?)\s*px/gi
+    let m: RegExpExecArray | null
+    while ((m = scanRe.exec(colGroup)) !== null) {
+      widths.push(parseFloat(m[1]))
+    }
+    if (widths.length === 0) return colGroup
+    const total = widths.reduce((s, v) => s + v, 0)
+    if (total === 0) return colGroup
+
+    // width: Xpx → width: X% に置換
+    let i = 0
+    return colGroup.replace(/(?<!min-)width\s*:\s*\d+(?:\.\d+)?\s*px/gi, () => {
+      if (i >= widths.length) return 'width: auto'
+      const pct = (widths[i++] / total * 100).toFixed(3)
+      return `width: ${pct}%`
+    })
+  })
+}
+
+/**
  * ドキュメントコンテンツをA4サイズのPDFとして印刷ダイアログを開く
  * ブラウザの「PDFに保存」からダウンロード可能
  */
@@ -105,6 +132,13 @@ export function printDocumentAsPdf(htmlContent: string, title: string): void {
   }
 
   const safeTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+  // <col>のpx幅を%に変換し、テーブルのmin-widthインラインスタイルを除去
+  const processedHtml = convertColWidthsToPercent(htmlContent)
+    // <table style="min-width: Xpx"> のmin-widthを除去
+    .replace(/(<table\b[^>]*?)(\s*min-width\s*:\s*\d+(?:\.\d+)?px\s*;?\s*)/gi, '$1')
+    // <td/th style="min-width: Xpx"> のmin-widthを除去
+    .replace(/(<t[dh]\b[^>]*?)(\s*min-width\s*:\s*\d+(?:\.\d+)?px\s*;?\s*)/gi, '$1')
 
   const printHtml = `<!DOCTYPE html>
 <html lang="ja">
@@ -124,12 +158,11 @@ export function printDocumentAsPdf(htmlContent: string, title: string): void {
     h3 { font-size: 12pt; font-weight: 600; margin: 0.8em 0 0.5em; }
     p { margin: 0.5em 0; }
     table {
-      width: 100% !important; border-collapse: collapse; margin: 1em 0;
-      table-layout: fixed; min-width: 0 !important;
+      width: 100%; border-collapse: collapse; margin: 1em 0; table-layout: fixed;
     }
     th, td {
       border: 1px solid #555; padding: 4pt 6pt;
-      word-break: break-word; min-width: 0 !important; overflow: hidden;
+      word-break: break-word; overflow: hidden;
     }
     th { background: #f3f4f6; font-weight: 700; }
     ul, ol { padding-left: 1.5em; margin: 0.5em 0; }
@@ -145,7 +178,7 @@ export function printDocumentAsPdf(htmlContent: string, title: string): void {
   </style>
 </head>
 <body>
-${htmlContent}
+${processedHtml}
 <script>
   window.onload = function() {
     setTimeout(function() { window.print(); }, 300);
