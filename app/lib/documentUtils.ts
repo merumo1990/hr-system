@@ -171,17 +171,17 @@ export function printDocumentAsPdf(htmlContent: string, title: string): void {
     body {
       margin: 0; padding: 0;
       font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', 'Noto Sans JP', sans-serif;
-      font-size: 10pt; line-height: 1.8; color: #333;
+      font-size: 8.5pt; line-height: 1.6; color: #333;
     }
-    h1 { font-size: 16pt; font-weight: 800; margin: 1.2em 0 0.8em; }
-    h2 { font-size: 14pt; font-weight: 700; margin: 1em 0 0.6em; }
-    h3 { font-size: 12pt; font-weight: 600; margin: 0.8em 0 0.5em; }
+    h1 { font-size: 14pt; font-weight: 800; margin: 1.2em 0 0.8em; }
+    h2 { font-size: 12pt; font-weight: 700; margin: 1em 0 0.6em; }
+    h3 { font-size: 10pt; font-weight: 600; margin: 0.8em 0 0.5em; }
     p { margin: 0.5em 0; }
     table {
       width: 100%; border-collapse: collapse; margin: 1em 0; table-layout: fixed;
     }
     th, td {
-      border: 1px solid #555; padding: 4pt 6pt; word-break: break-word;
+      border: 1px solid #555; padding: 2pt 4pt; word-break: break-word;
     }
     th { background: #f3f4f6; font-weight: 700; }
     ul, ol { padding-left: 1.5em; margin: 0.5em 0; }
