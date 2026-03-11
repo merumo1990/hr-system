@@ -92,30 +92,54 @@ export function highlightUnreplacedVariables(html: string): string {
 }
 
 /**
- * TipTapの<colgroup>内のpx列幅を比率(%)に変換する
- * これにより画面幅とは無関係にA4でも同じ列比率が維持される
+ * DOMで一時レンダリングしてテーブル列幅を実測し、印刷用に%変換したHTMLを返す
+ * これにより画面プレビューと同じ列比率をA4でも維持できる
  */
-function convertColWidthsToPercent(html: string): string {
-  return html.replace(/<colgroup[^>]*>[\s\S]*?<\/colgroup>/gi, (colGroup) => {
-    // width: Xpx の値を収集（min-width は除外）
-    const widths: number[] = []
-    const scanRe = /(?<!min-)width\s*:\s*(\d+(?:\.\d+)?)\s*px/gi
-    let m: RegExpExecArray | null
-    while ((m = scanRe.exec(colGroup)) !== null) {
-      widths.push(parseFloat(m[1]))
-    }
-    if (widths.length === 0) return colGroup
-    const total = widths.reduce((s, v) => s + v, 0)
-    if (total === 0) return colGroup
+function prepareHtmlForPrint(htmlContent: string): string {
+  // 非表示コンテナで実際にレンダリングして列幅を計測
+  const host = document.createElement('div')
+  host.style.cssText = [
+    'position:fixed', 'top:-9999px', 'left:0',
+    'width:100%', 'visibility:hidden', 'pointer-events:none', 'z-index:-9999',
+  ].join(';')
+  document.body.appendChild(host)
+  host.innerHTML = htmlContent
 
-    // width: Xpx → width: X% に置換
-    let i = 0
-    return colGroup.replace(/(?<!min-)width\s*:\s*\d+(?:\.\d+)?\s*px/gi, () => {
-      if (i >= widths.length) return 'width: auto'
-      const pct = (widths[i++] / total * 100).toFixed(3)
-      return `width: ${pct}%`
+  host.querySelectorAll('table').forEach((table) => {
+    const t = table as HTMLTableElement
+    // fixed layoutを強制してmin-widthを無効化
+    t.style.tableLayout = 'fixed'
+    t.style.width = '100%'
+    t.style.minWidth = '0'
+    t.querySelectorAll('td, th').forEach((cell) => {
+      (cell as HTMLElement).style.minWidth = '0'
     })
+
+    // 実際のテーブル幅と各列幅を取得
+    const tableW = t.getBoundingClientRect().width
+    if (tableW <= 0) return
+
+    const cols = Array.from(t.querySelectorAll('colgroup > col')) as HTMLElement[]
+    const firstRow = t.querySelector('tr')
+    const firstCells = firstRow ? Array.from(firstRow.querySelectorAll('td, th')) as HTMLElement[] : []
+
+    if (cols.length > 0 && firstCells.length === cols.length) {
+      // セルの実測幅からcolの幅を%に変換
+      firstCells.forEach((cell, i) => {
+        const cellW = cell.getBoundingClientRect().width
+        cols[i].style.width = `${(cellW / tableW * 100).toFixed(3)}%`
+        cols[i].style.minWidth = '0'
+      })
+    } else if (cols.length > 0) {
+      // セル数が合わない場合は均等分割
+      const pct = (100 / cols.length).toFixed(3)
+      cols.forEach((col) => { col.style.width = `${pct}%`; col.style.minWidth = '0' })
+    }
   })
+
+  const result = host.innerHTML
+  document.body.removeChild(host)
+  return result
 }
 
 /**
@@ -133,12 +157,8 @@ export function printDocumentAsPdf(htmlContent: string, title: string): void {
 
   const safeTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-  // <col>のpx幅を%に変換し、テーブルのmin-widthインラインスタイルを除去
-  const processedHtml = convertColWidthsToPercent(htmlContent)
-    // <table style="min-width: Xpx"> のmin-widthを除去
-    .replace(/(<table\b[^>]*?)(\s*min-width\s*:\s*\d+(?:\.\d+)?px\s*;?\s*)/gi, '$1')
-    // <td/th style="min-width: Xpx"> のmin-widthを除去
-    .replace(/(<t[dh]\b[^>]*?)(\s*min-width\s*:\s*\d+(?:\.\d+)?px\s*;?\s*)/gi, '$1')
+  // DOM実測で列幅を%変換・min-widthを除去した印刷用HTML
+  const processedHtml = prepareHtmlForPrint(htmlContent)
 
   const printHtml = `<!DOCTYPE html>
 <html lang="ja">
@@ -161,8 +181,7 @@ export function printDocumentAsPdf(htmlContent: string, title: string): void {
       width: 100%; border-collapse: collapse; margin: 1em 0; table-layout: fixed;
     }
     th, td {
-      border: 1px solid #555; padding: 4pt 6pt;
-      word-break: break-word; overflow: hidden;
+      border: 1px solid #555; padding: 4pt 6pt; word-break: break-word;
     }
     th { background: #f3f4f6; font-weight: 700; }
     ul, ol { padding-left: 1.5em; margin: 0.5em 0; }
