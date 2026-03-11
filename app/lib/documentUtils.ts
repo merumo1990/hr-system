@@ -92,11 +92,11 @@ export function highlightUnreplacedVariables(html: string): string {
 }
 
 /**
- * DOMで一時レンダリングしてテーブル列幅を実測し、印刷用に%変換したHTMLを返す
- * これにより画面プレビューと同じ列比率をA4でも維持できる
+ * テーブルの列幅をプレビューと同じ比率でA4印刷用に%変換したHTMLを返す
+ * TipTapが <col style="width: Xpx"> に保存したピクセル幅をそのまま比率変換することで
+ * 画面プレビューの罫線位置を忠実に再現する
  */
 function prepareHtmlForPrint(htmlContent: string): string {
-  // A4印刷幅（170mm）で計測することで画面幅に依存せず正確な列比率を取得
   const host = document.createElement('div')
   host.style.cssText = [
     'position:fixed', 'top:-9999px', 'left:0',
@@ -105,12 +105,8 @@ function prepareHtmlForPrint(htmlContent: string): string {
   document.body.appendChild(host)
   host.innerHTML = htmlContent
 
-  // A4印刷時の最小列幅(CSSピクセル): 9ptフォントで「時間外労働」(5文字)+padding分
-  const MIN_COL_PX = 80
-
   host.querySelectorAll('table').forEach((table) => {
     const t = table as HTMLTableElement
-    // fixed layoutを強制してmin-widthを無効化
     t.style.tableLayout = 'fixed'
     t.style.width = '100%'
     t.style.minWidth = '0'
@@ -118,49 +114,39 @@ function prepareHtmlForPrint(htmlContent: string): string {
       (cell as HTMLElement).style.minWidth = '0'
     })
 
-    // A4幅でのテーブル実測幅と各列幅を取得
-    const tableW = t.getBoundingClientRect().width
-    if (tableW <= 0) return
-
     const cols = Array.from(t.querySelectorAll('colgroup > col')) as HTMLElement[]
     if (cols.length === 0) return
 
-    const firstRow = t.querySelector('tr')
-    const firstCells = firstRow ? Array.from(firstRow.querySelectorAll('td, th')) as HTMLElement[] : []
+    // <col style="width: Xpx"> を直接読み取って合計比率で%変換
+    // → DOMの描画幅ではなく設計値を使うのでプレビューと罫線位置が一致する
+    const pxWidths = cols.map(col => {
+      const w = col.style.width || ''
+      return w.endsWith('px') ? (parseFloat(w) || 0) : 0
+    })
+    const totalPx = pxWidths.reduce((s, w) => s + w, 0)
 
-    let widths: number[]
-    if (firstCells.length === cols.length) {
-      widths = firstCells.map(cell => cell.getBoundingClientRect().width)
+    if (totalPx > 0 && pxWidths.every(w => w > 0)) {
+      cols.forEach((col, i) => {
+        col.style.width = `${(pxWidths[i] / totalPx * 100).toFixed(3)}%`
+        col.style.minWidth = '0'
+      })
     } else {
-      widths = cols.map(() => tableW / cols.length)
-    }
-
-    // 最小列幅を保証: 狭すぎる列を80pxに引き上げ、最も広い列から補填
-    let excess = widths.reduce((acc, w) => acc + Math.max(0, MIN_COL_PX - w), 0)
-    widths = widths.map(w => Math.max(w, MIN_COL_PX))
-
-    if (excess > 0) {
-      const sortedIdx = widths
-        .map((w, i) => ({ w, i }))
-        .filter(({ w }) => w > MIN_COL_PX)
-        .sort((a, b) => b.w - a.w)
-        .map(({ i }) => i)
-
-      for (const idx of sortedIdx) {
-        if (excess <= 0) break
-        const maxReduce = widths[idx] - MIN_COL_PX
-        const reduce = Math.min(maxReduce, excess)
-        widths[idx] -= reduce
-        excess -= reduce
+      // fallback: pxが取れない場合はDOMで計測
+      const tableW = t.getBoundingClientRect().width
+      if (tableW <= 0) return
+      const firstRow = t.querySelector('tr')
+      const firstCells = firstRow ? Array.from(firstRow.querySelectorAll('td, th')) as HTMLElement[] : []
+      if (firstCells.length === cols.length) {
+        const total = firstCells.reduce((s, c) => s + c.getBoundingClientRect().width, 0)
+        cols.forEach((col, i) => {
+          col.style.width = `${(firstCells[i].getBoundingClientRect().width / total * 100).toFixed(3)}%`
+          col.style.minWidth = '0'
+        })
+      } else {
+        const pct = (100 / cols.length).toFixed(3)
+        cols.forEach(col => { col.style.width = `${pct}%`; col.style.minWidth = '0' })
       }
     }
-
-    // %に変換して適用
-    const total = widths.reduce((s, w) => s + w, 0)
-    cols.forEach((col, i) => {
-      col.style.width = `${(widths[i] / total * 100).toFixed(3)}%`
-      col.style.minWidth = '0'
-    })
   })
 
   const result = host.innerHTML
