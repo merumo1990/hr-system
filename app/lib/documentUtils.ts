@@ -10,8 +10,10 @@ export async function replaceTemplateVariables(
 ): Promise<string> {
   const [empRes, companyRes, officeRes, customRes] = await Promise.all([
     supabaseClient.from('employees').select('*').eq('id', employeeId).single(),
-    supabaseClient.from('company_info').select('*').eq('id', 1).maybeSingle(),
-    supabaseClient.from('offices').select('*').eq('is_headquarters', true).maybeSingle(),
+    // id=1 に限定せず最初の1件を取得（IDが異なる場合も対応）
+    supabaseClient.from('company_info').select('*').order('id').limit(1).maybeSingle(),
+    // 本社優先、なければ最初の事業所
+    supabaseClient.from('offices').select('*').order('is_headquarters', { ascending: false }).order('id').limit(1).maybeSingle(),
     supabaseClient.from('employee_custom_data').select('field_name, field_value').eq('employee_id', employeeId),
   ])
 
@@ -21,7 +23,9 @@ export async function replaceTemplateVariables(
 
   const customData: Record<string, string> = {}
   for (const row of (customRes.data || [])) {
-    customData[row.field_name] = row.field_value || ''
+    if (row.field_name) {
+      customData[row.field_name] = row.field_value || ''
+    }
   }
 
   const today = new Date().toLocaleDateString('ja-JP', {
@@ -75,4 +79,14 @@ export async function replaceTemplateVariables(
   }
 
   return result
+}
+
+/**
+ * プレビュー用: 未置換の {{...}} をオレンジ色でハイライト表示する
+ */
+export function highlightUnreplacedVariables(html: string): string {
+  return html.replace(
+    /\{\{([^}]+)\}\}/g,
+    '<span style="background:#fef3c7;color:#92400e;padding:0.1em 0.3em;border-radius:0.3em;font-weight:600;font-size:0.9em;" title="未設定の変数">{{$1}}</span>'
+  )
 }

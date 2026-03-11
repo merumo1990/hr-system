@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
-import { replaceTemplateVariables } from '@/app/lib/documentUtils'
+import { replaceTemplateVariables, highlightUnreplacedVariables } from '@/app/lib/documentUtils'
 
 type SetTemplate = {
   id: number
@@ -302,11 +302,11 @@ export default function DocumentSetDetailPage() {
 
       {/* 送付モーダル */}
       {showSendModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '2rem' }}>
-          <div style={{ background: 'white', borderRadius: '2rem', width: '100%', maxWidth: modalStep === 'preview' ? '820px' : '680px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', transition: 'max-width 0.3s' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: modalStep === 'preview' ? '0' : '2rem' }}>
+          <div style={{ background: 'white', borderRadius: modalStep === 'preview' ? '0' : '2rem', width: '100%', maxWidth: modalStep === 'preview' ? '100%' : '680px', height: modalStep === 'preview' ? '100%' : 'auto', maxHeight: modalStep === 'preview' ? '100%' : '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,0.3)', transition: 'all 0.3s' }}>
 
             {/* モーダルヘッダー */}
-            <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '2rem 2.5rem', borderRadius: '2rem 2rem 0 0', flexShrink: 0 }}>
+            <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '2rem 2.5rem', borderRadius: modalStep === 'preview' ? '0' : '2rem 2rem 0 0', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', marginBottom: '0.5rem' }}>
                 {/* ステップインジケーター */}
                 {(['select', 'preview'] as const).map((step, i) => (
@@ -384,8 +384,10 @@ export default function DocumentSetDetailPage() {
                       </span>
                     </div>
                   </div>
-                  {/* ページナビゲーション */}
+                  {/* ページナビゲーション + アクションボタン */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexShrink: 0 }}>
+                    <button onClick={() => window.open(`/dashboard/documents/templates/${currentPreview.templateId}/edit`, '_blank')} style={{ padding: '0.6rem 1.2rem', background: '#fef3c7', color: '#92400e', border: 'none', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>✏️ テンプレート編集</button>
+                    <button onClick={handleGeneratePreview} disabled={generating} style={{ padding: '0.6rem 1.2rem', background: '#f0fdf4', color: '#166534', border: 'none', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 600, cursor: generating ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}>{generating ? '⏳' : '🔄 再生成'}</button>
                     <button onClick={() => setPreviewIndex(i => Math.max(0, i - 1))} disabled={previewIndex === 0} style={{ width: '3.5rem', height: '3.5rem', background: previewIndex === 0 ? '#f3f4f6' : '#e0e7ff', color: previewIndex === 0 ? '#ccc' : '#3730a3', border: 'none', borderRadius: '0.8rem', fontSize: '1.8rem', cursor: previewIndex === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>‹</button>
                     <div style={{ fontSize: '1.4rem', color: '#666', minWidth: '6rem', textAlign: 'center' }}>{previewIndex + 1} / {previewItems.length}</div>
                     <button onClick={() => setPreviewIndex(i => Math.min(previewItems.length - 1, i + 1))} disabled={previewIndex === previewItems.length - 1} style={{ width: '3.5rem', height: '3.5rem', background: previewIndex === previewItems.length - 1 ? '#f3f4f6' : '#e0e7ff', color: previewIndex === previewItems.length - 1 ? '#ccc' : '#3730a3', border: 'none', borderRadius: '0.8rem', fontSize: '1.8rem', cursor: previewIndex === previewItems.length - 1 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>›</button>
@@ -413,7 +415,7 @@ export default function DocumentSetDetailPage() {
                     `}</style>
                     <div
                       className="doc-preview"
-                      dangerouslySetInnerHTML={{ __html: currentPreview.content }}
+                      dangerouslySetInnerHTML={{ __html: highlightUnreplacedVariables(currentPreview.content) }}
                     />
                   </div>
                 </div>
