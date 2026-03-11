@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
-import { replaceTemplateVariables, highlightUnreplacedVariables, printDocumentAsPdf } from '@/app/lib/documentUtils'
+import { replaceTemplateVariables, highlightUnreplacedVariables, downloadDocumentAsPdf } from '@/app/lib/documentUtils'
 
 const documentTypes = ['労働条件通知書', '給与辞令', '雇用契約書', '身元保証書', '秘密保持契約書', '退職届']
 
@@ -607,7 +607,7 @@ export default function NewDocumentPage() {
                 <div style={{ display: 'flex', gap: '0.8rem', flexShrink: 0 }}>
                   <button onClick={() => window.open(`/dashboard/documents/templates/${selectedTemplate?.id}/edit`, '_blank')} style={{ padding: '0.8rem 1.5rem', background: 'rgba(255,255,255,0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>✏️ テンプレート編集</button>
                   <button onClick={() => pendingSendStatus && handleOpenPreview(pendingSendStatus)} disabled={generating} style={{ padding: '0.8rem 1.5rem', background: 'rgba(255,255,255,0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 600, cursor: generating ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}>{generating ? '⏳ 再生成中...' : '🔄 情報を更新'}</button>
-                  <button onClick={() => printDocumentAsPdf(previewContent, `${selectedTemplate?.name || '書類'}_${templateForm.employee_name}`)} style={{ padding: '0.8rem 1.5rem', background: 'rgba(255,255,255,0.15)', color: 'white', border: '1px solid rgba(255,255,255,0.6)', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>📥 PDFダウンロード</button>
+                  <button onClick={() => downloadDocumentAsPdf(previewContent, `${selectedTemplate?.name || '書類'}_${templateForm.employee_name}`)} style={{ padding: '0.8rem 1.5rem', background: 'rgba(255,255,255,0.15)', color: 'white', border: '1px solid rgba(255,255,255,0.6)', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>📥 PDFダウンロード</button>
                 </div>
               </div>
             </div>
