@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
-import { highlightUnreplacedVariables } from '@/app/lib/documentUtils'
+import { highlightUnreplacedVariables, printDocumentAsPdf } from '@/app/lib/documentUtils'
 
 type Document = {
   id: number
@@ -205,7 +205,15 @@ export default function DocumentDetailPage() {
               <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
                 <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '1.5rem 2.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'white' }}>書類内容</div>
-                  <div style={{ fontSize: '1.2rem', color: 'rgba(255,255,255,0.8)' }}>A4プレビュー</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <span style={{ fontSize: '1.2rem', color: 'rgba(255,255,255,0.8)' }}>A4プレビュー</span>
+                    <button
+                      onClick={() => doc.content && printDocumentAsPdf(doc.content, doc.title)}
+                      style={{ padding: '0.6rem 1.4rem', background: 'rgba(255,255,255,0.15)', color: 'white', border: '1px solid rgba(255,255,255,0.6)', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                    >
+                      📥 PDFダウンロード
+                    </button>
+                  </div>
                 </div>
                 <div style={{ background: '#e5e7eb', padding: '2rem' }}>
                   <div style={{ background: 'white', width: '100%', minHeight: '297mm', padding: '20mm', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontSize: '1.4rem', lineHeight: 1.8, color: '#333', boxSizing: 'border-box' }}>
