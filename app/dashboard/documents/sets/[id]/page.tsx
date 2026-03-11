@@ -395,9 +395,9 @@ export default function DocumentSetDetailPage() {
                   </div>
                 </div>
 
-                {/* A4プレビュー */}
+                {/* プレビュー（エディターと同じ全幅表示） */}
                 <div style={{ flex: 1, overflowY: 'auto', background: '#e5e7eb', padding: '2rem' }}>
-                  <div style={{ background: 'white', margin: '0 auto', maxWidth: '210mm', minHeight: '297mm', padding: '20mm', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontSize: '1.4rem', lineHeight: 1.8, color: '#333' }}>
+                  <div style={{ background: 'white', width: '100%', minHeight: '297mm', padding: '20mm', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontSize: '1.4rem', lineHeight: 1.8, color: '#333', boxSizing: 'border-box' }}>
                     <style>{`
                       .doc-preview h1 { font-size: 2.2rem; font-weight: 800; margin: 1.5rem 0 1rem; }
                       .doc-preview h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }

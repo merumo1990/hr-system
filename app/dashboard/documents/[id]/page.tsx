@@ -208,7 +208,7 @@ export default function DocumentDetailPage() {
                   <div style={{ fontSize: '1.2rem', color: 'rgba(255,255,255,0.8)' }}>A4プレビュー</div>
                 </div>
                 <div style={{ background: '#e5e7eb', padding: '2rem' }}>
-                  <div style={{ background: 'white', margin: '0 auto', maxWidth: '210mm', minHeight: '297mm', padding: '20mm', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontSize: '1.4rem', lineHeight: 1.8, color: '#333' }}>
+                  <div style={{ background: 'white', width: '100%', minHeight: '297mm', padding: '20mm', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontSize: '1.4rem', lineHeight: 1.8, color: '#333', boxSizing: 'border-box' }}>
                     <style>{`
                       .doc-detail h1 { font-size: 2.2rem; font-weight: 800; margin: 1.5rem 0 1rem; }
                       .doc-detail h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }

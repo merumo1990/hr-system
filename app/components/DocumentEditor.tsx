@@ -318,16 +318,14 @@ export default function DocumentEditor({ content, onChange }: Props) {
           .tableWrapper { overflow-x: auto; }
         `}</style>
 
-        {/* 白い用紙：A4実寸（210mm）固定 → プレビューと同じ幅 */}
+        {/* 白い用紙：エディター列の全幅を使用 */}
         <div style={{
-          width: '210mm',
-          maxWidth: '100%',
+          width: '100%',
           minHeight: '297mm',
           background: 'white',
           boxShadow: '0 4px 24px rgba(0,0,0,0.28)',
           padding: '20mm',
           boxSizing: 'border-box',
-          margin: '0 auto',
         }}>
           <EditorContent editor={editor} />
         </div>
