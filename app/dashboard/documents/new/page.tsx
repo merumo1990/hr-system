@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
-import { replaceTemplateVariables } from '@/app/lib/documentUtils'
+import { replaceTemplateVariables, highlightUnreplacedVariables } from '@/app/lib/documentUtils'
 
 const documentTypes = ['労働条件通知書', '給与辞令', '雇用契約書', '身元保証書', '秘密保持契約書', '退職届']
 
@@ -587,19 +587,27 @@ export default function NewDocumentPage() {
 
       {/* プレビューモーダル */}
       {showPreview && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '2rem' }}>
-          <div style={{ background: 'white', borderRadius: '2rem', width: '100%', maxWidth: '820px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ background: 'white', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
 
             {/* プレビューヘッダー */}
-            <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '2rem 2.5rem', borderRadius: '2rem 2rem 0 0', flexShrink: 0 }}>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'white', marginBottom: '0.5rem' }}>👁️ 送付前プレビュー</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '1.4rem', color: 'rgba(255,255,255,0.9)' }}>
-                  {selectedTemplate?.name}（{templateForm.employee_name}）
-                </span>
-                <span style={{ padding: '0.3rem 0.8rem', borderRadius: '0.5rem', fontSize: '1.2rem', fontWeight: 600, background: 'rgba(255,255,255,0.25)', color: 'white' }}>
-                  {pendingSendStatus === '下書き' ? '📋 下書き' : selectedTemplate?.requires_agreement ? '✍️ 承認待ち' : '📧 承認済み'}
-                </span>
+            <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '1.5rem 2.5rem', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+                <div>
+                  <div style={{ fontSize: '2rem', fontWeight: 800, color: 'white', marginBottom: '0.3rem' }}>👁️ 送付前プレビュー</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '1.4rem', color: 'rgba(255,255,255,0.9)' }}>
+                      {selectedTemplate?.name}（{templateForm.employee_name}）
+                    </span>
+                    <span style={{ padding: '0.3rem 0.8rem', borderRadius: '0.5rem', fontSize: '1.2rem', fontWeight: 600, background: 'rgba(255,255,255,0.25)', color: 'white' }}>
+                      {pendingSendStatus === '下書き' ? '📋 下書き' : selectedTemplate?.requires_agreement ? '✍️ 承認待ち' : '📧 承認済み'}
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.8rem', flexShrink: 0 }}>
+                  <button onClick={() => window.open(`/dashboard/documents/templates/${selectedTemplate?.id}/edit`, '_blank')} style={{ padding: '0.8rem 1.5rem', background: 'rgba(255,255,255,0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>✏️ テンプレート編集</button>
+                  <button onClick={() => pendingSendStatus && handleOpenPreview(pendingSendStatus)} disabled={generating} style={{ padding: '0.8rem 1.5rem', background: 'rgba(255,255,255,0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 600, cursor: generating ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}>{generating ? '⏳ 再生成中...' : '🔄 情報を更新'}</button>
+                </div>
               </div>
             </div>
 
@@ -620,7 +628,7 @@ export default function NewDocumentPage() {
                   .doc-preview-single u { text-decoration: underline; }
                   .doc-preview-single s { text-decoration: line-through; }
                 `}</style>
-                <div className="doc-preview-single" dangerouslySetInnerHTML={{ __html: previewContent }} />
+                <div className="doc-preview-single" dangerouslySetInnerHTML={{ __html: highlightUnreplacedVariables(previewContent) }} />
               </div>
             </div>
 
