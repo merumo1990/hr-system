@@ -201,10 +201,28 @@ export default function TemplateDetailPage() {
                   編集する
                 </button>
               </div>
-              <div
-                style={{ padding: '3rem', minHeight: '600px', fontSize: '1.5rem', lineHeight: 1.8, color: '#333' }}
-                dangerouslySetInnerHTML={{ __html: template.content || '<p style="color: #999;">コンテンツがありません</p>' }}
-              />
+              <div style={{ padding: '3rem', minHeight: '600px', fontSize: '1.5rem', lineHeight: 1.8, color: '#333' }}>
+                <style>{`
+                  .tpl-preview table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; table-layout: fixed; }
+                  .tpl-preview th, .tpl-preview td { border: 1px solid #555; padding: 0.6rem 0.8rem; }
+                  .tpl-preview th { background: #f3f4f6; font-weight: 700; }
+                  .tpl-preview h1 { font-size: 2.2rem; font-weight: 800; margin: 1.5rem 0 1rem; }
+                  .tpl-preview h2 { font-size: 1.8rem; font-weight: 700; margin: 1.2rem 0 0.8rem; }
+                  .tpl-preview h3 { font-size: 1.6rem; font-weight: 600; margin: 1rem 0 0.6rem; }
+                  .tpl-preview p { margin: 0.6rem 0; }
+                  .tpl-preview ul, .tpl-preview ol { padding-left: 2rem; margin: 0.6rem 0; }
+                  .tpl-preview strong { font-weight: 700; }
+                  .tpl-preview em { font-style: italic; }
+                  .tpl-preview u { text-decoration: underline; }
+                  .tpl-preview s { text-decoration: line-through; }
+                  .tpl-preview [style*="text-align: center"] { text-align: center; }
+                  .tpl-preview [style*="text-align: right"] { text-align: right; }
+                `}</style>
+                <div
+                  className="tpl-preview"
+                  dangerouslySetInnerHTML={{ __html: template.content || '<p style="color: #999;">コンテンツがありません</p>' }}
+                />
+              </div>
             </div>
           </div>
         </div>
