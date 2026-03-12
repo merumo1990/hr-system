@@ -10,10 +10,15 @@ const documentTypes = ['労働条件通知書', '給与辞令', '雇用契約書
 
 type Employee = {
   id: number
-  last_name: string
-  first_name: string
+  last_name?: string | null
+  first_name?: string | null
+  name?: string | null
   department: string | null
   position: string | null
+}
+
+function empName(emp: Employee): string {
+  return emp.last_name ? `${emp.last_name}${emp.first_name ?? ''}` : (emp.name ?? `ID:${emp.id}`)
 }
 
 type Template = {
@@ -63,7 +68,7 @@ export default function NewDocumentPage() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from('employees').select('id, last_name, first_name, department, position').order('last_name'),
+      supabase.from('employees').select('id, last_name, first_name, name, department, position').order('id', { ascending: true }),
       supabase.from('document_templates').select('id, name, admin_name, requires_agreement, content').neq('status', 'アーカイブ').order('name'),
     ]).then(([empRes, tmplRes]) => {
       setEmployees(empRes.data || [])
@@ -76,7 +81,7 @@ export default function NewDocumentPage() {
     setForm(f => ({
       ...f,
       employee_id: empId,
-      employee_name: emp ? `${emp.last_name}${emp.first_name}` : '',
+      employee_name: emp ? empName(emp) : '',
     }))
   }
 
@@ -85,7 +90,7 @@ export default function NewDocumentPage() {
     setTemplateForm(f => ({
       ...f,
       employee_id: empId,
-      employee_name: emp ? `${emp.last_name}${emp.first_name}` : '',
+      employee_name: emp ? empName(emp) : '',
     }))
   }
 
@@ -324,7 +329,7 @@ export default function NewDocumentPage() {
                   >
                     <option value="">従業員を選択（任意）</option>
                     {employees.map(emp => (
-                      <option key={emp.id} value={emp.id}>{emp.last_name}{emp.first_name}</option>
+                      <option key={emp.id} value={emp.id}>{empName(emp)}</option>
                     ))}
                   </select>
                 </div>
@@ -492,7 +497,7 @@ export default function NewDocumentPage() {
                       <option value="">従業員を選択...</option>
                       {employees.map(emp => (
                         <option key={emp.id} value={emp.id}>
-                          {emp.last_name}{emp.first_name}
+                          {empName(emp)}
                           {emp.department ? ` （${emp.department}）` : ''}
                         </option>
                       ))}
