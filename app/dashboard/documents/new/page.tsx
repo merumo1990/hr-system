@@ -68,7 +68,7 @@ export default function NewDocumentPage() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from('employees').select('id, last_name, first_name, name, department, position').order('id', { ascending: true }),
+      supabase.from('employees').select('*').order('id', { ascending: true }),
       supabase.from('document_templates').select('id, name, admin_name, requires_agreement, content').neq('status', 'アーカイブ').order('name'),
     ]).then(([empRes, tmplRes]) => {
       setEmployees(empRes.data || [])
