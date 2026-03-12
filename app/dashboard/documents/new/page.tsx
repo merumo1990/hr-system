@@ -67,29 +67,23 @@ export default function NewDocumentPage() {
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
 
   useEffect(() => {
-    // auth.onAuthStateChange で session 確立後に取得（タイミング問題を回避）
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (!session) return
-      subscription.unsubscribe()
+    const fetchData = async () => {
       const [empRes, tmplRes] = await Promise.all([
         supabase.from('employees').select('*').order('id', { ascending: true }),
         supabase.from('document_templates').select('id, name, admin_name, requires_agreement, content').neq('status', 'アーカイブ').order('name'),
       ])
+      if (empRes.error) console.error('employees error:', empRes.error)
       setEmployees(empRes.data || [])
       setTemplates(tmplRes.data || [])
+    }
+    // INITIAL_SESSION 後に取得（セッション復元タイミング問題を回避）
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') {
+        fetchData()
+        subscription.unsubscribe()
+      }
     })
-    // すでにセッションがある場合はそのまま取得
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) return
-      subscription.unsubscribe()
-      const [empRes, tmplRes] = await Promise.all([
-        supabase.from('employees').select('*').order('id', { ascending: true }),
-        supabase.from('document_templates').select('id, name, admin_name, requires_agreement, content').neq('status', 'アーカイブ').order('name'),
-      ])
-      setEmployees(empRes.data || [])
-      setTemplates(tmplRes.data || [])
-    })
-    return () => { subscription.unsubscribe() }
+    return () => subscription.unsubscribe()
   }, [])
 
   function handleEmployeeChange(empId: string) {
