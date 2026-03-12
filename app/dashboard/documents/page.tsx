@@ -31,7 +31,7 @@ type Document = {
 }
 
 const documentTypes = ['労働条件通知書', '給与辞令', '雇用契約書', '身元保証書', '秘密保持契約書', '退職届']
-const statusOptions = ['すべて', '下書き', '承認待ち', '承認済み', '差し戻し']
+const statusOptions = ['すべて', '下書き', '合意待ち', '合意済み', '承認待ち', '承認済み', '差し戻し']
 
 export default function DocumentsPage() {
   const router = useRouter()
@@ -133,8 +133,8 @@ export default function DocumentsPage() {
           marginBottom: '3rem',
         }}>
           <StatCard icon="📄" title="総書類数" value={documents.length} color="#667eea" />
-          <StatCard icon="⏳" title="承認待ち" value={documents.filter(d => d.status === '承認待ち').length} color="#f59e0b" />
-          <StatCard icon="✅" title="承認済み" value={documents.filter(d => d.status === '承認済み').length} color="#10b981" />
+          <StatCard icon="⏳" title="合意待ち" value={documents.filter(d => d.status === '合意待ち' || d.status === '承認待ち').length} color="#f59e0b" />
+          <StatCard icon="✅" title="合意済み" value={documents.filter(d => d.status === '合意済み' || d.status === '承認済み').length} color="#10b981" />
           <StatCard icon="📝" title="下書き" value={documents.filter(d => d.status === '下書き').length} color="#6b7280" />
         </div>
 
@@ -261,7 +261,9 @@ function StatCard({ icon, title, value, color }: { icon: string; title: string; 
 function DocumentCard({ document: doc }: { document: Document }) {
   const getStatusColor = (status: string) => {
     switch (status) {
+      case '合意済み':
       case '承認済み': return { bg: '#d1fae5', text: '#065f46' }
+      case '合意待ち':
       case '承認待ち': return { bg: '#fef3c7', text: '#92400e' }
       case '下書き': return { bg: '#f3f4f6', text: '#374151' }
       case '差し戻し': return { bg: '#fee2e2', text: '#991b1b' }

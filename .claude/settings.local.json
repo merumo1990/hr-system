@@ -8,7 +8,9 @@
       "Bash(git -C /c/Users/PL2001A0784/Desktop/hr-system-final log --oneline --all)",
       "Bash(git -C /c/Users/PL2001A0784/Desktop/hr-system-final log --oneline main)",
       "mcp__Claude_Preview__preview_start",
-      "Bash(where npm)"
+      "Bash(where npm)",
+      "Read(//c/Users/PL2001A0784/Desktop/hr-system-final/**)",
+      "Bash(npm install:*)"
     ]
   }
 }
