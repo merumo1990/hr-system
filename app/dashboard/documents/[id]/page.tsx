@@ -46,9 +46,6 @@ export default function DocumentDetailPage() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null)
-  const [approverName, setApproverName] = useState('')
-  const [showRejectModal, setShowRejectModal] = useState(false)
-  const [rejectReason, setRejectReason] = useState('')
 
   useEffect(() => {
     fetchDocument()
@@ -86,34 +83,6 @@ export default function DocumentDetailPage() {
       .eq('id', id)
 
     if (!error) await fetchDocument()
-    setActionLoading(false)
-  }
-
-  async function handleApprove() {
-    if (!approverName.trim()) {
-      alert('承認者名を入力してください')
-      return
-    }
-    await updateStatus('承認済み', { approved_by: approverName })
-  }
-
-  async function handleReject() {
-    if (!rejectReason.trim()) {
-      alert('差し戻し理由を入力してください')
-      return
-    }
-    setActionLoading(true)
-    const today = new Date().toISOString().split('T')[0]
-    const { error } = await supabase
-      .from('documents')
-      .update({ status: '差し戻し', rejected_reason: rejectReason, updated_date: today })
-      .eq('id', id)
-
-    if (!error) {
-      await fetchDocument()
-      setShowRejectModal(false)
-      setRejectReason('')
-    }
     setActionLoading(false)
   }
 
@@ -323,7 +292,7 @@ export default function DocumentDetailPage() {
             {/* ステータス・ワークフロー */}
             <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
               <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '2rem 3rem' }}>
-                <div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'white' }}>ステータス・承認</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'white' }}>ステータス</div>
               </div>
               <div style={{ padding: '2.5rem' }}>
                 {/* 現在のステータス */}
@@ -367,41 +336,23 @@ export default function DocumentDetailPage() {
 
                   {doc.status === '承認待ち' && (
                     <>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#666', marginBottom: '0.6rem' }}>承認者名</label>
-                        <input
-                          type="text"
-                          value={approverName}
-                          onChange={(e) => setApproverName(e.target.value)}
-                          placeholder="承認者名を入力"
-                          style={{ width: '100%', padding: '1rem 1.2rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '0.8rem', outline: 'none', boxSizing: 'border-box' }}
-                        />
+                      <div style={{ fontSize: '1.4rem', color: '#92400e', background: '#fef3c7', padding: '1.2rem', borderRadius: '0.8rem', lineHeight: 1.7 }}>
+                        📨 従業員への合意依頼を送付済みです。従業員の合意をお待ちください。
                       </div>
                       <button
-                        onClick={handleApprove}
+                        onClick={() => updateStatus('下書き')}
                         disabled={actionLoading}
-                        style={{ width: '100%', padding: '1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}
+                        style={{ width: '100%', padding: '1.2rem', background: '#6b7280', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: actionLoading ? 'not-allowed' : 'pointer' }}
                       >
-                        ✅ 承認する
-                      </button>
-                      <button
-                        onClick={() => setShowRejectModal(true)}
-                        disabled={actionLoading}
-                        style={{ width: '100%', padding: '1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}
-                      >
-                        ↩ 差し戻す
+                        ↩ 送付取り消し（下書きに戻す）
                       </button>
                     </>
                   )}
 
-                  {(doc.status === '承認済み' || doc.status === '差し戻し') && (
-                    <button
-                      onClick={() => updateStatus('承認待ち', { rejected_reason: '' })}
-                      disabled={actionLoading}
-                      style={{ width: '100%', padding: '1.2rem', background: '#6b7280', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}
-                    >
-                      🔄 再申請する
-                    </button>
+                  {doc.status === '承認済み' && (
+                    <div style={{ fontSize: '1.4rem', color: '#065f46', background: '#d1fae5', padding: '1.2rem', borderRadius: '0.8rem', lineHeight: 1.7 }}>
+                      ✅ 従業員が合意済みです。
+                    </div>
                   )}
                 </div>
 
@@ -410,8 +361,8 @@ export default function DocumentDetailPage() {
                   <div style={{ fontSize: '1.2rem', color: '#999', fontWeight: 600, marginBottom: '1rem' }}>フロー</div>
                   {[
                     { label: '下書き', active: doc.status === '下書き' },
-                    { label: '承認待ち', active: doc.status === '承認待ち' },
-                    { label: '承認済み', active: doc.status === '承認済み' },
+                    { label: '合意依頼中', active: doc.status === '承認待ち' },
+                    { label: '合意済み', active: doc.status === '承認済み' },
                   ].map((step, i) => (
                     <div key={step.label} style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', marginBottom: i < 2 ? '0.5rem' : 0 }}>
                       <div style={{
@@ -424,15 +375,8 @@ export default function DocumentDetailPage() {
                       <div style={{ fontSize: '1.3rem', color: step.active ? '#667eea' : '#999', fontWeight: step.active ? 700 : 400 }}>
                         {step.label}
                       </div>
-                      {i < 2 && <div style={{ position: 'absolute', marginLeft: '5px', marginTop: '18px', width: '2px', height: '14px', background: '#e5e7eb' }} />}
                     </div>
                   ))}
-                  {doc.status === '差し戻し' && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', marginTop: '0.5rem' }}>
-                      <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#ef4444', flexShrink: 0 }} />
-                      <div style={{ fontSize: '1.3rem', color: '#ef4444', fontWeight: 700 }}>差し戻し</div>
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -469,43 +413,6 @@ export default function DocumentDetailPage() {
         </div>
       </div>
 
-      {/* 差し戻しモーダル */}
-      {showRejectModal && (
-        <div
-          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
-          onClick={() => setShowRejectModal(false)}
-        >
-          <div
-            style={{ background: 'white', padding: '3rem', borderRadius: '2rem', maxWidth: '500px', width: '90%' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 style={{ fontSize: '2.2rem', fontWeight: 900, marginBottom: '0.5rem', color: '#333' }}>差し戻し</h2>
-            <p style={{ fontSize: '1.4rem', color: '#666', marginBottom: '2rem' }}>差し戻しの理由を入力してください。</p>
-            <textarea
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="差し戻しの理由..."
-              rows={5}
-              style={{ width: '100%', padding: '1.2rem 1.5rem', fontSize: '1.6rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box', marginBottom: '2rem', fontFamily: 'inherit' }}
-            />
-            <div style={{ display: 'flex', gap: '1rem' }}>
-              <button
-                onClick={() => setShowRejectModal(false)}
-                style={{ flex: 1, padding: '1.2rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}
-              >
-                キャンセル
-              </button>
-              <button
-                onClick={handleReject}
-                disabled={actionLoading}
-                style={{ flex: 1, padding: '1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer' }}
-              >
-                差し戻す
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
