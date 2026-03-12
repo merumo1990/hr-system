@@ -100,21 +100,32 @@ export async function POST(request: NextRequest) {
       `,
     })
 
-    // ステータスを合意待ちに更新（requested_atは任意カラムのため除外）
+    // ステータスを合意待ちに更新
     const today = new Date().toISOString().split('T')[0]
+    const patchHeaders = {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${authToken || SUPABASE_ANON_KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=minimal',
+    }
     await fetch(
       `${SUPABASE_URL}/rest/v1/documents?id=eq.${documentId}`,
       {
         method: 'PATCH',
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${authToken || SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=minimal',
-        },
+        headers: patchHeaders,
         body: JSON.stringify({ status: '合意待ち', updated_date: today }),
       }
     )
+
+    // requested_at 保存（カラム追加後に有効）
+    await fetch(
+      `${SUPABASE_URL}/rest/v1/documents?id=eq.${documentId}`,
+      {
+        method: 'PATCH',
+        headers: patchHeaders,
+        body: JSON.stringify({ requested_at: requestedAt }),
+      }
+    ).catch(() => {})
 
     return NextResponse.json({ success: true, requestedAt })
   } catch (error) {
