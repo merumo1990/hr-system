@@ -97,12 +97,8 @@ export default function DocumentSetDetailPage() {
   }
 
   async function openSendModal() {
-    const { data: { session } } = await supabase.auth.getSession()
-    const token = session?.access_token || ''
-    const empData = await fetch('/api/employees', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    }).then(r => r.json())
-    setAllEmployees(Array.isArray(empData) ? empData : [])
+    const { data: empRes } = await supabase.from('employees').select('*').order('id', { ascending: true })
+    setAllEmployees(empRes || [])
     setSelectedEmployeeIds(new Set())
     setEmployeeSearch('')
     setPreviewItems([])
