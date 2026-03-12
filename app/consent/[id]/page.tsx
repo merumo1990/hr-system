@@ -97,7 +97,7 @@ function buildStampHtml(agreedAt: string | null) {
   const dateStr = agreedAt ? fmtStampDate(agreedAt) : new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '.')
   const RED = '#c0392b'
   return `
-<div style="position:fixed;top:28px;right:22px;width:100px;height:100px;border:3px solid ${RED};border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:${RED};text-align:center;opacity:0.88;z-index:100;font-family:'Hiragino Mincho Pro','Yu Mincho','MS Mincho',serif;overflow:hidden;">
+<div style="position:absolute;top:28px;right:22px;width:100px;height:100px;border:3px solid ${RED};border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:${RED};text-align:center;opacity:0.88;z-index:100;font-family:'Hiragino Mincho Pro','Yu Mincho','MS Mincho',serif;overflow:hidden;">
   <div style="width:72%;border-bottom:1.2px solid ${RED};padding-bottom:3px;margin-bottom:3px;font-size:6pt;letter-spacing:0.04em;font-weight:600;">${dateStr}</div>
   <div style="font-size:14pt;font-weight:900;letter-spacing:0.12em;line-height:1;">合意済</div>
   <div style="width:72%;border-top:1.2px solid ${RED};padding-top:3px;margin-top:3px;font-size:5pt;letter-spacing:0.08em;font-weight:600;">IGNIS HR</div>
@@ -158,7 +158,7 @@ export default function ConsentPage() {
     setDownloading(true)
     const currentAgreedAt = agreedAt || doc.agreed_at || null
     const stampHtml = buildStampHtml(currentAgreedAt)
-    const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES}</style></head><body>${stampHtml}${doc.content}</body></html>`
+    const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES} body { position: relative; }</style></head><body>${stampHtml}${doc.content}</body></html>`
     try {
       const res = await fetch('/api/pdf/generate', {
         method: 'POST',
