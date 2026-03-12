@@ -13,48 +13,66 @@ type Doc = {
   requested_at: string | null
 }
 
-function fmtDate(iso: string) {
+function fmtStampDate(iso: string) {
   const d = new Date(iso)
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`
 }
 
-function ConsentStamp({ agreedAt, requestedAt }: { agreedAt?: string | null; requestedAt?: string | null }) {
-  const hasTimestamps = !!agreedAt
+// smartHR風の印鑑スタンプ（上部：日付、中央：合意済、下部：IGNIS HR）
+function ConsentStamp({ agreedAt }: { agreedAt?: string | null }) {
+  const dateStr = agreedAt ? fmtStampDate(agreedAt) : new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '.')
+  const RED = '#c0392b'
+  const SIZE = 120
+  const BORDER = 3.5
   return (
     <div style={{
       position: 'absolute',
-      top: '40px',
-      right: '50px',
-      width: hasTimestamps ? '170px' : '150px',
-      height: hasTimestamps ? '170px' : '150px',
-      border: '5px solid #c53030',
+      top: '30px',
+      right: '40px',
+      width: `${SIZE}px`,
+      height: `${SIZE}px`,
+      border: `${BORDER}px solid ${RED}`,
       borderRadius: '50%',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      transform: 'rotate(-12deg)',
-      color: '#c53030',
+      color: RED,
       textAlign: 'center',
-      opacity: 0.82,
+      opacity: 0.88,
       pointerEvents: 'none',
-      gap: '3px',
       zIndex: 10,
+      fontFamily: '"Hiragino Mincho Pro", "Yu Mincho", "MS Mincho", Georgia, serif',
+      overflow: 'hidden',
     }}>
-      {requestedAt && (
-        <>
-          <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>依頼日時</div>
-          <div style={{ fontSize: '0.7rem' }}>{fmtDate(requestedAt)}</div>
-        </>
-      )}
-      <div style={{ fontSize: hasTimestamps ? '2.6rem' : '3rem', fontWeight: 900, letterSpacing: '0.05em', lineHeight: 1 }}>合意済</div>
-      {agreedAt && (
-        <>
-          <div style={{ fontSize: '0.8rem', fontWeight: 700, marginTop: '2px' }}>合意日時</div>
-          <div style={{ fontSize: '0.7rem' }}>{fmtDate(agreedAt)}</div>
-        </>
-      )}
+      {/* 上区切り線エリア（日付） */}
+      <div style={{
+        width: '72%',
+        borderBottom: `1.5px solid ${RED}`,
+        paddingBottom: '4px',
+        marginBottom: '4px',
+        fontSize: '0.72rem',
+        letterSpacing: '0.04em',
+        fontWeight: 600,
+      }}>{dateStr}</div>
+      {/* 中央メインテキスト */}
+      <div style={{
+        fontSize: '1.55rem',
+        fontWeight: 900,
+        letterSpacing: '0.12em',
+        lineHeight: 1,
+      }}>合意済</div>
+      {/* 下区切り線エリア（組織名） */}
+      <div style={{
+        width: '72%',
+        borderTop: `1.5px solid ${RED}`,
+        paddingTop: '4px',
+        marginTop: '4px',
+        fontSize: '0.6rem',
+        letterSpacing: '0.08em',
+        fontWeight: 600,
+      }}>IGNIS HR</div>
     </div>
   )
 }
@@ -75,14 +93,14 @@ const PDF_STYLES = `
   [style*="text-align: right"] { text-align: right !important; }
 `
 
-function buildStampHtml(agreedAt: string | null, requestedAt: string | null) {
-  const agreedLine = agreedAt ? fmtDate(agreedAt) : null
-  const requestedLine = requestedAt ? fmtDate(requestedAt) : null
+function buildStampHtml(agreedAt: string | null) {
+  const dateStr = agreedAt ? fmtStampDate(agreedAt) : new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '.')
+  const RED = '#c0392b'
   return `
-<div style="position:fixed;top:30px;right:25px;width:140px;height:140px;border:5px solid #c53030;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-12deg);color:#c53030;text-align:center;opacity:0.82;z-index:100;">
-  ${requestedLine ? `<div style="font-size:7pt;font-weight:700;">依頼日時</div><div style="font-size:6.5pt;">${requestedLine}</div>` : ''}
-  <div style="font-size:${agreedLine ? '22pt' : '28pt'};font-weight:900;letter-spacing:0.05em;line-height:1;">合意済</div>
-  ${agreedLine ? `<div style="font-size:7pt;font-weight:700;margin-top:2px;">合意日時</div><div style="font-size:6.5pt;">${agreedLine}</div>` : ''}
+<div style="position:fixed;top:28px;right:22px;width:100px;height:100px;border:3px solid ${RED};border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:${RED};text-align:center;opacity:0.88;z-index:100;font-family:'Hiragino Mincho Pro','Yu Mincho','MS Mincho',serif;overflow:hidden;">
+  <div style="width:72%;border-bottom:1.2px solid ${RED};padding-bottom:3px;margin-bottom:3px;font-size:6pt;letter-spacing:0.04em;font-weight:600;">${dateStr}</div>
+  <div style="font-size:14pt;font-weight:900;letter-spacing:0.12em;line-height:1;">合意済</div>
+  <div style="width:72%;border-top:1.2px solid ${RED};padding-top:3px;margin-top:3px;font-size:5pt;letter-spacing:0.08em;font-weight:600;">IGNIS HR</div>
 </div>`
 }
 
@@ -139,7 +157,7 @@ export default function ConsentPage() {
     if (!doc?.content) return
     setDownloading(true)
     const currentAgreedAt = agreedAt || doc.agreed_at || null
-    const stampHtml = buildStampHtml(currentAgreedAt, doc.requested_at)
+    const stampHtml = buildStampHtml(currentAgreedAt)
     const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES}</style></head><body>${stampHtml}${doc.content}</body></html>`
     try {
       const res = await fetch('/api/pdf/generate', {
@@ -245,7 +263,7 @@ export default function ConsentPage() {
           }}>
             {/* 合意スタンプ */}
             {agreed && (
-              <ConsentStamp agreedAt={stampAgreedAt} requestedAt={doc.requested_at} />
+              <ConsentStamp agreedAt={stampAgreedAt} />
             )}
             <style>{`
               .consent-doc table { width: 100%; min-width: 0 !important; border-collapse: collapse; table-layout: fixed; margin: 1.5rem 0; }
