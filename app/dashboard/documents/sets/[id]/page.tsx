@@ -31,8 +31,9 @@ type DocumentSet = {
 
 type Employee = {
   id: number
-  last_name: string
-  first_name: string
+  last_name?: string | null
+  first_name?: string | null
+  name?: string | null
   department: string | null
   position: string | null
 }
@@ -96,10 +97,11 @@ export default function DocumentSetDetailPage() {
   }
 
   async function openSendModal() {
-    const { data } = await supabase
+    const { data, error: empError } = await supabase
       .from('employees')
-      .select('id, last_name, first_name, department, position')
-      .order('last_name')
+      .select('id, last_name, first_name, name, department, position')
+      .order('id', { ascending: true })
+    if (empError) console.error('employees fetch error:', empError)
     setAllEmployees(data || [])
     setSelectedEmployeeIds(new Set())
     setEmployeeSearch('')
@@ -145,7 +147,7 @@ export default function DocumentSetDetailPage() {
           : '<p>（コンテンツなし）</p>'
         items.push({
           employeeId: empId,
-          employeeName: `${emp.last_name}${emp.first_name}`,
+          employeeName: emp.last_name ? `${emp.last_name}${emp.first_name ?? ''}` : (emp.name ?? `ID:${empId}`),
           templateId: st.template.id,
           templateName: st.template.name,
           requiresAgreement: st.template.requires_agreement,
@@ -189,9 +191,13 @@ export default function DocumentSetDetailPage() {
     setModalStep('done')
   }
 
+  function empDisplayName(emp: Employee) {
+    return emp.last_name ? `${emp.last_name}${emp.first_name ?? ''}` : (emp.name ?? '')
+  }
+
   const filteredEmployees = allEmployees.filter(emp =>
     employeeSearch === '' ||
-    `${emp.last_name}${emp.first_name}`.includes(employeeSearch) ||
+    empDisplayName(emp).includes(employeeSearch) ||
     (emp.department || '').includes(employeeSearch)
   )
 
@@ -346,9 +352,9 @@ export default function DocumentSetDetailPage() {
                     filteredEmployees.map(emp => (
                       <label key={emp.id} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', padding: '1.2rem 1.5rem', marginBottom: '0.8rem', background: selectedEmployeeIds.has(emp.id) ? '#f0f0ff' : '#f9fafb', borderRadius: '1rem', border: `2px solid ${selectedEmployeeIds.has(emp.id) ? '#667eea' : '#e5e7eb'}`, cursor: 'pointer', transition: 'all 0.15s' }}>
                         <input type="checkbox" checked={selectedEmployeeIds.has(emp.id)} onChange={() => toggleEmployee(emp.id)} style={{ width: '1.8rem', height: '1.8rem', cursor: 'pointer', accentColor: '#667eea' }} />
-                        <div style={{ width: '3.5rem', height: '3.5rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '1.4rem', fontWeight: 700, flexShrink: 0 }}>{emp.last_name[0]}</div>
+                        <div style={{ width: '3.5rem', height: '3.5rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '1.4rem', fontWeight: 700, flexShrink: 0 }}>{empDisplayName(emp)[0] ?? '?'}</div>
                         <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: '1.5rem', fontWeight: 600, color: '#333' }}>{emp.last_name}{emp.first_name}</div>
+                          <div style={{ fontSize: '1.5rem', fontWeight: 600, color: '#333' }}>{empDisplayName(emp)}</div>
                           {(emp.department || emp.position) && <div style={{ fontSize: '1.2rem', color: '#666', marginTop: '0.2rem' }}>{[emp.department, emp.position].filter(Boolean).join(' / ')}</div>}
                         </div>
                       </label>
