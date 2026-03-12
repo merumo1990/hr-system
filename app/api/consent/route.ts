@@ -15,10 +15,17 @@ export async function GET(req: NextRequest) {
   const id = searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
 
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}&select=id,title,content,status,employee_name,employee_id`,
+  // まず新カラム含むSELECTを試みる。カラム未追加時は基本SELECTにフォールバック
+  let res = await fetch(
+    `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}&select=id,title,content,status,employee_name,employee_id,agreed_at,requested_at`,
     { headers }
   )
+  if (!res.ok) {
+    res = await fetch(
+      `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}&select=id,title,content,status,employee_name,employee_id`,
+      { headers }
+    )
+  }
   const data = await res.json()
   if (!data?.[0]) return NextResponse.json({ error: '書類が見つかりません' }, { status: 404 })
   return NextResponse.json(data[0])
@@ -32,6 +39,7 @@ export async function POST(req: NextRequest) {
   const today = new Date().toISOString().split('T')[0]
   const agreedAt = new Date().toISOString()
 
+  // ステータス更新（必須）
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}`,
     {
@@ -40,10 +48,20 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({ status: '合意済み', updated_date: today }),
     }
   )
-
   if (!res.ok) {
     const err = await res.text()
     return NextResponse.json({ error: err }, { status: 500 })
   }
+
+  // agreed_at 保存（カラム追加後に有効）
+  await fetch(
+    `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}`,
+    {
+      method: 'PATCH',
+      headers: { ...headers, Prefer: 'return=minimal' },
+      body: JSON.stringify({ agreed_at: agreedAt }),
+    }
+  ).catch(() => {})
+
   return NextResponse.json({ success: true, agreedAt })
 }

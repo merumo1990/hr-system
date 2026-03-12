@@ -9,6 +9,81 @@ type Doc = {
   content: string | null
   status: string
   employee_name: string | null
+  agreed_at: string | null
+  requested_at: string | null
+}
+
+function fmtDate(iso: string) {
+  const d = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+function ConsentStamp({ agreedAt, requestedAt }: { agreedAt?: string | null; requestedAt?: string | null }) {
+  const hasTimestamps = !!agreedAt
+  return (
+    <div style={{
+      position: 'absolute',
+      top: '40px',
+      right: '50px',
+      width: hasTimestamps ? '170px' : '150px',
+      height: hasTimestamps ? '170px' : '150px',
+      border: '5px solid #c53030',
+      borderRadius: '50%',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      transform: 'rotate(-12deg)',
+      color: '#c53030',
+      textAlign: 'center',
+      opacity: 0.82,
+      pointerEvents: 'none',
+      gap: '3px',
+      zIndex: 10,
+    }}>
+      {requestedAt && (
+        <>
+          <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>依頼日時</div>
+          <div style={{ fontSize: '0.7rem' }}>{fmtDate(requestedAt)}</div>
+        </>
+      )}
+      <div style={{ fontSize: hasTimestamps ? '2.6rem' : '3rem', fontWeight: 900, letterSpacing: '0.05em', lineHeight: 1 }}>合意済</div>
+      {agreedAt && (
+        <>
+          <div style={{ fontSize: '0.8rem', fontWeight: 700, marginTop: '2px' }}>合意日時</div>
+          <div style={{ fontSize: '0.7rem' }}>{fmtDate(agreedAt)}</div>
+        </>
+      )}
+    </div>
+  )
+}
+
+const PDF_STYLES = `
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', sans-serif; font-size: 9pt; line-height: 1.6; color: #333; }
+  h1 { font-size: 14pt; font-weight: 800; margin: 1.2em 0 0.8em; }
+  h2 { font-size: 12pt; font-weight: 700; margin: 1em 0 0.6em; }
+  h3 { font-size: 10pt; font-weight: 600; margin: 0.8em 0 0.5em; }
+  p { margin: 0.5em 0; }
+  table { width: 100%; border-collapse: collapse; margin: 1em 0; table-layout: fixed; }
+  th, td { border: 1px solid #555; padding: 2pt 4pt; word-break: break-word; }
+  th { background: #f3f4f6; font-weight: 700; }
+  ul, ol { padding-left: 1.5em; margin: 0.5em 0; }
+  strong { font-weight: 700; } em { font-style: italic; } u { text-decoration: underline; }
+  [style*="text-align: center"] { text-align: center !important; }
+  [style*="text-align: right"] { text-align: right !important; }
+`
+
+function buildStampHtml(agreedAt: string | null, requestedAt: string | null) {
+  const agreedLine = agreedAt ? fmtDate(agreedAt) : null
+  const requestedLine = requestedAt ? fmtDate(requestedAt) : null
+  return `
+<div style="position:fixed;top:30px;right:25px;width:140px;height:140px;border:5px solid #c53030;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-12deg);color:#c53030;text-align:center;opacity:0.82;z-index:100;">
+  ${requestedLine ? `<div style="font-size:7pt;font-weight:700;">依頼日時</div><div style="font-size:6.5pt;">${requestedLine}</div>` : ''}
+  <div style="font-size:${agreedLine ? '22pt' : '28pt'};font-weight:900;letter-spacing:0.05em;line-height:1;">合意済</div>
+  ${agreedLine ? `<div style="font-size:7pt;font-weight:700;margin-top:2px;">合意日時</div><div style="font-size:6.5pt;">${agreedLine}</div>` : ''}
+</div>`
 }
 
 export default function ConsentPage() {
@@ -18,7 +93,9 @@ export default function ConsentPage() {
   const [doc, setDoc] = useState<Doc | null>(null)
   const [loading, setLoading] = useState(true)
   const [agreed, setAgreed] = useState(false)
+  const [agreedAt, setAgreedAt] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -28,7 +105,10 @@ export default function ConsentPage() {
         if (data.error) setError(data.error)
         else {
           setDoc(data)
-          if (data.status === '合意済み' || data.status === '承認済み') setAgreed(true)
+          if (data.status === '合意済み' || data.status === '承認済み') {
+            setAgreed(true)
+            setAgreedAt(data.agreed_at || null)
+          }
         }
       })
       .catch(() => setError('書類の読み込みに失敗しました'))
@@ -46,11 +126,39 @@ export default function ConsentPage() {
       })
       const result = await res.json()
       if (!res.ok) throw new Error(result.error)
+      setAgreedAt(result.agreedAt)
       setAgreed(true)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : '合意処理に失敗しました')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleDownloadPdf() {
+    if (!doc?.content) return
+    setDownloading(true)
+    const currentAgreedAt = agreedAt || doc.agreed_at || null
+    const stampHtml = buildStampHtml(currentAgreedAt, doc.requested_at)
+    const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES}</style></head><body>${stampHtml}${doc.content}</body></html>`
+    try {
+      const res = await fetch('/api/pdf/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ htmlContent: fullHtml, filename: doc.title }),
+      })
+      if (!res.ok) throw new Error('PDF生成失敗')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${doc.title}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      alert('PDFのダウンロードに失敗しました')
+    } finally {
+      setDownloading(false)
     }
   }
 
@@ -75,6 +183,8 @@ export default function ConsentPage() {
     )
   }
 
+  const stampAgreedAt = agreedAt || doc.agreed_at
+
   return (
     <div style={{ minHeight: '100vh', background: '#f5f7fa' }}>
 
@@ -85,22 +195,58 @@ export default function ConsentPage() {
         color: 'white',
         display: 'flex',
         alignItems: 'center',
-        gap: '1.5rem',
+        justifyContent: 'space-between',
       }}>
-        <div style={{ fontSize: '3rem' }}>✍️</div>
-        <div>
-          <div style={{ fontSize: '1.2rem', opacity: 0.85, marginBottom: '0.3rem' }}>IGNIS HR — 書類への合意依頼</div>
-          <h1 style={{ fontSize: '2rem', fontWeight: 900, margin: 0 }}>{doc.title}</h1>
-          {doc.employee_name && (
-            <div style={{ fontSize: '1.3rem', opacity: 0.9, marginTop: '0.3rem' }}>対象：{doc.employee_name} さん</div>
-          )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+          <div style={{ fontSize: '3rem' }}>✍️</div>
+          <div>
+            <div style={{ fontSize: '1.2rem', opacity: 0.85, marginBottom: '0.3rem' }}>IGNIS HR — 書類への合意依頼</div>
+            <h1 style={{ fontSize: '2rem', fontWeight: 900, margin: 0 }}>{doc.title}</h1>
+            {doc.employee_name && (
+              <div style={{ fontSize: '1.3rem', opacity: 0.9, marginTop: '0.3rem' }}>対象：{doc.employee_name} さん</div>
+            )}
+          </div>
         </div>
+        {agreed && (
+          <button
+            onClick={handleDownloadPdf}
+            disabled={downloading}
+            style={{
+              padding: '1rem 2rem',
+              background: downloading ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.15)',
+              color: 'white',
+              border: '1px solid rgba(255,255,255,0.6)',
+              borderRadius: '1rem',
+              fontSize: '1.4rem',
+              fontWeight: 700,
+              cursor: downloading ? 'not-allowed' : 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {downloading ? '生成中...' : '📥 PDFダウンロード'}
+          </button>
+        )}
       </div>
 
       {/* 書類内容 */}
       {doc.content && (
         <div style={{ background: '#e5e7eb', padding: '2rem' }}>
-          <div style={{ background: 'white', width: '100%', minHeight: '297mm', padding: '20mm', boxShadow: '0 4px 20px rgba(0,0,0,0.15)', fontSize: '1.4rem', lineHeight: 1.8, color: '#333', boxSizing: 'border-box' }}>
+          <div style={{
+            background: 'white',
+            width: '100%',
+            minHeight: '297mm',
+            padding: '20mm',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+            fontSize: '1.4rem',
+            lineHeight: 1.8,
+            color: '#333',
+            boxSizing: 'border-box',
+            position: 'relative',
+          }}>
+            {/* 合意スタンプ */}
+            {agreed && (
+              <ConsentStamp agreedAt={stampAgreedAt} requestedAt={doc.requested_at} />
+            )}
             <style>{`
               .consent-doc table { width: 100%; min-width: 0 !important; border-collapse: collapse; table-layout: fixed; margin: 1.5rem 0; }
               .consent-doc th, .consent-doc td { border: 1px solid #555; padding: 0.6rem 0.8rem; min-width: 0 !important; }
@@ -135,9 +281,26 @@ export default function ConsentPage() {
             <div style={{ fontSize: '2.4rem', fontWeight: 900, color: '#10b981', marginBottom: '1rem' }}>
               合意済みです
             </div>
-            <div style={{ fontSize: '1.5rem', color: '#666' }}>
+            <div style={{ fontSize: '1.5rem', color: '#666', marginBottom: '2rem' }}>
               この書類への合意が完了しました。ありがとうございます。
             </div>
+            <button
+              onClick={handleDownloadPdf}
+              disabled={downloading}
+              style={{
+                padding: '1.2rem 3rem',
+                background: downloading ? '#9ca3af' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                color: 'white',
+                border: 'none',
+                borderRadius: '1.2rem',
+                fontSize: '1.6rem',
+                fontWeight: 700,
+                cursor: downloading ? 'not-allowed' : 'pointer',
+                boxShadow: downloading ? 'none' : '0 4px 15px rgba(102,126,234,0.4)',
+              }}
+            >
+              {downloading ? '生成中...' : '📥 合意済み書類をダウンロード'}
+            </button>
           </div>
         ) : (
           <div>
