@@ -302,23 +302,43 @@ export default function ConsentPage() {
             <div style={{ fontSize: '1.5rem', color: '#666', marginBottom: '2rem' }}>
               この書類への合意が完了しました。ありがとうございます。
             </div>
-            <button
-              onClick={handleDownloadPdf}
-              disabled={downloading}
-              style={{
-                padding: '1.2rem 3rem',
-                background: downloading ? '#9ca3af' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '1.2rem',
-                fontSize: '1.6rem',
-                fontWeight: 700,
-                cursor: downloading ? 'not-allowed' : 'pointer',
-                boxShadow: downloading ? 'none' : '0 4px 15px rgba(102,126,234,0.4)',
-              }}
-            >
-              {downloading ? '生成中...' : '📥 合意済み書類をダウンロード'}
-            </button>
+            <div style={{ display: 'flex', gap: '1.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                onClick={handleDownloadPdf}
+                disabled={downloading}
+                style={{
+                  padding: '1.2rem 3rem',
+                  background: downloading ? '#9ca3af' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '1.2rem',
+                  fontSize: '1.6rem',
+                  fontWeight: 700,
+                  cursor: downloading ? 'not-allowed' : 'pointer',
+                  boxShadow: downloading ? 'none' : '0 4px 15px rgba(102,126,234,0.4)',
+                }}
+              >
+                {downloading ? '生成中...' : '📥 合意済み書類をダウンロード'}
+              </button>
+              <a
+                href="/dashboard"
+                style={{
+                  padding: '1.2rem 3rem',
+                  background: 'white',
+                  color: '#667eea',
+                  border: '2px solid #667eea',
+                  borderRadius: '1.2rem',
+                  fontSize: '1.6rem',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                }}
+              >
+                🏠 メインページへ戻る
+              </a>
+            </div>
           </div>
         ) : (
           <div>
