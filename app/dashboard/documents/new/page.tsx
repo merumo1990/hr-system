@@ -68,12 +68,10 @@ export default function NewDocumentPage() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from('employees').select('*').order('id', { ascending: true }),
+      fetch('/api/employees').then(r => r.json()),
       supabase.from('document_templates').select('id, name, admin_name, requires_agreement, content').neq('status', 'アーカイブ').order('name'),
-    ]).then(([empRes, tmplRes]) => {
-      console.log('employees result:', empRes.data?.length, empRes.error)
-      console.log('templates result:', tmplRes.data?.length, tmplRes.error)
-      setEmployees(empRes.data || [])
+    ]).then(([empData, tmplRes]) => {
+      setEmployees(Array.isArray(empData) ? empData : [])
       setTemplates(tmplRes.data || [])
     }).catch(err => {
       console.error('fetch error:', err)

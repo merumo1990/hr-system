@@ -97,12 +97,8 @@ export default function DocumentSetDetailPage() {
   }
 
   async function openSendModal() {
-    const { data, error: empError } = await supabase
-      .from('employees')
-      .select('*')
-      .order('id', { ascending: true })
-    if (empError) console.error('employees fetch error:', empError)
-    setAllEmployees(data || [])
+    const empData = await fetch('/api/employees').then(r => r.json())
+    setAllEmployees(Array.isArray(empData) ? empData : [])
     setSelectedEmployeeIds(new Set())
     setEmployeeSearch('')
     setPreviewItems([])
