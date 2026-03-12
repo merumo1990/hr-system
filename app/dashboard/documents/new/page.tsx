@@ -71,8 +71,12 @@ export default function NewDocumentPage() {
       supabase.from('employees').select('*').order('id', { ascending: true }),
       supabase.from('document_templates').select('id, name, admin_name, requires_agreement, content').neq('status', 'アーカイブ').order('name'),
     ]).then(([empRes, tmplRes]) => {
+      console.log('employees result:', empRes.data?.length, empRes.error)
+      console.log('templates result:', tmplRes.data?.length, tmplRes.error)
       setEmployees(empRes.data || [])
       setTemplates(tmplRes.data || [])
+    }).catch(err => {
+      console.error('fetch error:', err)
     })
   }, [])
 
