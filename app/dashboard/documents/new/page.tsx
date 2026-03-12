@@ -67,15 +67,19 @@ export default function NewDocumentPage() {
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
 
   useEffect(() => {
-    Promise.all([
-      fetch('/api/employees').then(r => r.json()),
-      supabase.from('document_templates').select('id, name, admin_name, requires_agreement, content').neq('status', 'アーカイブ').order('name'),
-    ]).then(([empData, tmplRes]) => {
+    async function load() {
+      const { data: { session } } = await supabase.auth.getSession()
+      const token = session?.access_token || ''
+      const [empData, tmplRes] = await Promise.all([
+        fetch('/api/employees', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }).then(r => r.json()),
+        supabase.from('document_templates').select('id, name, admin_name, requires_agreement, content').neq('status', 'アーカイブ').order('name'),
+      ])
       setEmployees(Array.isArray(empData) ? empData : [])
       setTemplates(tmplRes.data || [])
-    }).catch(err => {
-      console.error('fetch error:', err)
-    })
+    }
+    load().catch(console.error)
   }, [])
 
   function handleEmployeeChange(empId: string) {
