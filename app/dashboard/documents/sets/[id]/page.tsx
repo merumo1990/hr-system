@@ -99,7 +99,7 @@ export default function DocumentSetDetailPage() {
   async function openSendModal() {
     const { data, error: empError } = await supabase
       .from('employees')
-      .select('id, last_name, first_name, name, department, position')
+      .select('*')
       .order('id', { ascending: true })
     if (empError) console.error('employees fetch error:', empError)
     setAllEmployees(data || [])
