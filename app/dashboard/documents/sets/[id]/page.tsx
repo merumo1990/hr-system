@@ -165,7 +165,7 @@ export default function DocumentSetDetailPage() {
     const errors: string[] = []
 
     for (const item of previewItems) {
-      const status = asDraft ? '下書き' : (item.requiresAgreement ? '承認待ち' : '承認済み')
+      const status = asDraft ? '下書き' : (item.requiresAgreement ? '合意待ち' : '合意済み')
       const { error } = await supabase.from('documents').insert({
         title: `${item.templateName}（${item.employeeName}）`,
         type: item.templateName,
@@ -269,7 +269,7 @@ export default function DocumentSetDetailPage() {
               <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#333', marginBottom: '0.8rem' }}>従業員に送付する</div>
               <div style={{ fontSize: '1.4rem', color: '#666', marginBottom: '2rem', lineHeight: 1.7 }}>
                 従業員を選択 → 書類をプレビュー → 送付の流れで進みます。<br />
-                <span style={{ color: '#f59e0b', fontWeight: 600 }}>✍️ 合意必要</span> は「承認待ち」、<span style={{ color: '#10b981', fontWeight: 600 }}>📧 通知のみ</span> は「承認済み」で作成されます。
+                <span style={{ color: '#f59e0b', fontWeight: 600 }}>✍️ 合意必要</span> は「合意待ち」、<span style={{ color: '#10b981', fontWeight: 600 }}>📧 通知のみ</span> は「合意済み」で作成されます。
               </div>
               <button onClick={openSendModal} disabled={setTemplates.length === 0} style={{ padding: '1.2rem 3rem', background: setTemplates.length === 0 ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: setTemplates.length === 0 ? 'not-allowed' : 'pointer', boxShadow: setTemplates.length === 0 ? 'none' : '0 4px 15px rgba(102,126,234,0.4)' }}>👥 従業員を選択して送付</button>
             </div>
@@ -383,7 +383,7 @@ export default function DocumentSetDetailPage() {
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#333', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{currentPreview.employeeName} — {currentPreview.templateName}</div>
                       <span style={{ padding: '0.3rem 0.8rem', borderRadius: '0.5rem', fontSize: '1.2rem', fontWeight: 600, background: currentPreview.requiresAgreement ? '#fef3c7' : '#f0fdf4', color: currentPreview.requiresAgreement ? '#92400e' : '#166534' }}>
-                        {currentPreview.requiresAgreement ? '✍️ 合意必要 → 承認待ち' : '📧 通知のみ → 承認済み'}
+                        {currentPreview.requiresAgreement ? '✍️ 合意必要 → 合意待ち' : '📧 通知のみ → 合意済み'}
                       </span>
                     </div>
                   </div>

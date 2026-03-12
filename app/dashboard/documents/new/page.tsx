@@ -326,7 +326,7 @@ export default function NewDocumentPage() {
                     onChange={(e) => setForm(f => ({ ...f, status: e.target.value }))}
                     style={inputStyle}
                   >
-                    {['下書き', '承認待ち', '承認済み'].map(s => <option key={s}>{s}</option>)}
+                    {['下書き', '合意待ち', '合意済み'].map(s => <option key={s}>{s}</option>)}
                   </select>
                 </div>
 
@@ -490,7 +490,7 @@ export default function NewDocumentPage() {
                           background: selectedTemplate.requires_agreement ? '#fef3c7' : '#f0fdf4',
                           color: selectedTemplate.requires_agreement ? '#92400e' : '#166534',
                         }}>
-                          {selectedTemplate.requires_agreement ? '✍️ 合意必要 → 承認待ちで作成' : '📧 通知のみ → 承認済みで作成'}
+                          {selectedTemplate.requires_agreement ? '✍️ 合意必要 → 合意待ちで作成' : '📧 通知のみ → 合意済みで作成'}
                         </span>
                       </div>
                     )}
@@ -582,7 +582,7 @@ export default function NewDocumentPage() {
                   📋 下書きでプレビュー
                 </button>
                 <button
-                  onClick={() => handleOpenPreview(selectedTemplate?.requires_agreement ? '承認待ち' : '承認済み')}
+                  onClick={() => handleOpenPreview(selectedTemplate?.requires_agreement ? '合意待ち' : '合意済み')}
                   disabled={generating || !templateForm.template_id || !templateForm.employee_id}
                   style={{
                     padding: '1.2rem 3rem',
@@ -615,7 +615,7 @@ export default function NewDocumentPage() {
                       {selectedTemplate?.name}（{templateForm.employee_name}）
                     </span>
                     <span style={{ padding: '0.3rem 0.8rem', borderRadius: '0.5rem', fontSize: '1.2rem', fontWeight: 600, background: 'rgba(255,255,255,0.25)', color: 'white' }}>
-                      {pendingSendStatus === '下書き' ? '📋 下書き' : selectedTemplate?.requires_agreement ? '✍️ 承認待ち' : '📧 承認済み'}
+                      {pendingSendStatus === '下書き' ? '📋 下書き' : selectedTemplate?.requires_agreement ? '✍️ 合意待ち' : '📧 合意済み'}
                     </span>
                   </div>
                 </div>

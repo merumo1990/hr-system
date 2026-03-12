@@ -29,7 +29,9 @@ type Document = {
 
 function getStatusColor(status: string) {
   switch (status) {
+    case '合意済み':
     case '承認済み': return { bg: '#d1fae5', text: '#065f46' }
+    case '合意待ち':
     case '承認待ち': return { bg: '#fef3c7', text: '#92400e' }
     case '下書き': return { bg: '#f3f4f6', text: '#374151' }
     case '差し戻し': return { bg: '#fee2e2', text: '#991b1b' }
@@ -46,6 +48,7 @@ export default function DocumentDetailPage() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null)
+  const [sendError, setSendError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchDocument()
@@ -84,6 +87,36 @@ export default function DocumentDetailPage() {
 
     if (!error) await fetchDocument()
     setActionLoading(false)
+  }
+
+  async function handleSendConsentRequest() {
+    if (!doc?.employee_id) {
+      setSendError('対象従業員が設定されていません')
+      return
+    }
+    setActionLoading(true)
+    setSendError(null)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const res = await fetch('/api/send-document-consent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          documentId: doc.id,
+          documentTitle: doc.title,
+          employeeId: doc.employee_id,
+          employeeName: doc.employee_name,
+          authToken: session?.access_token,
+        }),
+      })
+      const result = await res.json()
+      if (!res.ok) throw new Error(result.error || '送信に失敗しました')
+      await fetchDocument()
+    } catch (e: unknown) {
+      setSendError(e instanceof Error ? e.message : '送信に失敗しました')
+    } finally {
+      setActionLoading(false)
+    }
   }
 
   async function handleDelete() {
@@ -317,15 +350,20 @@ export default function DocumentDetailPage() {
                       <div style={{ fontSize: '1.3rem', color: '#666', background: '#f9fafb', padding: '1rem', borderRadius: '0.8rem', lineHeight: 1.7 }}>
                         従業員に送付する方法を選択してください
                       </div>
+                      {sendError && (
+                        <div style={{ fontSize: '1.3rem', color: '#991b1b', background: '#fee2e2', padding: '1rem', borderRadius: '0.8rem' }}>
+                          ⚠️ {sendError}
+                        </div>
+                      )}
                       <button
-                        onClick={() => updateStatus('承認待ち')}
+                        onClick={handleSendConsentRequest}
                         disabled={actionLoading}
                         style={{ width: '100%', padding: '1.2rem', background: '#f59e0b', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: actionLoading ? 'not-allowed' : 'pointer', boxShadow: '0 4px 12px rgba(245,158,11,0.4)' }}
                       >
-                        ✍️ 合意依頼として送付
+                        {actionLoading ? '送信中...' : '✍️ 合意依頼として送付'}
                       </button>
                       <button
-                        onClick={() => updateStatus('承認済み')}
+                        onClick={() => updateStatus('合意済み')}
                         disabled={actionLoading}
                         style={{ width: '100%', padding: '1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: actionLoading ? 'not-allowed' : 'pointer', boxShadow: '0 4px 12px rgba(16,185,129,0.4)' }}
                       >
@@ -334,7 +372,7 @@ export default function DocumentDetailPage() {
                     </>
                   )}
 
-                  {doc.status === '承認待ち' && (
+                  {(doc.status === '合意待ち' || doc.status === '承認待ち') && (
                     <>
                       <div style={{ fontSize: '1.4rem', color: '#92400e', background: '#fef3c7', padding: '1.2rem', borderRadius: '0.8rem', lineHeight: 1.7 }}>
                         📨 従業員への合意依頼を送付済みです。従業員の合意をお待ちください。
@@ -349,7 +387,7 @@ export default function DocumentDetailPage() {
                     </>
                   )}
 
-                  {doc.status === '承認済み' && (
+                  {(doc.status === '合意済み' || doc.status === '承認済み') && (
                     <div style={{ fontSize: '1.4rem', color: '#065f46', background: '#d1fae5', padding: '1.2rem', borderRadius: '0.8rem', lineHeight: 1.7 }}>
                       ✅ 従業員が合意済みです。
                     </div>
@@ -361,8 +399,8 @@ export default function DocumentDetailPage() {
                   <div style={{ fontSize: '1.2rem', color: '#999', fontWeight: 600, marginBottom: '1rem' }}>フロー</div>
                   {[
                     { label: '下書き', active: doc.status === '下書き' },
-                    { label: '合意依頼中', active: doc.status === '承認待ち' },
-                    { label: '合意済み', active: doc.status === '承認済み' },
+                    { label: '合意依頼中', active: doc.status === '合意待ち' || doc.status === '承認待ち' },
+                    { label: '合意済み', active: doc.status === '合意済み' || doc.status === '承認済み' },
                   ].map((step, i) => (
                     <div key={step.label} style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', marginBottom: i < 2 ? '0.5rem' : 0 }}>
                       <div style={{
