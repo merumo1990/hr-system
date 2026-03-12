@@ -19,7 +19,8 @@ export async function GET(req: NextRequest) {
     .order('id', { ascending: true })
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('employees API error:', JSON.stringify(error))
+    return NextResponse.json({ error: error.message, details: error }, { status: 500 })
   }
 
   return NextResponse.json(data || [])
