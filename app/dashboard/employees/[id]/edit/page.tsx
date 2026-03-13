@@ -98,7 +98,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const [filePreviews, setFilePreviews] = useState<Record<string, string>>({})
   const [formValues, setFormValues] = useState<Record<string, any>>({
     last_name: '', first_name: '', email: '', department: '', department_code: '',
-    position: '一般', employment_type: '正社員', location: '東京', status: '在職', join_date: '', age: '', gender: '',
+    position: '一般', employment_type: '正社員', location: '東京', status: '在籍', join_date: '', age: '', gender: '',
   })
   const [originalValues, setOriginalValues] = useState<Record<string, any>>({})
 
@@ -137,7 +137,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         last_name: emp.last_name || '', first_name: emp.first_name || '', email: emp.email || '',
         department: emp.department || '', department_code: emp.department_code || '',
         position: emp.position || '一般', employment_type: emp.employment_type || '正社員',
-        location: emp.location || '東京', status: emp.status || '在職',
+        location: emp.location || '東京', status: (emp.status === 'active' || emp.status === '在職') ? '在籍' : (emp.status || '在籍'),
         join_date: emp.join_date || '', age: emp.age || '', gender: emp.gender || '',
       }
       const { data: customData } = await supabase.from('employee_custom_data').select('field_name, field_value').eq('employee_id', id)
@@ -222,7 +222,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         name: `${formValues.last_name} ${formValues.first_name}`, email: formValues.email,
         department: formValues.department || '', department_code: formValues.department_code || '',
         position: formValues.position || '一般', employment_type: formValues.employment_type || '正社員',
-        location: formValues.location || '東京', status: formValues.status || '在職',
+        location: formValues.location || '東京', status: formValues.status || '在籍',
         join_date: formValues.join_date || '', age: formValues.age ? parseInt(formValues.age) : null, gender: formValues.gender || null,
       }).eq('id', id)
       if (empError) throw empError
@@ -732,7 +732,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 </FieldWrapper>
                 <FieldWrapper label="ステータス" required>
                   <select value={formValues.status} onChange={e => handleChange('status', e.target.value)} style={inputStyle}>
-                    <option value="在職">在職</option><option value="休職">休職</option><option value="退職">退職</option>
+                    <option value="在籍">在籍</option><option value="休職">休職</option><option value="退職">退職</option><option value="入社前">入社前</option>
                   </select>
                 </FieldWrapper>
               </div>

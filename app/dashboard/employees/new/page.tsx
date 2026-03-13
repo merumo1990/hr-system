@@ -115,7 +115,7 @@ export default function NewEmployeePage() {
     last_name: '', first_name: '', email: '',
     department: '', department_code: '',
     position: '一般', employment_type: '正社員',
-    location: '東京', status: '在職',
+    location: '東京', status: '在籍',
     join_date: new Date().toISOString().split('T')[0],
   })
 
@@ -216,7 +216,7 @@ export default function NewEmployeePage() {
         department_code: formValues.department_code || '',
         position: formValues.position || '一般',
         employment_type: formValues.employment_type || '正社員',
-        location: formValues.location || '東京', status: formValues.status || '在職',
+        location: formValues.location || '東京', status: formValues.status || '在籍',
         join_date: formValues.join_date || '',
         age: formValues.age ? parseInt(formValues.age) : null,
         gender: formValues.gender || null,
@@ -406,7 +406,7 @@ export default function NewEmployeePage() {
             </FormField>
             <FormField label="ステータス" required>
               <select value={formValues.status} onChange={e => handleChange('status', e.target.value)} style={inputStyle}>
-                <option value="在職">在職</option><option value="休職">休職</option><option value="退職">退職</option>
+                <option value="在籍">在籍</option><option value="休職">休職</option><option value="退職">退職</option><option value="入社前">入社前</option>
               </select>
             </FormField>
           </div>
