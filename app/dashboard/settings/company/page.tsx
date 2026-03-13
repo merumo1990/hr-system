@@ -92,8 +92,12 @@ export default function CompanySettingsPage() {
 
   async function saveCompany() {
     setSavingCompany(true)
-    const corePayload = {
-      id: 1,
+    const { data: existing } = await supabase.from('company_info').select('id').eq('id', 1).maybeSingle()
+    if (!existing) {
+      const { error: insertErr } = await supabase.from('company_info').insert({ id: 1, company_name: companyForm.company_name })
+      if (insertErr) { alert('保存失敗: ' + insertErr.message); setSavingCompany(false); return }
+    }
+    const { error: baseErr } = await supabase.from('company_info').update({
       company_name: companyForm.company_name,
       phone: companyForm.phone,
       postal_code: companyForm.postal_code,
@@ -101,18 +105,17 @@ export default function CompanySettingsPage() {
       city: companyForm.city,
       street: companyForm.street,
       building: companyForm.building,
+    }).eq('id', 1)
+    if (baseErr) { alert('保存失敗: ' + baseErr.message); setSavingCompany(false); return }
+    await supabase.from('company_info').update({
       representative_name: companyForm.representative_name,
       representative_name_kana: companyForm.representative_name_kana,
       representative_email: companyForm.representative_email,
-    }
-    const { error } = await supabase.from('company_info').upsert(corePayload, { onConflict: 'id' })
-    if (error) { alert('保存失敗: ' + error.message); setSavingCompany(false); return }
-    if (companyForm.industry_major !== '' || companyForm.industry_minor !== '') {
-      await supabase.from('company_info').update({
-        industry_major: companyForm.industry_major,
-        industry_minor: companyForm.industry_minor,
-      }).eq('id', 1)
-    }
+    }).eq('id', 1)
+    await supabase.from('company_info').update({
+      industry_major: companyForm.industry_major,
+      industry_minor: companyForm.industry_minor,
+    }).eq('id', 1)
     await fetchAll()
     setEditingCompany(false)
     setSavingCompany(false)
