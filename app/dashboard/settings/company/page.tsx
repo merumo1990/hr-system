@@ -65,7 +65,7 @@ export default function CompanySettingsPage() {
     setLoading(true)
     const [ciRes, offRes] = await Promise.all([
       supabase.from('company_info').select('*').eq('id', 1).maybeSingle(),
-      supabase.from('offices').select('*').order('is_headquarters', { ascending: false }).order('created_at'),
+      supabase.from('offices').select('*').order('is_headquarters', { ascending: false }).order('id'),
     ])
     setCompany(ciRes.data ?? null)
     setOffices(offRes.data ?? [])
@@ -92,9 +92,29 @@ export default function CompanySettingsPage() {
 
   async function saveCompany() {
     setSavingCompany(true)
-    const payload = { ...companyForm, id: 1 }
-    const { error } = await supabase.from('company_info').upsert(payload, { onConflict: 'id' })
+    // まずコアフィールドでupsert
+    const corePayload = {
+      id: 1,
+      company_name: companyForm.company_name,
+      phone: companyForm.phone,
+      postal_code: companyForm.postal_code,
+      prefecture: companyForm.prefecture,
+      city: companyForm.city,
+      street: companyForm.street,
+      building: companyForm.building,
+      representative_name: companyForm.representative_name,
+      representative_name_kana: companyForm.representative_name_kana,
+      representative_email: companyForm.representative_email,
+    }
+    const { error } = await supabase.from('company_info').upsert(corePayload, { onConflict: 'id' })
     if (error) { alert('保存失敗: ' + error.message); setSavingCompany(false); return }
+    // industry フィールドは別途update（カラムが存在する場合のみ反映される）
+    if (companyForm.industry_major !== '' || companyForm.industry_minor !== '') {
+      await supabase.from('company_info').update({
+        industry_major: companyForm.industry_major,
+        industry_minor: companyForm.industry_minor,
+      }).eq('id', 1)
+    }
     await fetchAll()
     setEditingCompany(false)
     setSavingCompany(false)
