@@ -123,6 +123,17 @@ export default function DocumentEditor({ content, onChange }: Props) {
     }
   }, [content])
 
+  // 変数挿入イベントのリスナー（カーソル位置に挿入）
+  useEffect(() => {
+    if (!editor) return
+    const handler = (e: Event) => {
+      const variable = (e as CustomEvent<string>).detail
+      editor.chain().focus().insertContent(variable).run()
+    }
+    document.addEventListener('insertVariable', handler)
+    return () => document.removeEventListener('insertVariable', handler)
+  }, [editor])
+
   // クリックでポップアップ閉じる
   useEffect(() => {
     if (!showTablePopup) return
