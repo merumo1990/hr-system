@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase'
 // SSRを無効にしてTipTapをロード（SSR非対応のため必須）
 const DocumentEditor = dynamic(() => import('@/app/components/DocumentEditor'), { ssr: false })
 
-const BLANK_CONTENT = '<p>ここにテンプレートの内容を入力してください。</p><p>従業員情報は右側のパネルから変数として挿入できます。</p>'
+const BLANK_CONTENT = '<p>ここにテンプレートの内容を入力してください。</p><p>従業員情報は下のパネルから変数として挿入できます。</p>'
 
 // 雛形テンプレート定義
 const PRESET_TEMPLATES = [
@@ -394,7 +394,7 @@ export default function NewTemplatePage() {
               </div>
               <div style={{ padding: '2rem' }}>
                 <div style={{ fontSize: '1.3rem', color: '#777', marginBottom: '1.5rem', background: '#fffbeb', padding: '1rem 1.5rem', borderRadius: '0.8rem', borderLeft: '3px solid #f59e0b' }}>
-                  💡 右側のパネルから従業員情報を変数として挿入できます。変数は書類送付時に実際の従業員データに置換されます。表はツールバーの「＋表を挿入」から追加、セル選択後に結合・分割できます。
+                  💡 下のパネルから従業員情報を変数として挿入できます。変数は書類送付時に実際の従業員データに置換されます。表はツールバーの「＋表を挿入」から追加、セル選択後に結合・分割できます。
                 </div>
                 <DocumentEditor content={content} onChange={setContent} />
               </div>
