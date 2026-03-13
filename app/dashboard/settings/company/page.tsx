@@ -92,7 +92,7 @@ export default function CompanySettingsPage() {
 
   async function saveCompany() {
     setSavingCompany(true)
-    const payload = { ...companyForm, id: 1, updated_at: new Date().toISOString() }
+    const payload = { ...companyForm, id: 1 }
     const { error } = await supabase.from('company_info').upsert(payload, { onConflict: 'id' })
     if (error) { alert('保存失敗: ' + error.message); setSavingCompany(false); return }
     await fetchAll()
@@ -104,10 +104,10 @@ export default function CompanySettingsPage() {
     if (!officeModal) return
     if (!officeModal.data.name.trim()) { alert('事業所名は必須です'); return }
     setSavingOffice(true)
-    const payload = { ...officeModal.data, updated_at: new Date().toISOString() }
+    const payload = { ...officeModal.data }
     let error
     if (officeModal.mode === 'new') {
-      ;({ error } = await supabase.from('offices').insert({ ...payload, created_at: new Date().toISOString() }))
+      ;({ error } = await supabase.from('offices').insert(payload))
     } else {
       ;({ error } = await supabase.from('offices').update(payload).eq('id', officeModal.id!))
     }
