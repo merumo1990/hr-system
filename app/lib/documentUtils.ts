@@ -17,9 +17,14 @@ export async function replaceTemplateVariables(
     supabaseClient.from('employee_custom_data').select('field_name, field_value').eq('employee_id', employeeId),
   ])
 
+  if (empRes.error) console.error('[replaceTemplateVariables] employees error:', empRes.error)
+  if (customRes.error) console.error('[replaceTemplateVariables] employee_custom_data error:', customRes.error)
+
   const emp = empRes.data
   const company = companyRes.data
   const office = officeRes.data
+
+  console.log('[replaceTemplateVariables] employeeId:', employeeId, 'customData rows:', customRes.data?.length ?? 0, customRes.data)
 
   const customData: Record<string, string> = {}
   for (const row of (customRes.data || [])) {
@@ -77,6 +82,9 @@ export async function replaceTemplateVariables(
   for (const [key, value] of Object.entries(variables)) {
     result = result.split(`{{${key}}}`).join(value)
   }
+
+  // DBにデータがなかったカスタム変数を空文字に変換
+  result = result.replace(/\{\{custom_[^}]+\}\}/g, '')
 
   return result
 }
