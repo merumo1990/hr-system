@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, use } from 'react'
+import { useState, useEffect, use, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -91,6 +91,11 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const [activeTab, setActiveTab] = useState<'info' | 'family'>('info')
   const [categories, setCategories] = useState<FormCategory[]>([])
   const [fields, setFields] = useState<FormField[]>([])
+  const fieldsByName = useMemo(() => fields.reduce((acc, f) => { acc[f.field_name] = f; return acc }, {} as Record<string, FormField>), [fields])
+  const getFieldOptions = (name: string, defaults: string[]) => { const opts = parseOptions(fieldsByName[name]?.options); return opts.length > 0 ? opts : defaults }
+  const getFieldLabel = (name: string, defaultLabel: string) => fieldsByName[name]?.field_label ?? defaultLabel
+  const getFieldRequired = (name: string, defaultRequired: boolean) => fieldsByName[name]?.required ?? defaultRequired
+  const isFieldActive = (name: string) => name in fieldsByName
   const [activeSection, setActiveSection] = useState('basic')
   const [bankLookupStatus, setBankLookupStatus] = useState<Record<string, 'loading'|'ok'|'error'>>({})
   const [postalLookupStatus, setPostalLookupStatus] = useState<Record<string, 'loading'|'ok'|'error'>>({})
@@ -709,43 +714,64 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
 
             <section id="job" style={sectionStyle}>
               <h2 style={sectionTitleStyle}>職務情報</h2>
-              <div style={{ marginBottom: '1.5rem' }}>
-                <FieldWrapper label="部署">
-                  <DepartmentHierarchicalSelector value={formValues.department_code || ''} onChange={(code, fullName) => setFormValues(prev => ({ ...prev, department_code: code, department: fullName }))} />
-                </FieldWrapper>
-              </div>
+              {isFieldActive('department') && (
+                <div style={{ marginBottom: '1.5rem' }}>
+                  <FieldWrapper label={getFieldLabel('department', '部署')} required={getFieldRequired('department', false)}>
+                    <DepartmentHierarchicalSelector value={formValues.department_code || ''} onChange={(code, fullName) => setFormValues(prev => ({ ...prev, department_code: code, department: fullName }))} />
+                  </FieldWrapper>
+                </div>
+              )}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-                <FieldWrapper label="役職" required>
-                  <select value={formValues.position} onChange={e => handleChange('position', e.target.value)} style={inputStyle}>
-                    <option value="部長">部長</option><option value="課長">課長</option><option value="主任">主任</option><option value="一般">一般</option>
-                  </select>
-                </FieldWrapper>
-                <FieldWrapper label="雇用形態" required>
-                  <select value={formValues.employment_type} onChange={e => handleChange('employment_type', e.target.value)} style={inputStyle}>
-                    <option value="正社員">正社員</option><option value="契約社員">契約社員</option><option value="パート">パート</option><option value="アルバイト">アルバイト</option>
-                  </select>
-                </FieldWrapper>
-                <FieldWrapper label="勤務地" required>
-                  <select value={formValues.location} onChange={e => handleChange('location', e.target.value)} style={inputStyle}>
-                    <option value="東京">東京</option><option value="大阪">大阪</option><option value="名古屋">名古屋</option><option value="福岡">福岡</option>
-                  </select>
-                </FieldWrapper>
-                <FieldWrapper label="ステータス" required>
-                  <select value={formValues.status} onChange={e => handleChange('status', e.target.value)} style={inputStyle}>
-                    <option value="在籍">在籍</option><option value="休職">休職</option><option value="退職">退職</option><option value="入社前">入社前</option>
-                  </select>
-                </FieldWrapper>
+                {isFieldActive('position') && (
+                  <FieldWrapper label={getFieldLabel('position', '役職')} required={getFieldRequired('position', true)}>
+                    <select value={formValues.position} onChange={e => handleChange('position', e.target.value)} style={inputStyle}>
+                      {getFieldOptions('position', ['部長', '課長', '主任', '一般']).map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                  </FieldWrapper>
+                )}
+                {isFieldActive('employment_type') && (
+                  <FieldWrapper label={getFieldLabel('employment_type', '雇用形態')} required={getFieldRequired('employment_type', true)}>
+                    <select value={formValues.employment_type} onChange={e => handleChange('employment_type', e.target.value)} style={inputStyle}>
+                      {getFieldOptions('employment_type', ['正社員', '契約社員', 'パート', 'アルバイト']).map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                  </FieldWrapper>
+                )}
+                {isFieldActive('location') && (
+                  <FieldWrapper label={getFieldLabel('location', '勤務地')} required={getFieldRequired('location', true)}>
+                    <select value={formValues.location} onChange={e => handleChange('location', e.target.value)} style={inputStyle}>
+                      {getFieldOptions('location', ['東京', '大阪', '名古屋', '福岡']).map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                  </FieldWrapper>
+                )}
+                {isFieldActive('status') && (
+                  <FieldWrapper label={getFieldLabel('status', 'ステータス')} required={getFieldRequired('status', true)}>
+                    <select value={formValues.status} onChange={e => handleChange('status', e.target.value)} style={inputStyle}>
+                      {getFieldOptions('status', ['在籍', '休職', '退職', '入社前']).map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                  </FieldWrapper>
+                )}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                <FieldWrapper label="入社日" required><input type="date" value={formValues.join_date} onChange={e => handleChange('join_date', e.target.value)} style={inputStyle} /></FieldWrapper>
+                {isFieldActive('join_date') && (
+                  <FieldWrapper label={getFieldLabel('join_date', '入社日')} required={getFieldRequired('join_date', true)}>
+                    <input type="date" value={formValues.join_date} onChange={e => handleChange('join_date', e.target.value)} style={inputStyle} />
+                  </FieldWrapper>
+                )}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginTop: '1.5rem' }}>
-                <FieldWrapper label="年齢"><input type="number" value={formValues.age || ''} onChange={e => handleChange('age', e.target.value)} style={inputStyle} min="18" max="100" /></FieldWrapper>
-                <FieldWrapper label="性別">
-                  <select value={formValues.gender || ''} onChange={e => handleChange('gender', e.target.value)} style={inputStyle}>
-                    <option value="">選択してください</option><option value="男性">男性</option><option value="女性">女性</option><option value="その他">その他</option>
-                  </select>
-                </FieldWrapper>
+                {isFieldActive('age') && (
+                  <FieldWrapper label={getFieldLabel('age', '年齢')} required={getFieldRequired('age', false)}>
+                    <input type="number" value={formValues.age || ''} onChange={e => handleChange('age', e.target.value)} style={inputStyle} min="18" max="100" />
+                  </FieldWrapper>
+                )}
+                {isFieldActive('gender') && (
+                  <FieldWrapper label={getFieldLabel('gender', '性別')} required={getFieldRequired('gender', false)}>
+                    <select value={formValues.gender || ''} onChange={e => handleChange('gender', e.target.value)} style={inputStyle}>
+                      <option value="">選択してください</option>
+                      {getFieldOptions('gender', ['男性', '女性', 'その他']).map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                  </FieldWrapper>
+                )}
               </div>
             </section>
 
