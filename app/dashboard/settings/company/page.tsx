@@ -65,7 +65,7 @@ export default function CompanySettingsPage() {
     setLoading(true)
     const [ciRes, offRes] = await Promise.all([
       supabase.from('company_info').select('*').eq('id', 1).maybeSingle(),
-      supabase.from('offices').select('*').order('is_headquarters', { ascending: false }).order('id'),
+      supabase.from('offices').select('*').order('id'),
     ])
     setCompany(ciRes.data ?? null)
     setOffices(offRes.data ?? [])
