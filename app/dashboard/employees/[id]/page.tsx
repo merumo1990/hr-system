@@ -273,9 +273,9 @@ export default function EmployeeDetailPage() {
         {activeTab === 'info' && (
           <>
             <div ref={el => { sectionRefs.current['status'] = el }}
-              style={{ background: employee.status === '在職' ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : employee.status === '休職' ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', color: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}>
+              style={{ background: (employee.status === '在職' || employee.status === '在籍' || employee.status === 'active') ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : employee.status === '休職' ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : employee.status === '入社前' ? 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', color: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}>
               <div style={{ fontSize: '1.4rem', opacity: 0.9, marginBottom: '0.3rem' }}>現在のステータス</div>
-              <div style={{ fontSize: '2.8rem', fontWeight: 'bold' }}>{employee.status}</div>
+              <div style={{ fontSize: '2.8rem', fontWeight: 'bold' }}>{(employee.status === 'active' || employee.status === '在職') ? '在籍' : employee.status}</div>
               <div style={{ fontSize: '1.4rem', opacity: 0.85, marginTop: '0.5rem' }}>
                 {employee.department} ／ {employee.position} ／ 入社日: {formatDate(employee.join_date, dateMode)}
               </div>
