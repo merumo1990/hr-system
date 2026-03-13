@@ -183,7 +183,7 @@ export default function EditTemplatePage() {
               </div>
               <div style={{ padding: '2rem' }}>
                 <div style={{ fontSize: '1.3rem', color: '#777', marginBottom: '1.5rem', background: '#fffbeb', padding: '1rem 1.5rem', borderRadius: '0.8rem', borderLeft: '3px solid #f59e0b' }}>
-                  💡 右側のパネルから変数をコピーして、エディタ内にペーストしてください。
+                  💡 下のパネルから変数をクリックすると、カーソル位置に直接挿入されます。
                 </div>
                 <DocumentEditor content={content} onChange={setContent} />
               </div>
