@@ -284,29 +284,6 @@ export default function CompanySettingsPage() {
           )}
         </div>
 
-        {/* 書類変数の説明 */}
-        <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '1.5rem', padding: '2rem 2.5rem', marginTop: '2.5rem' }}>
-          <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#92400e', marginBottom: '1rem' }}>📄 書類テンプレートで使える変数</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.8rem' }}>
-            {[
-              ['{{company_name}}', '会社名'],
-              ['{{company_phone}}', '会社電話番号'],
-              ['{{company_postal_code}}', '会社郵便番号'],
-              ['{{company_address}}', '会社住所（都道府県〜建物）'],
-              ['{{company_representative}}', '代表者名'],
-              ['{{company_representative_kana}}', '代表者名（ヨミガナ）'],
-              ['{{company_email}}', '代表者メール'],
-              ['{{office_name}}', '所属事業所名'],
-              ['{{office_address}}', '所属事業所住所'],
-              ['{{office_phone}}', '所属事業所電話'],
-            ].map(([v, label]) => (
-              <div key={v} style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
-                <code style={{ background: '#fef3c7', padding: '0.2rem 0.6rem', borderRadius: '0.4rem', fontSize: '1.2rem', color: '#92400e', fontFamily: 'monospace' }}>{v}</code>
-                <span style={{ fontSize: '1.3rem', color: '#666' }}>{label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
 
       {/* 基本情報編集モーダル */}
