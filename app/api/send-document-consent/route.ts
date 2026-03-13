@@ -5,7 +5,9 @@ const SUPABASE_URL = 'https://hkqdymdvkfxhchvkslyo.supabase.co'
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhrcWR5bWR2a2Z4aGNodmtzbHlvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEyNjE0NTksImV4cCI6MjA4NjgzNzQ1OX0.x4aWsD4f-p1pk_dSeqFt8FK427fshnWsI3S48va7lY0'
 
 const transporter = nodemailer.createTransport({
-  service: 'gmail',
+  host: 'smtp.gmail.com',
+  port: 465,
+  secure: true,
   auth: {
     user: 'cwuysk@gmail.com',
     pass: 'uaszcizevvcntihq',
@@ -128,8 +130,13 @@ export async function POST(request: NextRequest) {
     ).catch(() => {})
 
     return NextResponse.json({ success: true, requestedAt })
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('[send-document-consent]', error)
-    return NextResponse.json({ error: 'メール送信に失敗しました' }, { status: 500 })
+    const msg = error instanceof Error ? error.message : String(error)
+    const isAuth = msg.includes('auth') || msg.includes('535') || msg.includes('credentials') || msg.includes('Username and Password')
+    const detail = isAuth
+      ? 'Gmailアプリパスワードが無効です。Googleアカウントでアプリパスワードを再発行してください。'
+      : `メール送信に失敗しました: ${msg}`
+    return NextResponse.json({ error: detail }, { status: 500 })
   }
 }

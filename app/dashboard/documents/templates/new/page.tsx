@@ -148,10 +148,15 @@ export default function NewTemplatePage() {
     created_by: '',
   })
   const [content, setContent] = useState(BLANK_CONTENT)
-  const [activeCategory, setActiveCategory] = useState('基本情報')
+  const [activeCategory, setActiveCategory] = useState('すべて')
   const [customVars, setCustomVars] = useState<{ label: string; variable: string; category: string }[]>([])
+  const [varSearch, setVarSearch] = useState('')
+  const [copied, setCopied] = useState<string | null>(null)
 
-  // カスタムフィールドをSupabaseから取得して変数リストに追加
+  // EMPLOYEE_VARIABLESで既にカバーされている固定フィールド名
+  const FIXED_VAR_NAMES = new Set(['last_name', 'first_name', 'name', 'email', 'department', 'department_code', 'position', 'employment_type', 'location', 'status', 'join_date'])
+
+  // カスタムフィールドをSupabaseから取得して変数リストに追加（固定フィールドは除外）
   useEffect(() => {
     supabase
       .from('form_fields')
@@ -160,11 +165,13 @@ export default function NewTemplatePage() {
       .order('order_index')
       .then(({ data }) => {
         if (data) {
-          setCustomVars(data.map(f => ({
-            label: f.field_label,
-            variable: `{{custom_${f.field_name}}}`,
-            category: 'カスタム情報',
-          })))
+          setCustomVars(data
+            .filter(f => !FIXED_VAR_NAMES.has(f.field_name))
+            .map(f => ({
+              label: f.field_label,
+              variable: `{{custom_${f.field_name}}}`,
+              category: 'カスタム情報',
+            })))
         }
       })
   }, [])
@@ -210,8 +217,10 @@ export default function NewTemplatePage() {
 
   // 全変数（固定 + カスタム）を結合
   const allVars = [...EMPLOYEE_VARIABLES, ...customVars]
-  const categories = [...new Set(allVars.map(v => v.category))]
-  const filteredVars = allVars.filter(v => v.category === activeCategory)
+  const categories = ['すべて', ...new Set(allVars.map(v => v.category))]
+  const filteredVars = allVars
+    .filter(v => activeCategory === 'すべて' || v.category === activeCategory)
+    .filter(v => !varSearch || v.label.includes(varSearch) || v.variable.includes(varSearch))
 
   const inputStyle = {
     width: '100%',
@@ -429,65 +438,53 @@ export default function NewTemplatePage() {
           {/* 右：変数パネル */}
           <div style={{ position: 'sticky', top: '2rem' }}>
             <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-              <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '1.5rem 2rem' }}>
-                <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'white' }}>従業員項目を挿入</div>
-                <div style={{ fontSize: '1.1rem', color: 'rgba(255,255,255,0.7)', marginTop: '0.3rem' }}>クリックでエディタに挿入</div>
+              <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '1.2rem 1.5rem' }}>
+                <div style={{ fontSize: '1.4rem', fontWeight: 700, color: 'white' }}>変数を挿入</div>
+                <div style={{ fontSize: '1.1rem', color: 'rgba(255,255,255,0.7)', marginTop: '0.2rem' }}>クリックでコピー → Ctrl+Vでペースト</div>
+              </div>
+
+              {/* 検索 */}
+              <div style={{ padding: '0.8rem 1rem', borderBottom: '1px solid #e5e7eb' }}>
+                <input
+                  type="text"
+                  placeholder="🔍 変数を検索..."
+                  value={varSearch}
+                  onChange={e => setVarSearch(e.target.value)}
+                  style={{ width: '100%', padding: '0.6rem 1rem', fontSize: '1.3rem', border: '1.5px solid #e5e7eb', borderRadius: '0.6rem', outline: 'none', boxSizing: 'border-box' as const }}
+                />
               </div>
 
               {/* カテゴリタブ */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: '2px solid #e5e7eb', gap: '0' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: '1px solid #e5e7eb' }}>
                 {categories.map(cat => (
-                  <button
-                    key={cat}
-                    onClick={() => setActiveCategory(cat)}
-                    style={{
-                      flex: 'none',
-                      padding: '0.7rem 1rem',
-                      background: activeCategory === cat ? '#f0f0ff' : 'white',
-                      color: activeCategory === cat ? '#667eea' : '#666',
-                      border: 'none',
-                      borderBottom: activeCategory === cat ? '2px solid #667eea' : '2px solid transparent',
-                      fontSize: '1.2rem',
-                      fontWeight: activeCategory === cat ? 700 : 400,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
+                  <button key={cat} onClick={() => setActiveCategory(cat)} style={{ flex: 'none', padding: '0.5rem 0.8rem', background: activeCategory === cat ? '#f0f0ff' : 'white', color: activeCategory === cat ? '#667eea' : '#888', border: 'none', borderBottom: activeCategory === cat ? '2px solid #667eea' : '2px solid transparent', fontSize: '1.15rem', fontWeight: activeCategory === cat ? 700 : 400, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                     {cat}
                   </button>
                 ))}
               </div>
 
-              {/* 変数リスト */}
-              <div style={{ padding: '1rem' }}>
-                {filteredVars.map(v => (
-                  <div
-                    key={v.variable}
-                    onClick={() => {
-                      // クリップボードにコピー
-                      navigator.clipboard.writeText(v.variable).then(() => {
-                        // 一時的なフィードバック表示のためにアラートは使わず、コピー成功を表示
-                      })
-                    }}
-                    style={{ display: 'flex', flexDirection: 'column', padding: '1rem', marginBottom: '0.5rem', background: '#f9fafb', borderRadius: '0.8rem', cursor: 'pointer', border: '1px solid transparent', transition: 'all 0.15s' }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = '#e0e7ff'
-                      e.currentTarget.style.border = '1px solid #667eea'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = '#f9fafb'
-                      e.currentTarget.style.border = '1px solid transparent'
-                    }}
-                    title="クリックでコピー"
-                  >
-                    <div style={{ fontSize: '1.3rem', fontWeight: 600, color: '#333' }}>{v.label}</div>
-                    <div style={{ fontSize: '1.1rem', color: '#667eea', fontFamily: 'monospace', marginTop: '0.2rem' }}>{v.variable}</div>
+              {/* 変数タグ一覧（コンパクト） */}
+              <div style={{ padding: '1rem', maxHeight: '380px', overflowY: 'auto' }}>
+                {filteredVars.length === 0 ? (
+                  <div style={{ fontSize: '1.3rem', color: '#999', textAlign: 'center', padding: '2rem 0' }}>該当なし</div>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    {filteredVars.map(v => (
+                      <button
+                        key={v.variable}
+                        onClick={() => { navigator.clipboard.writeText(v.variable); setCopied(v.variable); setTimeout(() => setCopied(null), 1500) }}
+                        title={v.variable}
+                        style={{ padding: '0.4rem 0.9rem', background: copied === v.variable ? '#d1fae5' : '#f0f4ff', color: copied === v.variable ? '#065f46' : '#667eea', border: `1px solid ${copied === v.variable ? '#a7f3d0' : '#c7d2fe'}`, borderRadius: '2rem', fontSize: '1.2rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s' }}
+                      >
+                        {copied === v.variable ? '✓ コピー済み' : v.label}
+                      </button>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
 
-              <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid #e5e7eb', fontSize: '1.1rem', color: '#999', lineHeight: 1.6 }}>
-                💡 変数をクリックするとコピーされます。エディタ内の挿入したい箇所にペースト（Ctrl+V）してください。
+              <div style={{ padding: '0.8rem 1.2rem', borderTop: '1px solid #e5e7eb', fontSize: '1.05rem', color: '#999' }}>
+                💡 タグをクリックでコピー → エディタにCtrl+Vでペースト。ホバーで変数名確認。
               </div>
             </div>
           </div>
