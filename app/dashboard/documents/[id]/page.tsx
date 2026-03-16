@@ -368,7 +368,7 @@ export default function DocumentDetailPage() {
                         {actionLoading ? '送信中...' : '✍️ 合意依頼として送付'}
                       </button>
                       <button
-                        onClick={() => updateStatus('合意済み')}
+                        onClick={() => updateStatus('合意済み', { agreed_at: new Date().toISOString() })}
                         disabled={actionLoading}
                         style={{ width: '100%', padding: '1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: actionLoading ? 'not-allowed' : 'pointer', boxShadow: '0 4px 12px rgba(16,185,129,0.4)' }}
                       >
