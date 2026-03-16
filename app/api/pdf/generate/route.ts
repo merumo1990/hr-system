@@ -11,13 +11,13 @@ export async function POST(req: NextRequest) {
     })
 
     const page = await browser.newPage()
-    // A4コンテンツ幅(170mm@96dpi=643px)に固定 → table width:100% が正確にA4幅になる
-    await page.setViewport({ width: 643, height: 909, deviceScaleFactor: 1 })
+    // A4コンテンツ幅(190mm @96dpi≈718px)に固定 → 左右余白10mmで最大幅を確保
+    await page.setViewport({ width: 718, height: 1016, deviceScaleFactor: 1 })
     await page.setContent(htmlContent, { waitUntil: 'networkidle0' })
 
     const pdf = await page.pdf({
       format: 'A4',
-      margin: { top: '20mm', right: '20mm', bottom: '20mm', left: '20mm' },
+      margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
       printBackground: true,
     })
 
