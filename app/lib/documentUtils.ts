@@ -96,6 +96,13 @@ export function highlightUnreplacedVariables(html: string): string {
  * TipTapが <col style="width: Xpx"> に保存したピクセル幅をそのまま比率変換することで
  * 画面プレビューの罫線位置を忠実に再現する
  */
+/** style属性の文字列からpx幅を取り出すヘルパー */
+function parsePxFromStyle(styleAttr: string | null, prop: string): number {
+  if (!styleAttr) return 0
+  const m = new RegExp(`${prop}:\\s*([\\d.]+)px`).exec(styleAttr)
+  return m ? parseFloat(m[1]) : 0
+}
+
 export function prepareHtmlForPrint(htmlContent: string): string {
   const host = document.createElement('div')
   host.style.cssText = [
@@ -112,8 +119,6 @@ export function prepareHtmlForPrint(htmlContent: string): string {
     const cols = Array.from(t.querySelectorAll('colgroup > col')) as HTMLElement[]
     if (cols.length === 0) return
 
-    // TipTapはセルに style="min-width: Xpx" を設定する（最も信頼性が高い）
-    // min-widthを除去する前に先に値を読み取る
     const firstRow = t.querySelector('tr')
     const firstCells = firstRow
       ? Array.from(firstRow.querySelectorAll('td, th')) as HTMLElement[]
@@ -121,22 +126,15 @@ export function prepareHtmlForPrint(htmlContent: string): string {
 
     let rawWidths: number[] = []
 
-    // 優先1: tdのmin-widthから読む（TipTapの確実なデータ）
-    if (firstCells.length === cols.length) {
-      rawWidths = firstCells.map(cell => {
-        const minW = cell.style.minWidth
-        if (minW && minW.endsWith('px')) return parseFloat(minW) || 0
-        const w = cell.style.width
-        if (w && w.endsWith('px')) return parseFloat(w) || 0
-        return 0
-      })
-    }
+    // 優先1: <col style="width: Xpx"> を getAttribute で直接読む（CSSOM非依存）
+    rawWidths = cols.map(col => parsePxFromStyle(col.getAttribute('style'), 'width'))
 
-    // 優先2: <col style="width: Xpx"> から読む
-    if (rawWidths.length === 0 || !rawWidths.every(w => w > 0)) {
-      rawWidths = cols.map(col => {
-        const w = col.style.width || ''
-        return w.endsWith('px') ? (parseFloat(w) || 0) : 0
+    // 優先2: td/th の style="min-width: Xpx" を getAttribute で読む
+    if (!rawWidths.every(w => w > 0) && firstCells.length === cols.length) {
+      rawWidths = firstCells.map(cell => {
+        const styleAttr = cell.getAttribute('style') || ''
+        return parsePxFromStyle(styleAttr, 'min-width') ||
+               parsePxFromStyle(styleAttr, 'width')
       })
     }
 
@@ -157,7 +155,7 @@ export function prepareHtmlForPrint(htmlContent: string): string {
         col.style.minWidth = '0'
       })
     } else {
-      // 最終フォールバック: DOM実測（A4幅643pxで測定）
+      // フォールバック: DOM実測（A4幅643pxで測定）
       const tableW = t.getBoundingClientRect().width
       if (tableW > 0 && firstCells.length === cols.length) {
         const total = firstCells.reduce((s, c) => s + c.getBoundingClientRect().width, 0)
