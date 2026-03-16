@@ -139,11 +139,14 @@ export default function WorkflowDetailPage() {
             <Field label="変更日" value={rd.changed_date} />
           </Section>
           <Section title="現住所">
-            <Field label="郵便番号" value={rd.current_postal_code} />
+            <Field label="郵便番号" value={rd.current_postal_code ? `〒${rd.current_postal_code.slice(0,3)}-${rd.current_postal_code.slice(3)}` : undefined} />
             <Field label="都道府県" value={rd.current_prefecture} />
             <Field label="市区町村" value={rd.current_city} />
-            <Field label="番地" value={rd.current_street} />
+            <Field label="丁目・番地" value={rd.current_street} />
             <Field label="建物名・部屋番号" value={rd.current_building} />
+            <Field label="住所（ヨミガナ）" value={rd.cur_address_yomigana} />
+            <Field label="世帯主の氏名" value={rd.household_head_name} />
+            <Field label="世帯主の続柄" value={rd.household_head_relationship} />
           </Section>
           <Section title="住民票住所">
             {rd.jumin_same === 'true' ? (
@@ -164,6 +167,14 @@ export default function WorkflowDetailPage() {
             <Field label="通勤所要時間" value={rd.commute_time} />
             <Field label="月額交通費" value={rd.commute_fee ? `${Number(rd.commute_fee).toLocaleString()}円` : undefined} />
           </Section>
+          {(rd.emergency_last_name || rd.emergency_first_name || rd.emergency_phone) && (
+            <Section title="緊急連絡先">
+              <Field label="氏名" value={[rd.emergency_last_name, rd.emergency_first_name].filter(Boolean).join(' ')} />
+              <Field label="続柄" value={rd.emergency_relationship} />
+              <Field label="電話番号" value={rd.emergency_phone} />
+              <Field label="住所" value={[rd.emergency_prefecture, rd.emergency_city, rd.emergency_street, rd.emergency_building].filter(Boolean).join(' ')} />
+            </Section>
+          )}
           {attachmentUrl && (
             <Section title="添付書類">
               <a
@@ -245,13 +256,33 @@ export default function WorkflowDetailPage() {
 
     if (wf.type === '通勤経路変更') {
       return (
-        <Section title="通勤経路">
-          <Field label="出発地（住所）" value={rd.commute_from} />
-          <Field label="路線・交通手段" value={rd.commute_route} />
-          <Field label="通勤所要時間" value={rd.commute_time} />
-          <Field label="月額交通費" value={rd.commute_fee ? `${Number(rd.commute_fee).toLocaleString()}円` : undefined} />
-          <Field label="変更日" value={rd.changed_date} />
-        </Section>
+        <>
+          <Section title="通勤経路">
+            {rd.commute_route && (
+              <div style={{ marginBottom: '1.2rem' }}>
+                <div style={{ fontSize: '1.2rem', color: '#999', fontWeight: 600, marginBottom: '0.3rem' }}>通勤経路</div>
+                <div style={{ fontSize: '1.5rem', color: '#333', whiteSpace: 'pre-wrap' }}>{rd.commute_route}</div>
+              </div>
+            )}
+          </Section>
+          {(rd.commute1_fee || rd.commute1_period || rd.commute1_oneway) && (
+            <Section title="通勤手当1">
+              <Field label="定期券代" value={rd.commute1_fee ? `${Number(rd.commute1_fee).toLocaleString()}円` : undefined} />
+              <Field label="期間" value={rd.commute1_period} />
+              <Field label="片道運賃" value={rd.commute1_oneway ? `${Number(rd.commute1_oneway).toLocaleString()}円` : undefined} />
+            </Section>
+          )}
+          {(rd.commute2_fee || rd.commute2_period || rd.commute2_oneway) && (
+            <Section title="通勤手当2">
+              <Field label="定期券代" value={rd.commute2_fee ? `${Number(rd.commute2_fee).toLocaleString()}円` : undefined} />
+              <Field label="期間" value={rd.commute2_period} />
+              <Field label="片道運賃" value={rd.commute2_oneway ? `${Number(rd.commute2_oneway).toLocaleString()}円` : undefined} />
+            </Section>
+          )}
+          <Section title="変更情報">
+            <Field label="変更日" value={rd.changed_date} />
+          </Section>
+        </>
       )
     }
 
