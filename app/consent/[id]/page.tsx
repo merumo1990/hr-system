@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
+import { prepareHtmlForPrint } from '@/app/lib/documentUtils'
 
 type Doc = {
   id: number
@@ -157,7 +158,8 @@ export default function ConsentPage() {
     const currentAgreedAt = agreedAt || doc.agreed_at || null
     const currentRequestedAt = doc.requested_at || null
     const stampHtml = buildStampHtml(currentAgreedAt, currentRequestedAt)
-    const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES}</style></head><body>${doc.content}${stampHtml}</body></html>`
+    const processedContent = prepareHtmlForPrint(doc.content)
+    const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES}</style></head><body>${processedContent}${stampHtml}</body></html>`
     try {
       const res = await fetch('/api/pdf/generate', {
         method: 'POST',
