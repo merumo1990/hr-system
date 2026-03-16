@@ -226,26 +226,35 @@ function buildAgreedStampHtml(requestedAt: string | null, agreedAt: string | nul
   right: 12mm;
   width: 160px;
   height: 160px;
-  border: 5px solid ${RED};
+  border: 4px solid ${RED};
   border-radius: 50%;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   z-index: 9999;
   pointer-events: none;
-  overflow: hidden;
   font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', sans-serif;
-  box-shadow: inset 0 0 0 3px rgba(185, 28, 28, 0.18);
 ">
-  <div style="width:78%;border-bottom:1.5px solid ${RED};padding-bottom:5px;margin-bottom:5px;text-align:center;color:${RED};">
-    <div style="font-size:5.5pt;font-weight:700;letter-spacing:0.06em;margin-bottom:2px;">依頼日時</div>
-    ${reqStr ? `<div style="font-size:5pt;letter-spacing:0.02em;">${reqStr}</div>` : '<div style="font-size:5pt;color:transparent;">-</div>'}
-  </div>
-  <div style="font-size:19pt;font-weight:900;color:${RED};letter-spacing:0.08em;line-height:1;">合意済み</div>
-  <div style="width:78%;border-top:1.5px solid ${RED};padding-top:5px;margin-top:5px;text-align:center;color:${RED};">
-    ${agrStr ? `<div style="font-size:5pt;letter-spacing:0.02em;margin-bottom:2px;">${agrStr}</div>` : '<div style="font-size:5pt;color:transparent;">-</div>'}
-    <div style="font-size:5.5pt;font-weight:700;letter-spacing:0.06em;">署名日時</div>
+  <div style="
+    width: 142px;
+    height: 142px;
+    border: 3px solid ${RED};
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  ">
+    <div style="width:80%;border-bottom:1.5px solid ${RED};padding-bottom:5px;margin-bottom:5px;text-align:center;color:${RED};">
+      <div style="font-size:5.5pt;font-weight:700;letter-spacing:0.06em;margin-bottom:2px;">依頼日時</div>
+      ${reqStr ? `<div style="font-size:5pt;letter-spacing:0.02em;">${reqStr}</div>` : '<div style="font-size:5pt;color:transparent;">-</div>'}
+    </div>
+    <div style="font-size:19pt;font-weight:900;color:${RED};letter-spacing:0.08em;line-height:1;">合意済み</div>
+    <div style="width:80%;border-top:1.5px solid ${RED};padding-top:5px;margin-top:5px;text-align:center;color:${RED};">
+      ${agrStr ? `<div style="font-size:5pt;letter-spacing:0.02em;margin-bottom:2px;">${agrStr}</div>` : '<div style="font-size:5pt;color:transparent;">-</div>'}
+      <div style="font-size:5.5pt;font-weight:700;letter-spacing:0.06em;">署名日時</div>
+    </div>
   </div>
 </div>`
 }
