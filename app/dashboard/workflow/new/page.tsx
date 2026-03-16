@@ -256,7 +256,9 @@ export default function WorkflowNewPage() {
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
       <Sidebar />
-      <div style={{ flex: 1, padding: '3rem', minWidth: 0, maxWidth: '820px' }}>
+      <div style={{ flex: 1, padding: '3rem', minWidth: 0 }}>
+
+        <div style={{ maxWidth: '900px' }}>
 
         <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#333', margin: 0 }}>新規申請</h1>
@@ -726,6 +728,8 @@ export default function WorkflowNewPage() {
             </button>
           </div>
         )}
+
+        </div>{/* /maxWidth wrapper */}
       </div>
     </div>
   )
