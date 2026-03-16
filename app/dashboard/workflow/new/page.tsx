@@ -258,8 +258,6 @@ export default function WorkflowNewPage() {
       <Sidebar />
       <div style={{ flex: 1, padding: '3rem', minWidth: 0 }}>
 
-        <div style={{ maxWidth: '900px' }}>
-
         <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#333', margin: 0 }}>新規申請</h1>
           <button onClick={() => router.push('/dashboard/workflow')} style={{ padding: '1rem 2rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>← 戻る</button>
@@ -798,7 +796,6 @@ export default function WorkflowNewPage() {
           </div>
         )}
 
-        </div>{/* /maxWidth wrapper */}
       </div>
     </div>
   )
