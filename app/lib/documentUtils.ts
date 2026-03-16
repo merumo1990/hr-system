@@ -91,10 +91,27 @@ export function highlightUnreplacedVariables(html: string): string {
   )
 }
 
+/** table の opening タグの attrs 文字列に任意のスタイルを上書きするヘルパー */
+function setTableStyle(attrs: string, extraStyle: string): string {
+  if (/style="/i.test(attrs)) {
+    return attrs.replace(/style="([^"]*)"/, (_sm, s: string) => {
+      const cleaned = s
+        .replace(/(?:^|[\s;])width:\s*[^;]+(;|$)/gi, ' ')
+        .replace(/(?:^|[\s;])table-layout:\s*[^;]+(;|$)/gi, ' ')
+        .trim()
+      return `style="${extraStyle}${cleaned}"`
+    })
+  }
+  return `${attrs} style="${extraStyle}"`
+}
+
 /**
  * テーブルの列幅をプレビューと同じ比率でA4印刷用に%変換したHTMLを返す
  * DOMを一切使わず正規表現で直接HTML文字列を変換することで、
  * ブラウザのCSS解釈やcolgroup検索の失敗を完全に回避する
+ *
+ * - 明示的な px 列幅あり → table-layout:fixed + % 幅で忠実に再現
+ * - 列幅データなし     → table-layout:auto でコンテンツ幅自動調整（プレビューと一致）
  */
 export function prepareHtmlForPrint(htmlContent: string): string {
   return htmlContent.replace(
@@ -112,18 +129,19 @@ export function prepareHtmlForPrint(htmlContent: string): string {
         colWidths.push(wM ? parseFloat(wM[1]) : 0)
       }
 
-      if (colWidths.length === 0) {
-        // col が無いテーブルはそのまま返す
-        return `<table${tableAttrs}>${tableBody}</table>`
+      const total = colWidths.reduce((s, w) => s + w, 0)
+      // すべての列に明示的な px 幅が設定されている場合のみ fixed レイアウトを使用
+      const allValid = colWidths.length > 0 && colWidths.every(w => w > 0) && total > 0
+
+      if (!allValid) {
+        // 列幅データなし → auto レイアウト（プレビューと同じコンテンツ幅自動調整）
+        // table-layout:auto にすることでプレビューと同じ列比率を再現する
+        const noFixedAttrs = setTableStyle(tableAttrs, 'width:100%;table-layout:auto;')
+        return `<table${noFixedAttrs}>${tableBody}</table>`
       }
 
-      const total = colWidths.reduce((s, w) => s + w, 0)
-      const allValid = colWidths.every(w => w > 0) && total > 0
-
-      // パーセンテージ計算（無効値があれば均等分割）
-      const pcts = allValid
-        ? colWidths.map(w => `${(w / total * 100).toFixed(3)}%`)
-        : colWidths.map(() => `${(100 / colWidths.length).toFixed(3)}%`)
+      // px → % 変換
+      const pcts = colWidths.map(w => `${(w / total * 100).toFixed(3)}%`)
 
       // <col> タグの width を px → % に置換
       let idx = 0
@@ -152,19 +170,7 @@ export function prepareHtmlForPrint(htmlContent: string): string {
       )
 
       // table 自体に width:100% / table-layout:fixed を適用
-      let newAttrs: string
-      if (/style="/i.test(tableAttrs)) {
-        newAttrs = tableAttrs.replace(/style="([^"]*)"/, (_sm, s: string) => {
-          const cleaned = s
-            .replace(/(?:^|[\s;])width:\s*[^;]+(;|$)/gi, ' ')
-            .replace(/(?:^|[\s;])table-layout:\s*[^;]+(;|$)/gi, ' ')
-            .trim()
-          return `style="width:100%;table-layout:fixed;${cleaned}"`
-        })
-      } else {
-        newAttrs = `${tableAttrs} style="width:100%;table-layout:fixed;"`
-      }
-
+      const newAttrs = setTableStyle(tableAttrs, 'width:100%;table-layout:fixed;')
       return `<table${newAttrs}>${newBody}</table>`
     }
   )
@@ -183,7 +189,7 @@ const PDF_STYLES = `
   h2 { font-size: 12pt; font-weight: 700; margin: 1em 0 0.6em; }
   h3 { font-size: 10pt; font-weight: 600; margin: 0.8em 0 0.5em; }
   p { margin: 0.5em 0; }
-  table { width: 100%; border-collapse: collapse; margin: 1em 0; table-layout: fixed; }
+  table { width: 100%; border-collapse: collapse; margin: 1em 0; }
   th, td { border: 1px solid #555; padding: 2pt 4pt; word-break: break-word; }
   th { background: #f3f4f6; font-weight: 700; }
   ul, ol { padding-left: 1.5em; margin: 0.5em 0; }
