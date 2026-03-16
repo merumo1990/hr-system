@@ -164,9 +164,13 @@ export default function DocumentSetDetailPage() {
     let successCount = 0
     const errors: string[] = []
 
+    // 認証トークンを取得（メール送信APIに渡す）
+    const { data: { session } } = await supabase.auth.getSession()
+    const authToken = session?.access_token
+
     for (const item of previewItems) {
       const status = asDraft ? '下書き' : (item.requiresAgreement ? '合意待ち' : '合意済み')
-      const { error } = await supabase.from('documents').insert({
+      const { data: inserted, error } = await supabase.from('documents').insert({
         title: `${item.templateName}（${item.employeeName}）`,
         type: item.templateName,
         employee_id: item.employeeId,
@@ -177,9 +181,37 @@ export default function DocumentSetDetailPage() {
         created_date: today,
         updated_date: today,
         notes: `書類セット「${set.name}」から${asDraft ? '下書き保存' : '送付'}`,
-      })
-      if (error) errors.push(`${item.employeeName} / ${item.templateName}: ${error.message}`)
-      else successCount++
+      }).select('id').single()
+
+      if (error) {
+        errors.push(`${item.employeeName} / ${item.templateName}: ${error.message}`)
+        continue
+      }
+
+      successCount++
+
+      // 合意必要・下書きでない場合 → 合意依頼メールを送信
+      if (!asDraft && item.requiresAgreement && inserted?.id) {
+        try {
+          const res = await fetch('/api/send-document-consent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              documentId: inserted.id,
+              documentTitle: `${item.templateName}（${item.employeeName}）`,
+              employeeId: item.employeeId,
+              employeeName: item.employeeName,
+              authToken,
+            }),
+          })
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}))
+            errors.push(`${item.employeeName} メール送信失敗: ${errData.error ?? res.status}`)
+          }
+        } catch {
+          errors.push(`${item.employeeName} メール送信エラー`)
+        }
+      }
     }
 
     setSending(false)
