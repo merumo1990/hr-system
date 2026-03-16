@@ -93,89 +93,81 @@ export function highlightUnreplacedVariables(html: string): string {
 
 /**
  * テーブルの列幅をプレビューと同じ比率でA4印刷用に%変換したHTMLを返す
- * TipTapが <col style="width: Xpx"> に保存したピクセル幅をそのまま比率変換することで
- * 画面プレビューの罫線位置を忠実に再現する
+ * DOMを一切使わず正規表現で直接HTML文字列を変換することで、
+ * ブラウザのCSS解釈やcolgroup検索の失敗を完全に回避する
  */
-/** style属性の文字列からpx幅を取り出すヘルパー */
-function parsePxFromStyle(styleAttr: string | null, prop: string): number {
-  if (!styleAttr) return 0
-  const m = new RegExp(`${prop}:\\s*([\\d.]+)px`).exec(styleAttr)
-  return m ? parseFloat(m[1]) : 0
-}
-
 export function prepareHtmlForPrint(htmlContent: string): string {
-  const host = document.createElement('div')
-  host.style.cssText = [
-    'position:fixed', 'top:-9999px', 'left:0',
-    'width:643px', // A4コンテンツ幅(170mm@96dpi)に固定 → Puppeteerと一致
-    'visibility:hidden', 'pointer-events:none', 'z-index:-9999',
-  ].join(';')
-  document.body.appendChild(host)
-  host.innerHTML = htmlContent
-
-  host.querySelectorAll('table').forEach((table) => {
-    const t = table as HTMLTableElement
-
-    const cols = Array.from(t.querySelectorAll('colgroup > col')) as HTMLElement[]
-    if (cols.length === 0) return
-
-    const firstRow = t.querySelector('tr')
-    const firstCells = firstRow
-      ? Array.from(firstRow.querySelectorAll('td, th')) as HTMLElement[]
-      : []
-
-    let rawWidths: number[] = []
-
-    // 優先1: <col style="width: Xpx"> を getAttribute で直接読む（CSSOM非依存）
-    rawWidths = cols.map(col => parsePxFromStyle(col.getAttribute('style'), 'width'))
-
-    // 優先2: td/th の style="min-width: Xpx" を getAttribute で読む
-    if (!rawWidths.every(w => w > 0) && firstCells.length === cols.length) {
-      rawWidths = firstCells.map(cell => {
-        const styleAttr = cell.getAttribute('style') || ''
-        return parsePxFromStyle(styleAttr, 'min-width') ||
-               parsePxFromStyle(styleAttr, 'width')
-      })
-    }
-
-    // min-width等を除去してfixed layout適用
-    t.style.tableLayout = 'fixed'
-    t.style.width = '100%'
-    t.style.minWidth = '0'
-    t.querySelectorAll('td, th').forEach(cell => {
-      (cell as HTMLElement).style.minWidth = '0'
-    })
-
-    const totalPx = rawWidths.reduce((s, w) => s + w, 0)
-
-    if (totalPx > 0 && rawWidths.every(w => w > 0)) {
-      // 読み取ったpx値を%に変換 → プレビューと同じ列比率
-      cols.forEach((col, i) => {
-        col.style.width = `${(rawWidths[i] / totalPx * 100).toFixed(3)}%`
-        col.style.minWidth = '0'
-      })
-    } else {
-      // フォールバック: DOM実測（A4幅643pxで測定）
-      const tableW = t.getBoundingClientRect().width
-      if (tableW > 0 && firstCells.length === cols.length) {
-        const total = firstCells.reduce((s, c) => s + c.getBoundingClientRect().width, 0)
-        if (total > 0) {
-          cols.forEach((col, i) => {
-            col.style.width = `${(firstCells[i].getBoundingClientRect().width / total * 100).toFixed(3)}%`
-            col.style.minWidth = '0'
-          })
-          return
-        }
+  return htmlContent.replace(
+    /<table(\b[^>]*)>([\s\S]*?)<\/table>/gi,
+    (_match, tableAttrs: string, tableBody: string) => {
+      // すべての <col ...> タグから width を収集
+      const colWidths: number[] = []
+      const colTagRe = /<col\b[^>]*>/gi
+      let cm: RegExpExecArray | null
+      while ((cm = colTagRe.exec(tableBody)) !== null) {
+        const styleM = /style="([^"]*)"/.exec(cm[0])
+        const styleStr = styleM ? styleM[1] : ''
+        // "width: 200px" or "width:200px" どちらも対応
+        const wM = /(?:^|[\s;])width:\s*([\d.]+)px/.exec(styleStr)
+        colWidths.push(wM ? parseFloat(wM[1]) : 0)
       }
-      // 均等分割
-      const pct = (100 / cols.length).toFixed(3)
-      cols.forEach(col => { col.style.width = `${pct}%`; col.style.minWidth = '0' })
-    }
-  })
 
-  const result = host.innerHTML
-  document.body.removeChild(host)
-  return result
+      if (colWidths.length === 0) {
+        // col が無いテーブルはそのまま返す
+        return `<table${tableAttrs}>${tableBody}</table>`
+      }
+
+      const total = colWidths.reduce((s, w) => s + w, 0)
+      const allValid = colWidths.every(w => w > 0) && total > 0
+
+      // パーセンテージ計算（無効値があれば均等分割）
+      const pcts = allValid
+        ? colWidths.map(w => `${(w / total * 100).toFixed(3)}%`)
+        : colWidths.map(() => `${(100 / colWidths.length).toFixed(3)}%`)
+
+      // <col> タグの width を px → % に置換
+      let idx = 0
+      let newBody = tableBody.replace(/<col\b[^>]*>/gi, (colTag) => {
+        const pct = pcts[idx] ?? pcts[pcts.length - 1]
+        idx++
+        if (/style="/.test(colTag)) {
+          return colTag.replace(/style="([^"]*)"/, (_sm, s: string) => {
+            // width:Xpx を width:Y% に置換（min-width には触れない）
+            // (^|[\s;]) で先行文字を確認することで min-width: を誤置換しない
+            const newS = s.replace(
+              /(^|[\s;])(width:\s*)[\d.]+px/,
+              (_m, p1, p2) => `${p1}${p2}${pct}`
+            )
+            return `style="${/\bwidth:/.test(newS) ? newS : `width:${pct};${newS}`}"`
+          })
+        }
+        return `<col style="width:${pct}">`
+      })
+
+      // td/th の min-width を除去（table-layout:fixed なら col 幅が優先される）
+      newBody = newBody.replace(
+        /(<t[dh]\b[^>]*\bstyle=")([^"]*)/gi,
+        (_m, before: string, style: string) =>
+          before + style.replace(/(?:^|[\s;])min-width:\s*[\d.]+\w+\s*/gi, ' ').trim()
+      )
+
+      // table 自体に width:100% / table-layout:fixed を適用
+      let newAttrs: string
+      if (/style="/i.test(tableAttrs)) {
+        newAttrs = tableAttrs.replace(/style="([^"]*)"/, (_sm, s: string) => {
+          const cleaned = s
+            .replace(/(?:^|[\s;])width:\s*[^;]+(;|$)/gi, ' ')
+            .replace(/(?:^|[\s;])table-layout:\s*[^;]+(;|$)/gi, ' ')
+            .trim()
+          return `style="width:100%;table-layout:fixed;${cleaned}"`
+        })
+      } else {
+        newAttrs = `${tableAttrs} style="width:100%;table-layout:fixed;"`
+      }
+
+      return `<table${newAttrs}>${newBody}</table>`
+    }
+  )
 }
 
 /** PDFに使用するCSSスタイル */
