@@ -185,6 +185,7 @@ const PDF_STYLES = `
   * { box-sizing: border-box; }
   body {
     margin: 0; padding: 0;
+    position: relative;
     font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', 'Noto Sans JP', sans-serif;
     font-size: 9pt; line-height: 1.6; color: #333;
   }
@@ -221,9 +222,9 @@ function buildAgreedStampHtml(requestedAt: string | null, agreedAt: string | nul
 
   return `
 <div style="
-  position: fixed;
-  top: 12mm;
-  right: 12mm;
+  position: absolute;
+  top: 0;
+  right: 0;
   width: 160px;
   height: 160px;
   border: 4px solid ${RED};
