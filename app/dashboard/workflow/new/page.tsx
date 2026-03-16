@@ -423,6 +423,75 @@ export default function WorkflowNewPage() {
                     )}
                   </SectionCard>
 
+                  {/* 通勤手当 */}
+                  <SectionCard title="通勤手当">
+                    <p style={{ fontSize: '13px', color: '#6b7280', marginTop: 0, marginBottom: '16px' }}>
+                      住所変更に伴う通勤経路・交通費の変更がある場合は入力してください。
+                    </p>
+                    <Field>
+                      <Lbl>通勤経路</Lbl>
+                      <textarea
+                        value={form.commute_route || ''}
+                        onChange={e => setF('commute_route', e.target.value)}
+                        rows={4}
+                        style={{ ...smInp, resize: 'vertical', fontFamily: 'inherit' }}
+                      />
+                      <div style={{ fontSize: '12px', color: '#9ca3af', marginTop: '4px', lineHeight: 1.8 }}>
+                        例：<br />
+                        経路1／東京メトロ南北線　四ツ谷駅〜六本木一丁目駅<br />
+                        経路2／都営バス　四谷二丁目〜四谷駅前
+                      </div>
+                    </Field>
+                    <div style={{ marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#374151' }}>通勤手当1</div>
+                    <Grid3>
+                      <Field>
+                        <Lbl>定期券代</Lbl>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <input type="number" value={form.commute1_fee || ''} onChange={e => setF('commute1_fee', e.target.value)} style={{ ...smInp, flex: 1 }} />
+                          <span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span>
+                        </div>
+                      </Field>
+                      <Field>
+                        <Lbl>期間</Lbl>
+                        <select value={form.commute1_period || ''} onChange={e => setF('commute1_period', e.target.value)} style={smSel}>
+                          <option value=""></option>
+                          {COMMUTE_PERIODS.map(p => <option key={p}>{p}</option>)}
+                        </select>
+                      </Field>
+                      <Field>
+                        <Lbl>片道運賃</Lbl>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <input type="number" value={form.commute1_oneway || ''} onChange={e => setF('commute1_oneway', e.target.value)} style={{ ...smInp, flex: 1 }} />
+                          <span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span>
+                        </div>
+                      </Field>
+                    </Grid3>
+                    <div style={{ marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#374151', marginTop: '8px' }}>通勤手当2</div>
+                    <Grid3>
+                      <Field>
+                        <Lbl>定期券代</Lbl>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <input type="number" value={form.commute2_fee || ''} onChange={e => setF('commute2_fee', e.target.value)} style={{ ...smInp, flex: 1 }} />
+                          <span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span>
+                        </div>
+                      </Field>
+                      <Field>
+                        <Lbl>期間</Lbl>
+                        <select value={form.commute2_period || ''} onChange={e => setF('commute2_period', e.target.value)} style={smSel}>
+                          <option value=""></option>
+                          {COMMUTE_PERIODS.map(p => <option key={p}>{p}</option>)}
+                        </select>
+                      </Field>
+                      <Field>
+                        <Lbl>片道運賃</Lbl>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <input type="number" value={form.commute2_oneway || ''} onChange={e => setF('commute2_oneway', e.target.value)} style={{ ...smInp, flex: 1 }} />
+                          <span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span>
+                        </div>
+                      </Field>
+                    </Grid3>
+                  </SectionCard>
+
                   {/* 新しい緊急連絡先 */}
                   <SectionCard title="新しい緊急連絡先">
                     <Grid2>

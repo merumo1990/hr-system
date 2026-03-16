@@ -161,12 +161,32 @@ export default function WorkflowDetailPage() {
               </>
             )}
           </Section>
-          <Section title="通勤経路">
-            <Field label="出発地（住所）" value={rd.commute_from} />
-            <Field label="路線・交通手段" value={rd.commute_route} />
-            <Field label="通勤所要時間" value={rd.commute_time} />
-            <Field label="月額交通費" value={rd.commute_fee ? `${Number(rd.commute_fee).toLocaleString()}円` : undefined} />
-          </Section>
+          {(rd.commute_route || rd.commute1_fee || rd.commute2_fee) && (
+            <Section title="通勤手当">
+              {rd.commute_route && (
+                <div style={{ marginBottom: '1.2rem' }}>
+                  <div style={{ fontSize: '1.2rem', color: '#999', fontWeight: 600, marginBottom: '0.3rem' }}>通勤経路</div>
+                  <div style={{ fontSize: '1.5rem', color: '#333', whiteSpace: 'pre-wrap' }}>{rd.commute_route}</div>
+                </div>
+              )}
+              {(rd.commute1_fee || rd.commute1_period || rd.commute1_oneway) && (
+                <div style={{ marginBottom: '1rem' }}>
+                  <div style={{ fontSize: '1.2rem', color: '#999', fontWeight: 700, marginBottom: '0.5rem' }}>通勤手当1</div>
+                  <Field label="定期券代" value={rd.commute1_fee ? `${Number(rd.commute1_fee).toLocaleString()}円` : undefined} />
+                  <Field label="期間" value={rd.commute1_period} />
+                  <Field label="片道運賃" value={rd.commute1_oneway ? `${Number(rd.commute1_oneway).toLocaleString()}円` : undefined} />
+                </div>
+              )}
+              {(rd.commute2_fee || rd.commute2_period || rd.commute2_oneway) && (
+                <div>
+                  <div style={{ fontSize: '1.2rem', color: '#999', fontWeight: 700, marginBottom: '0.5rem' }}>通勤手当2</div>
+                  <Field label="定期券代" value={rd.commute2_fee ? `${Number(rd.commute2_fee).toLocaleString()}円` : undefined} />
+                  <Field label="期間" value={rd.commute2_period} />
+                  <Field label="片道運賃" value={rd.commute2_oneway ? `${Number(rd.commute2_oneway).toLocaleString()}円` : undefined} />
+                </div>
+              )}
+            </Section>
+          )}
           {(rd.emergency_last_name || rd.emergency_first_name || rd.emergency_phone) && (
             <Section title="緊急連絡先">
               <Field label="氏名" value={[rd.emergency_last_name, rd.emergency_first_name].filter(Boolean).join(' ')} />
