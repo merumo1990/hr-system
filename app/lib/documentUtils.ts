@@ -207,41 +207,63 @@ const PDF_STYLES = `
   img { max-width: 100%; height: auto; }
 `
 
-/** 合意済みスタンプのHTML（右上に固定表示） */
-const AGREED_STAMP_HTML = `
+/** 合意済みスタンプのHTML生成（右上に固定表示・まっすぐ） */
+function buildAgreedStampHtml(requestedAt: string | null, agreedAt: string | null): string {
+  const fmt = (iso: string | null) => {
+    if (!iso) return ''
+    const d = new Date(iso)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  }
+  const reqStr = fmt(requestedAt)
+  const agrStr = fmt(agreedAt)
+  const RED = 'rgba(185, 28, 28, 0.85)'
+
+  return `
 <div style="
   position: fixed;
-  top: 14mm;
-  right: 14mm;
-  width: 140px;
-  height: 140px;
-  border: 6px solid rgba(185, 28, 28, 0.82);
+  top: 12mm;
+  right: 12mm;
+  width: 160px;
+  height: 160px;
+  border: 5px solid ${RED};
   border-radius: 50%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  transform: rotate(-18deg);
   z-index: 9999;
   pointer-events: none;
-  box-shadow: inset 0 0 0 4px rgba(185, 28, 28, 0.20);
+  overflow: hidden;
+  font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', sans-serif;
+  box-shadow: inset 0 0 0 3px rgba(185, 28, 28, 0.18);
 ">
-  <div style="
-    text-align: center;
-    color: rgba(185, 28, 28, 0.82);
-    font-size: 22pt;
-    font-weight: 900;
-    line-height: 1.25;
-    letter-spacing: 0.05em;
-    font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', sans-serif;
-  ">合意<br>済み</div>
+  <div style="width:78%;border-bottom:1.5px solid ${RED};padding-bottom:5px;margin-bottom:5px;text-align:center;color:${RED};">
+    <div style="font-size:5.5pt;font-weight:700;letter-spacing:0.06em;margin-bottom:2px;">依頼日時</div>
+    ${reqStr ? `<div style="font-size:5pt;letter-spacing:0.02em;">${reqStr}</div>` : '<div style="font-size:5pt;color:transparent;">-</div>'}
+  </div>
+  <div style="font-size:19pt;font-weight:900;color:${RED};letter-spacing:0.08em;line-height:1;">合意済み</div>
+  <div style="width:78%;border-top:1.5px solid ${RED};padding-top:5px;margin-top:5px;text-align:center;color:${RED};">
+    ${agrStr ? `<div style="font-size:5pt;letter-spacing:0.02em;margin-bottom:2px;">${agrStr}</div>` : '<div style="font-size:5pt;color:transparent;">-</div>'}
+    <div style="font-size:5.5pt;font-weight:700;letter-spacing:0.06em;">署名日時</div>
+  </div>
 </div>`
+}
 
 /**
  * ドキュメントコンテンツをA4 PDFとして直接ダウンロードする
  * サーバーサイドでPuppeteerを使用するため印刷ダイアログは表示されない
  * @param isAgreed true の場合、右上に合意済みスタンプを押印する
+ * @param requestedAt 合意依頼日時（ISO文字列）
+ * @param agreedAt 署名日時（ISO文字列）
  */
-export async function downloadDocumentAsPdf(htmlContent: string, title: string, isAgreed = false): Promise<void> {
+export async function downloadDocumentAsPdf(
+  htmlContent: string,
+  title: string,
+  isAgreed = false,
+  requestedAt: string | null = null,
+  agreedAt: string | null = null,
+): Promise<void> {
   if (typeof window === 'undefined') return
 
   const processedHtml = prepareHtmlForPrint(htmlContent)
@@ -252,7 +274,7 @@ export async function downloadDocumentAsPdf(htmlContent: string, title: string, 
   <meta charset="utf-8">
   <style>${PDF_STYLES}</style>
 </head>
-<body>${processedHtml}${isAgreed ? AGREED_STAMP_HTML : ''}</body>
+<body>${processedHtml}${isAgreed ? buildAgreedStampHtml(requestedAt, agreedAt) : ''}</body>
 </html>`
 
   try {
