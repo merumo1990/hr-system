@@ -10,17 +10,19 @@ type FamilyMember = { id: number; relationship: string; last_name?: string | nul
 
 const PREF_LIST = ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県']
 const RELATIONSHIPS = ['配偶者', '長男', '長女', '次男', '次女', '三男', '三女', '父', '母', '祖父', '祖母', '義父', '義母', '兄', '弟', '姉', '妹', 'その他']
+const HOUSEHOLD_RELS = ['本人', '配偶者', '子', '父', '母', 'その他']
 const SOCIAL_INS = ['扶養しない', '扶養する', '不明']
 const TAX_STATUS = ['扶養しない', '扶養しない（同一生計配偶者）', '扶養する（源泉控除対象者）', '配偶者特別控除対象者', '不明']
+const COMMUTE_PERIODS = ['1ヶ月', '3ヶ月', '6ヶ月']
 
 function empName(e: Employee) { return e.last_name ? `${e.last_name}${e.first_name ?? ''}` : (e.name ?? `ID:${e.id}`) }
 function familyName(f: FamilyMember) { return f.last_name ? `${f.last_name}${f.first_name ?? ''}` : (f.name ?? `ID:${f.id}`) }
 
-const fetchAddress = async (postal: string) => {
-  const code = postal.replace('-', '')
-  if (code.length !== 7) return null
+const fetchAddressAPI = async (code: string) => {
+  const c = code.replace('-', '')
+  if (c.length !== 7) return null
   try {
-    const r = await fetch(`https://geoapi.heartrails.com/api/json?method=searchByPostal&postal=${code}`)
+    const r = await fetch(`https://geoapi.heartrails.com/api/json?method=searchByPostal&postal=${c}`)
     if (!r.ok) return null
     const d = await r.json()
     if (!d.response?.location?.length) return null
@@ -29,18 +31,51 @@ const fetchAddress = async (postal: string) => {
   } catch { return null }
 }
 
+// ── SmartHR-style components ──────────────────────────────────────────────────
+const smInp: React.CSSProperties = { width: '100%', padding: '7px 10px', fontSize: '14px', border: '1px solid #d1d5db', borderRadius: '4px', outline: 'none', boxSizing: 'border-box', background: 'white', lineHeight: '1.5' }
+const smSel: React.CSSProperties = { ...smInp, cursor: 'pointer' }
+
+const Req = () => <span style={{ marginLeft: '5px', padding: '1px 5px', background: '#f97316', color: 'white', borderRadius: '3px', fontSize: '11px', fontWeight: 700, verticalAlign: 'middle' }}>必須</span>
+
+function Lbl({ children, required }: { children: React.ReactNode; required?: boolean }) {
+  return <label style={{ display: 'block', fontSize: '13px', color: '#374151', marginBottom: '4px', fontWeight: 500 }}>{children}{required && <Req />}</label>
+}
+function Hint({ children }: { children: React.ReactNode }) {
+  return <p style={{ fontSize: '12px', color: '#9ca3af', margin: '3px 0 0' }}>{children}</p>
+}
+function Field({ children }: { children: React.ReactNode }) {
+  return <div style={{ marginBottom: '14px' }}>{children}</div>
+}
+function Grid2({ children }: { children: React.ReactNode }) {
+  return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>{children}</div>
+}
+function Grid3({ children }: { children: React.ReactNode }) {
+  return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>{children}</div>
+}
+function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div style={{ border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden', marginBottom: '20px' }}>
+      <div style={{ background: '#f9fafb', padding: '12px 20px', fontSize: '15px', fontWeight: 700, color: '#111827', borderBottom: '1px solid #e5e7eb' }}>{title}</div>
+      <div style={{ padding: '20px' }}>{children}</div>
+    </div>
+  )
+}
+// ──────────────────────────────────────────────────────────────────────────────
+
 export default function WorkflowNewPage() {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
+  const fileRef2 = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<'select' | 'form'>('select')
   const [selectedType, setSelectedType] = useState('')
   const [employees, setEmployees] = useState<Employee[]>([])
   const [selectedEmpId, setSelectedEmpId] = useState('')
   const [selectedEmp, setSelectedEmp] = useState<Employee | null>(null)
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([])
+  const [currentAddr, setCurrentAddr] = useState<Record<string, string>>({}) // previous address from DB
   const [form, setForm] = useState<Record<string, string>>({})
   const [file, setFile] = useState<File | null>(null)
-  const [juminSame, setJuminSame] = useState(true)
+  const [showJumin, setShowJumin] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -48,27 +83,61 @@ export default function WorkflowNewPage() {
   }, [])
 
   useEffect(() => {
-    if (selectedEmpId && selectedType === '扶養削除') {
+    if (!selectedEmpId) return
+    if (selectedType === '扶養削除') {
       supabase.from('family_members').select('id, relationship, last_name, first_name, name').eq('employee_id', selectedEmpId)
         .then(({ data }) => setFamilyMembers(data || []))
+    }
+    if (selectedType === '住所変更') {
+      supabase.from('employee_custom_data').select('field_name, field_value').eq('employee_id', selectedEmpId)
+        .in('field_name', ['current_postal_code', 'current_prefecture', 'current_city', 'current_street', 'current_building', 'current_address_yomigana', 'household_head_name'])
+        .then(({ data }) => {
+          const addr: Record<string, string> = {}
+          data?.forEach(d => { addr[d.field_name] = d.field_value })
+          setCurrentAddr(addr)
+        })
     }
   }, [selectedEmpId, selectedType])
 
   function setF(key: string, val: string) { setForm(p => ({ ...p, [key]: val })) }
 
-  async function autoFillAddress(postalKey: string, prefKey: string, cityKey: string, streetKey: string) {
-    const postal = form[postalKey] || ''
-    const addr = await fetchAddress(postal)
-    if (addr) { setF(prefKey, addr.prefecture); setF(cityKey, addr.city); setF(streetKey, addr.street) }
+  // Postal code auto-fill
+  async function autoFill(p1Key: string, p2Key: string, prefKey: string, cityKey: string, streetKey: string) {
+    const p1 = form[p1Key] || ''
+    const p2 = form[p2Key] || ''
+    const combined = p1 + p2
+    const addr = await fetchAddressAPI(combined)
+    if (addr) {
+      setF(prefKey, addr.prefecture)
+      setF(cityKey, addr.city)
+      if (!form[streetKey]) setF(streetKey, addr.street)
+      // save combined postal code
+      setF(p1Key.replace('_p1', '_postal_code'), combined)
+    }
+    // always keep combined
+    setF(p1Key.replace('_p1', '_postal_code'), combined)
+  }
+
+  // Copy current address to another prefix
+  function copyAddress(from: string, to: string) {
+    const fields = ['_postal_code', '_prefecture', '_city', '_street', '_building', '_address_yomigana', '_p1', '_p2']
+    fields.forEach(f => {
+      const val = form[from + f]
+      if (val) setF(to + f, val)
+    })
   }
 
   async function handleSubmit() {
     if (!selectedEmpId) { alert('従業員を選択してください'); return }
     if (selectedType === '住所変更') {
       if (!form.changed_date) { alert('変更日を入力してください'); return }
-      if (!form.current_postal_code || !form.current_city) { alert('現住所（郵便番号・市区町村）を入力してください'); return }
-      if (!file) { alert('証明書類を添付してください'); return }
+      if (!form.current_postal_code && !(form.cur_p1 && form.cur_p2)) { alert('郵便番号を入力してください'); return }
+      if (!form.current_city) { alert('市区町村を入力してください'); return }
+      if (!form.current_street) { alert('丁目・番地を入力してください'); return }
+      if (!file) { alert('現住所を確認できる書類を添付してください'); return }
     }
+    if (selectedType === '通勤経路変更' && !form.changed_date) { alert('変更日を入力してください'); return }
+
     setSaving(true)
     try {
       let attachmentUrl: string | null = null
@@ -77,26 +146,33 @@ export default function WorkflowNewPage() {
         const path = `${selectedEmpId}/${Date.now()}.${ext}`
         const { data: upData, error: upErr } = await supabase.storage.from('workflow-attachments').upload(path, file)
         if (upErr) { alert('ファイルのアップロードに失敗しました: ' + upErr.message); setSaving(false); return }
-        const { data: { publicUrl } } = supabase.storage.from('workflow-attachments').getPublicUrl(upData.path)
-        attachmentUrl = publicUrl
+        attachmentUrl = upData.path
       }
 
+      // Combine split postal codes
       const requestData = { ...form }
-      if (selectedType === '住所変更' && juminSame) {
-        requestData.jumin_postal_code = form.current_postal_code || ''
+      if (form.cur_p1 || form.cur_p2) requestData.current_postal_code = (form.cur_p1 || '') + (form.cur_p2 || '')
+      if (form.jum_p1 || form.jum_p2) requestData.jumin_postal_code = (form.jum_p1 || '') + (form.jum_p2 || '')
+      if (form.eme_p1 || form.eme_p2) requestData.emergency_postal_code = (form.eme_p1 || '') + (form.eme_p2 || '')
+      if (form.eme_ph1 || form.eme_ph2 || form.eme_ph3) requestData.emergency_phone = [form.eme_ph1, form.eme_ph2, form.eme_ph3].filter(Boolean).join('-')
+
+      // 住民票住所: if not shown, same as current
+      if (selectedType === '住所変更' && !showJumin) {
+        requestData.jumin_postal_code = requestData.current_postal_code || ''
         requestData.jumin_prefecture  = form.current_prefecture  || ''
         requestData.jumin_city        = form.current_city        || ''
         requestData.jumin_street      = form.current_street      || ''
         requestData.jumin_building    = form.current_building    || ''
+        requestData.jumin_same        = 'true'
       }
 
       const emp = employees.find(e => e.id === parseInt(selectedEmpId))
       const { error } = await supabase.from('workflow_requests').insert({
-        type:          selectedType,
-        employee_id:   parseInt(selectedEmpId),
-        employee_name: emp ? empName(emp) : '',
-        status:        '申請中',
-        request_data:  requestData,
+        type:           selectedType,
+        employee_id:    parseInt(selectedEmpId),
+        employee_name:  emp ? empName(emp) : '',
+        status:         '申請中',
+        request_data:   requestData,
         attachment_url: attachmentUrl,
       })
       if (error) { alert('申請の保存に失敗しました: ' + error.message); setSaving(false); return }
@@ -106,48 +182,105 @@ export default function WorkflowNewPage() {
     finally { setSaving(false) }
   }
 
-  const inp: React.CSSProperties = { width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }
-  const label: React.CSSProperties = { display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }
-  const req = <span style={{ color: '#ef4444' }}>*</span>
-
   const TYPES = [
-    { type: '住所変更',   icon: '🏠', desc: '現住所・住民票住所・通勤経路の変更' },
-    { type: '扶養追加',   icon: '👨‍👩‍👧', desc: '扶養家族の追加登録' },
-    { type: '扶養削除',   icon: '👤', desc: '扶養家族の削除' },
-    { type: '氏名変更',   icon: '✍️', desc: '氏名・ヨミガナの変更' },
+    { type: '住所変更',    icon: '🏠', desc: '現住所・住民票住所・通勤経路の変更' },
+    { type: '扶養追加',    icon: '👨‍👩‍👧', desc: '扶養家族の追加登録' },
+    { type: '扶養削除',    icon: '👤', desc: '扶養家族の削除' },
+    { type: '氏名変更',    icon: '✍️', desc: '氏名・ヨミガナの変更' },
     { type: '通勤経路変更', icon: '🚃', desc: '通勤経路・交通費の変更' },
   ]
+
+  // ── Reusable postal code row ──────────────────────────────────────────────
+  function PostalRow({ p1Key, p2Key, postalKey, prefKey, cityKey, streetKey, required }: {
+    p1Key: string; p2Key: string; postalKey: string; prefKey: string; cityKey: string; streetKey: string; required?: boolean
+  }) {
+    return (
+      <Field>
+        <Lbl required={required}>住所（郵便番号）</Lbl>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <input maxLength={3} value={form[p1Key] || ''} onChange={e => { setF(p1Key, e.target.value); if (e.target.value.length === 3) document.getElementById(p2Key)?.focus() }}
+            style={{ ...smInp, width: '70px' }} />
+          <span style={{ color: '#6b7280' }}>－</span>
+          <input id={p2Key} maxLength={4} value={form[p2Key] || ''}
+            onChange={e => setF(p2Key, e.target.value)}
+            onBlur={() => autoFill(p1Key, p2Key, prefKey, cityKey, streetKey)}
+            style={{ ...smInp, width: '90px' }} />
+        </div>
+        <Hint>例：106-0041</Hint>
+      </Field>
+    )
+  }
+
+  function PrefRow({ prefKey, required }: { prefKey: string; required?: boolean }) {
+    return (
+      <Field>
+        <Lbl required={required}>住所（都道府県）</Lbl>
+        <select value={form[prefKey] || ''} onChange={e => setF(prefKey, e.target.value)} style={smSel}>
+          <option value=""></option>
+          {PREF_LIST.map(p => <option key={p}>{p}</option>)}
+        </select>
+        <Hint>例：東京都</Hint>
+      </Field>
+    )
+  }
+
+  function AddressFields({ prefix, cityReq, streetReq }: { prefix: string; cityReq?: boolean; streetReq?: boolean }) {
+    return (
+      <>
+        <PostalRow p1Key={`${prefix}p1`} p2Key={`${prefix}p2`} postalKey={`${prefix}postal_code`} prefKey={`${prefix}prefecture`} cityKey={`${prefix}city`} streetKey={`${prefix}street`} required={cityReq} />
+        <PrefRow prefKey={`${prefix}prefecture`} required={cityReq} />
+        <Field>
+          <Lbl required={cityReq}>住所（市区町村）</Lbl>
+          <input value={form[`${prefix}city`] || ''} onChange={e => setF(`${prefix}city`, e.target.value)} style={smInp} />
+          <Hint>例：港区</Hint>
+        </Field>
+        <Field>
+          <Lbl required={streetReq}>住所（丁目・番地）</Lbl>
+          <input value={form[`${prefix}street`] || ''} onChange={e => setF(`${prefix}street`, e.target.value)} style={smInp} />
+          <Hint>例：麻布台4-5-6</Hint>
+        </Field>
+        <Field>
+          <Lbl>住所（建物名・部屋番号）</Lbl>
+          <input value={form[`${prefix}building`] || ''} onChange={e => setF(`${prefix}building`, e.target.value)} style={smInp} />
+          <Hint>例：スマートエイチアールビル 209</Hint>
+        </Field>
+        <Field>
+          <Lbl>住所（ヨミガナ）</Lbl>
+          <input value={form[`${prefix}address_yomigana`] || ''} onChange={e => setF(`${prefix}address_yomigana`, e.target.value)} style={smInp} placeholder="カタカナで入力" />
+          <Hint>例：トウキョウ ミナトク アザブダイ</Hint>
+        </Field>
+      </>
+    )
+  }
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
       <Sidebar />
-      <div style={{ flex: 1, padding: '3rem', minWidth: 0, maxWidth: '900px' }}>
+      <div style={{ flex: 1, padding: '3rem', minWidth: 0, maxWidth: '820px' }}>
 
         <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#333', margin: 0 }}>新規申請</h1>
           <button onClick={() => router.push('/dashboard/workflow')} style={{ padding: '1rem 2rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>← 戻る</button>
         </div>
 
-        {/* 従業員選択（常時表示） */}
+        {/* ① 従業員選択 */}
         <div style={{ background: 'white', borderRadius: '2rem', padding: '2.5rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
           <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#333', marginBottom: '1.5rem' }}>① 申請従業員を選択</div>
-          <select value={selectedEmpId} onChange={e => { setSelectedEmpId(e.target.value); setSelectedEmp(employees.find(emp => emp.id === parseInt(e.target.value)) || null) }} style={inp}>
+          <select value={selectedEmpId} onChange={e => { setSelectedEmpId(e.target.value); setSelectedEmp(employees.find(emp => emp.id === parseInt(e.target.value)) || null) }}
+            style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }}>
             <option value="">従業員を選択してください...</option>
             {employees.map(e => <option key={e.id} value={e.id}>{empName(e)}{e.department ? `（${e.department}）` : ''}</option>)}
           </select>
         </div>
 
-        {/* タイプ選択 */}
+        {/* ② タイプ選択 */}
         {step === 'select' && (
           <div style={{ background: 'white', borderRadius: '2rem', padding: '2.5rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
             <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#333', marginBottom: '1.5rem' }}>② 申請タイプを選択</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '1.5rem' }}>
               {TYPES.map(t => (
-                <button key={t.type} onClick={() => { setSelectedType(t.type); setStep('form'); setForm({}) }} disabled={!selectedEmpId}
-                  style={{ padding: '2rem', background: !selectedEmpId ? '#f9fafb' : 'linear-gradient(135deg, #f8f9ff 0%, #f0f0ff 100%)', border: `2px solid ${!selectedEmpId ? '#e5e7eb' : '#c7d2fe'}`, borderRadius: '1.5rem', cursor: !selectedEmpId ? 'not-allowed' : 'pointer', textAlign: 'left', transition: 'all 0.15s' }}
-                  onMouseEnter={e => { if (selectedEmpId) e.currentTarget.style.borderColor = '#667eea' }}
-                  onMouseLeave={e => { if (selectedEmpId) e.currentTarget.style.borderColor = '#c7d2fe' }}
-                >
+                <button key={t.type} onClick={() => { setSelectedType(t.type); setStep('form'); setForm({}); setFile(null); setShowJumin(false) }} disabled={!selectedEmpId}
+                  style={{ padding: '2rem', background: !selectedEmpId ? '#f9fafb' : 'linear-gradient(135deg, #f8f9ff 0%, #f0f0ff 100%)', border: `2px solid ${!selectedEmpId ? '#e5e7eb' : '#c7d2fe'}`, borderRadius: '1.5rem', cursor: !selectedEmpId ? 'not-allowed' : 'pointer', textAlign: 'left' }}>
                   <div style={{ fontSize: '2.5rem', marginBottom: '0.8rem' }}>{t.icon}</div>
                   <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#333', marginBottom: '0.4rem' }}>{t.type}</div>
                   <div style={{ fontSize: '1.2rem', color: '#666' }}>{t.desc}</div>
@@ -165,164 +298,262 @@ export default function WorkflowNewPage() {
               <span style={{ fontSize: '1.8rem', fontWeight: 700, color: 'white' }}>{selectedType}申請フォーム</span>
               <button onClick={() => setStep('select')} style={{ marginLeft: 'auto', padding: '0.6rem 1.5rem', background: 'rgba(255,255,255,0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.4)', borderRadius: '0.8rem', fontSize: '1.3rem', cursor: 'pointer' }}>← タイプを変更</button>
             </div>
-            <div style={{ background: 'white', padding: '3rem', borderRadius: '0 0 2rem 2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+            <div style={{ background: 'white', padding: '2.5rem 3rem', borderRadius: '0 0 2rem 2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
 
-              {/* 住所変更 */}
+              {/* ══════════════════════════════════════════════════════
+                  住所変更
+              ══════════════════════════════════════════════════════ */}
               {selectedType === '住所変更' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
-                  <div>
-                    <label style={label}>変更日 {req}</label>
-                    <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)} style={inp} />
+                <div>
+                  {/* 変更日 */}
+                  <div style={{ marginBottom: '20px' }}>
+                    <Lbl required>変更日</Lbl>
+                    <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)}
+                      style={{ ...smInp, width: '200px' }} />
                   </div>
 
-                  <div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#667eea', marginBottom: '1.5rem', paddingBottom: '0.8rem', borderBottom: '2px solid #e0e7ff' }}>🏠 現住所</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                      <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '1rem' }}>
-                        <div style={{ flex: 1 }}>
-                          <label style={label}>郵便番号 {req}</label>
-                          <input value={form.current_postal_code || ''} onChange={e => setF('current_postal_code', e.target.value)}
-                            onBlur={() => autoFillAddress('current_postal_code', 'current_prefecture', 'current_city', 'current_street')}
-                            placeholder="1234567（ハイフン不要）" style={inp} />
-                        </div>
-                        <div style={{ flex: 2 }}>
-                          <label style={label}>都道府県 {req}</label>
-                          <select value={form.current_prefecture || ''} onChange={e => setF('current_prefecture', e.target.value)} style={inp}>
-                            <option value="">選択...</option>
-                            {PREF_LIST.map(p => <option key={p}>{p}</option>)}
-                          </select>
-                        </div>
-                      </div>
-                      <div>
-                        <label style={label}>市区町村 {req}</label>
-                        <input value={form.current_city || ''} onChange={e => setF('current_city', e.target.value)} style={inp} />
-                      </div>
-                      <div>
-                        <label style={label}>番地</label>
-                        <input value={form.current_street || ''} onChange={e => setF('current_street', e.target.value)} style={inp} />
-                      </div>
-                      <div style={{ gridColumn: '1 / -1' }}>
-                        <label style={label}>建物名・部屋番号</label>
-                        <input value={form.current_building || ''} onChange={e => setF('current_building', e.target.value)} style={inp} />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', marginBottom: '1.5rem', paddingBottom: '0.8rem', borderBottom: '2px solid #e0e7ff' }}>
-                      <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#667eea' }}>📄 住民票住所</div>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', cursor: 'pointer', fontSize: '1.4rem', color: '#555' }}>
-                        <input type="checkbox" checked={juminSame} onChange={e => setJuminSame(e.target.checked)} style={{ width: '1.8rem', height: '1.8rem', accentColor: '#667eea' }} />
-                        現住所と同じ
-                      </label>
-                    </div>
-                    {!juminSame && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                        <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '1rem' }}>
-                          <div style={{ flex: 1 }}>
-                            <label style={label}>郵便番号</label>
-                            <input value={form.jumin_postal_code || ''} onChange={e => setF('jumin_postal_code', e.target.value)}
-                              onBlur={() => autoFillAddress('jumin_postal_code', 'jumin_prefecture', 'jumin_city', 'jumin_street')}
-                              placeholder="1234567" style={inp} />
-                          </div>
-                          <div style={{ flex: 2 }}>
-                            <label style={label}>都道府県</label>
-                            <select value={form.jumin_prefecture || ''} onChange={e => setF('jumin_prefecture', e.target.value)} style={inp}>
-                              <option value="">選択...</option>
-                              {PREF_LIST.map(p => <option key={p}>{p}</option>)}
-                            </select>
-                          </div>
-                        </div>
-                        <div><label style={label}>市区町村</label><input value={form.jumin_city || ''} onChange={e => setF('jumin_city', e.target.value)} style={inp} /></div>
-                        <div><label style={label}>番地</label><input value={form.jumin_street || ''} onChange={e => setF('jumin_street', e.target.value)} style={inp} /></div>
-                        <div style={{ gridColumn: '1 / -1' }}><label style={label}>建物名・部屋番号</label><input value={form.jumin_building || ''} onChange={e => setF('jumin_building', e.target.value)} style={inp} /></div>
+                  {/* 新しい住所 */}
+                  <SectionCard title="新しい住所">
+                    {/* 変更前住所 表示 */}
+                    {(currentAddr.current_prefecture || currentAddr.current_city) && (
+                      <div style={{ background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px 16px', marginBottom: '14px', fontSize: '13px', color: '#374151', lineHeight: 1.8 }}>
+                        <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: 600, marginBottom: '4px' }}>変更前の住所</div>
+                        {currentAddr.current_postal_code && <div>〒{currentAddr.current_postal_code.slice(0,3)}-{currentAddr.current_postal_code.slice(3)}</div>}
+                        <div>{currentAddr.current_prefecture} {currentAddr.current_city} {currentAddr.current_street} {currentAddr.current_building}</div>
+                        {currentAddr.household_head_name && <div>変更前の世帯主：{currentAddr.household_head_name}</div>}
                       </div>
                     )}
-                  </div>
 
-                  <div>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#667eea', marginBottom: '1.5rem', paddingBottom: '0.8rem', borderBottom: '2px solid #e0e7ff' }}>🚃 通勤経路</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                      <div><label style={label}>出発地（最寄り駅・住所）</label><input value={form.commute_from || ''} onChange={e => setF('commute_from', e.target.value)} placeholder="例: ○○駅" style={inp} /></div>
-                      <div><label style={label}>路線・交通手段</label><input value={form.commute_route || ''} onChange={e => setF('commute_route', e.target.value)} placeholder="例: ○○線→△△線" style={inp} /></div>
-                      <div><label style={label}>所要時間（分）</label><input type="number" value={form.commute_time || ''} onChange={e => setF('commute_time', e.target.value)} placeholder="30" style={inp} /></div>
-                      <div><label style={label}>月額交通費（円）</label><input type="number" value={form.commute_fee || ''} onChange={e => setF('commute_fee', e.target.value)} placeholder="10000" style={inp} /></div>
-                    </div>
-                  </div>
+                    {/* 変更前住所をコピー */}
+                    {(currentAddr.current_prefecture || currentAddr.current_city) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (currentAddr.current_postal_code) {
+                            setF('cur_p1', currentAddr.current_postal_code.slice(0,3))
+                            setF('cur_p2', currentAddr.current_postal_code.slice(3))
+                          }
+                          setF('current_prefecture', currentAddr.current_prefecture || '')
+                          setF('current_city', currentAddr.current_city || '')
+                          setF('current_street', currentAddr.current_street || '')
+                          setF('current_building', currentAddr.current_building || '')
+                          setF('current_address_yomigana', currentAddr.current_address_yomigana || '')
+                        }}
+                        style={{ color: '#3b82f6', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer', padding: '0 0 12px', textDecoration: 'underline' }}
+                      >
+                        ⇄ 変更前の住所をコピーする
+                      </button>
+                    )}
 
-                  <div>
-                    <label style={label}>証明書類（住民票・公共料金領収書など） {req}</label>
-                    <div onClick={() => fileRef.current?.click()} style={{ border: `2px dashed ${file ? '#10b981' : '#e5e7eb'}`, borderRadius: '1rem', padding: '2.5rem', textAlign: 'center', cursor: 'pointer', background: file ? '#f0fdf4' : '#fafafa' }}>
+                    <AddressFields prefix="cur_" cityReq streetReq />
+
+                    {/* 世帯主 */}
+                    <Field>
+                      <Lbl>世帯主の氏名</Lbl>
+                      <input value={form.household_head_name || ''} onChange={e => setF('household_head_name', e.target.value)}
+                        style={smInp} placeholder="世帯主の氏名を入力してください。" />
+                    </Field>
+                    <Field>
+                      <Lbl>世帯主の続柄</Lbl>
+                      <select value={form.household_head_relationship || ''} onChange={e => setF('household_head_relationship', e.target.value)} style={{ ...smSel, width: '160px' }}>
+                        <option value=""></option>
+                        {HOUSEHOLD_RELS.map(r => <option key={r}>{r}</option>)}
+                      </select>
+                    </Field>
+
+                    {/* 証明書類 */}
+                    <Field>
+                      <Lbl required>現住所を確認できる書類</Lbl>
                       <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
-                      {file ? (
-                        <div>
-                          <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>📎</div>
-                          <div style={{ fontSize: '1.5rem', fontWeight: 600, color: '#065f46' }}>{file.name}</div>
-                          <button onClick={e => { e.stopPropagation(); setFile(null) }} style={{ marginTop: '0.8rem', padding: '0.4rem 1.2rem', background: '#fee2e2', color: '#991b1b', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer' }}>削除</button>
+                      <button type="button" onClick={() => fileRef.current?.click()}
+                        style={{ padding: '7px 16px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        📁 {file ? file.name : 'ファイルを選択...'}
+                      </button>
+                      {file && <button type="button" onClick={() => setFile(null)} style={{ marginTop: '4px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}>削除</button>}
+                      <Hint>PDF・JPG・PNG 対応</Hint>
+                    </Field>
+                  </SectionCard>
+
+                  {/* 新しい住民票住所 */}
+                  <SectionCard title="新しい住民票住所">
+                    {!showJumin ? (
+                      <button type="button" onClick={() => setShowJumin(true)}
+                        style={{ padding: '8px 20px', border: '1px solid #3b82f6', borderRadius: '4px', background: 'white', color: '#3b82f6', fontSize: '14px', cursor: 'pointer', fontWeight: 600 }}>
+                        ＋ 住民票住所を入力する
+                      </button>
+                    ) : (
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                          <button type="button"
+                            onClick={() => {
+                              setF('jum_p1', form.cur_p1 || '')
+                              setF('jum_p2', form.cur_p2 || '')
+                              setF('jumin_prefecture', form.current_prefecture || '')
+                              setF('jumin_city', form.current_city || '')
+                              setF('jumin_street', form.current_street || '')
+                              setF('jumin_building', form.current_building || '')
+                              setF('jumin_address_yomigana', form.current_address_yomigana || '')
+                            }}
+                            style={{ color: '#3b82f6', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer', textDecoration: 'underline' }}>
+                            ⇄ 現住所をコピーする
+                          </button>
+                          <button type="button" onClick={() => setShowJumin(false)} style={{ color: '#6b7280', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer' }}>× 閉じる</button>
                         </div>
-                      ) : (
-                        <div>
-                          <div style={{ fontSize: '3rem', marginBottom: '0.8rem' }}>📁</div>
-                          <div style={{ fontSize: '1.4rem', color: '#667eea', fontWeight: 600 }}>クリックしてファイルを選択</div>
-                          <div style={{ fontSize: '1.2rem', color: '#999', marginTop: '0.4rem' }}>PDF・JPG・PNG 対応</div>
-                        </div>
-                      )}
+                        <PostalRow p1Key="jum_p1" p2Key="jum_p2" postalKey="jumin_postal_code" prefKey="jumin_prefecture" cityKey="jumin_city" streetKey="jumin_street" />
+                        <PrefRow prefKey="jumin_prefecture" />
+                        <Field>
+                          <Lbl>住所（市区町村）</Lbl>
+                          <input value={form.jumin_city || ''} onChange={e => setF('jumin_city', e.target.value)} style={smInp} /><Hint>例：港区</Hint>
+                        </Field>
+                        <Field>
+                          <Lbl>住所（丁目・番地）</Lbl>
+                          <input value={form.jumin_street || ''} onChange={e => setF('jumin_street', e.target.value)} style={smInp} /><Hint>例：麻布台4-5-6</Hint>
+                        </Field>
+                        <Field>
+                          <Lbl>住所（建物名・部屋番号）</Lbl>
+                          <input value={form.jumin_building || ''} onChange={e => setF('jumin_building', e.target.value)} style={smInp} />
+                        </Field>
+                        <Field>
+                          <Lbl>住所（ヨミガナ）</Lbl>
+                          <input value={form.jumin_address_yomigana || ''} onChange={e => setF('jumin_address_yomigana', e.target.value)} style={smInp} placeholder="カタカナで入力" />
+                        </Field>
+                      </div>
+                    )}
+                  </SectionCard>
+
+                  {/* 新しい緊急連絡先 */}
+                  <SectionCard title="新しい緊急連絡先">
+                    <Grid2>
+                      <Field><Lbl>緊急連絡先の姓</Lbl><input value={form.emergency_last_name || ''} onChange={e => setF('emergency_last_name', e.target.value)} style={smInp} /></Field>
+                      <Field><Lbl>緊急連絡先の名</Lbl><input value={form.emergency_first_name || ''} onChange={e => setF('emergency_first_name', e.target.value)} style={smInp} /></Field>
+                      <Field><Lbl>緊急連絡先の姓（ヨミガナ）</Lbl><input value={form.emergency_last_name_kana || ''} onChange={e => setF('emergency_last_name_kana', e.target.value)} style={smInp} placeholder="カタカナ" /></Field>
+                      <Field><Lbl>緊急連絡先の名（ヨミガナ）</Lbl><input value={form.emergency_first_name_kana || ''} onChange={e => setF('emergency_first_name_kana', e.target.value)} style={smInp} placeholder="カタカナ" /></Field>
+                    </Grid2>
+                    <Field>
+                      <Lbl>緊急連絡先の続柄</Lbl>
+                      <input value={form.emergency_relationship || ''} onChange={e => setF('emergency_relationship', e.target.value)} style={{ ...smInp, width: '200px' }} />
+                    </Field>
+                    <Field>
+                      <Lbl>緊急連絡先の電話番号</Lbl>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <input maxLength={4} value={form.eme_ph1 || ''} onChange={e => setF('eme_ph1', e.target.value)} style={{ ...smInp, width: '70px' }} />
+                        <span style={{ color: '#6b7280' }}>－</span>
+                        <input maxLength={4} value={form.eme_ph2 || ''} onChange={e => setF('eme_ph2', e.target.value)} style={{ ...smInp, width: '80px' }} />
+                        <span style={{ color: '#6b7280' }}>－</span>
+                        <input maxLength={4} value={form.eme_ph3 || ''} onChange={e => setF('eme_ph3', e.target.value)} style={{ ...smInp, width: '80px' }} />
+                      </div>
+                    </Field>
+
+                    {/* 緊急連絡先の住所 */}
+                    <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: '14px', marginTop: '6px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '12px', display: 'flex', justifyContent: 'space-between' }}>
+                        <span>緊急連絡先の住所</span>
+                        <button type="button"
+                          onClick={() => {
+                            setF('eme_p1', form.cur_p1 || '')
+                            setF('eme_p2', form.cur_p2 || '')
+                            setF('emergency_prefecture', form.current_prefecture || '')
+                            setF('emergency_city', form.current_city || '')
+                            setF('emergency_street', form.current_street || '')
+                            setF('emergency_building', form.current_building || '')
+                            setF('emergency_address_yomigana', form.current_address_yomigana || '')
+                          }}
+                          style={{ color: '#3b82f6', background: 'none', border: 'none', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline' }}>
+                          ⊕ 現住所をコピーする
+                        </button>
+                      </div>
+                      <PostalRow p1Key="eme_p1" p2Key="eme_p2" postalKey="emergency_postal_code" prefKey="emergency_prefecture" cityKey="emergency_city" streetKey="emergency_street" />
+                      <PrefRow prefKey="emergency_prefecture" />
+                      <Field><Lbl>住所（市区町村）</Lbl><input value={form.emergency_city || ''} onChange={e => setF('emergency_city', e.target.value)} style={smInp} /><Hint>例：港区</Hint></Field>
+                      <Field><Lbl>住所（丁目・番地）</Lbl><input value={form.emergency_street || ''} onChange={e => setF('emergency_street', e.target.value)} style={smInp} /></Field>
+                      <Field><Lbl>住所（建物名・部屋番号）</Lbl><input value={form.emergency_building || ''} onChange={e => setF('emergency_building', e.target.value)} style={smInp} /></Field>
+                      <Field><Lbl>住所（ヨミガナ）</Lbl><input value={form.emergency_address_yomigana || ''} onChange={e => setF('emergency_address_yomigana', e.target.value)} style={smInp} placeholder="カタカナで入力" /></Field>
                     </div>
-                  </div>
+                  </SectionCard>
                 </div>
               )}
 
-              {/* 扶養追加 */}
+              {/* ══════════════════════════════════════════════════════
+                  扶養追加
+              ══════════════════════════════════════════════════════ */}
               {selectedType === '扶養追加' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                     <div style={{ gridColumn: '1 / -1' }}>
-                      <label style={label}>続柄 {req}</label>
-                      <select value={form.relationship || ''} onChange={e => setF('relationship', e.target.value)} style={inp}>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>続柄 <span style={{ color: '#ef4444' }}>*</span></label>
+                      <select value={form.relationship || ''} onChange={e => setF('relationship', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }}>
                         <option value="">選択してください</option>
                         {RELATIONSHIPS.map(r => <option key={r}>{r}</option>)}
                       </select>
                     </div>
-                    <div><label style={label}>姓 {req}</label><input value={form.last_name || ''} onChange={e => setF('last_name', e.target.value)} style={inp} /></div>
-                    <div><label style={label}>名 {req}</label><input value={form.first_name || ''} onChange={e => setF('first_name', e.target.value)} style={inp} /></div>
-                    <div><label style={label}>姓（ヨミガナ）</label><input value={form.last_name_kana || ''} onChange={e => setF('last_name_kana', e.target.value)} placeholder="カタカナ" style={inp} /></div>
-                    <div><label style={label}>名（ヨミガナ）</label><input value={form.first_name_kana || ''} onChange={e => setF('first_name_kana', e.target.value)} placeholder="カタカナ" style={inp} /></div>
-                    <div><label style={label}>生年月日</label><input type="date" value={form.birth_date || ''} onChange={e => setF('birth_date', e.target.value)} style={inp} /></div>
+                    {[['姓', 'last_name', true], ['名', 'first_name', true], ['姓（ヨミガナ）', 'last_name_kana', false], ['名（ヨミガナ）', 'first_name_kana', false]].map(([lbl, key, req]) => (
+                      <div key={String(key)}>
+                        <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>{String(lbl)}{req && <span style={{ color: '#ef4444' }}> *</span>}</label>
+                        <input value={form[String(key)] || ''} onChange={e => setF(String(key), e.target.value)}
+                          style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                      </div>
+                    ))}
                     <div>
-                      <label style={label}>性別</label>
-                      <select value={form.gender || ''} onChange={e => setF('gender', e.target.value)} style={inp}>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>生年月日</label>
+                      <input type="date" value={form.birth_date || ''} onChange={e => setF('birth_date', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>性別</label>
+                      <select value={form.gender || ''} onChange={e => setF('gender', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }}>
                         <option value="">選択</option><option>男</option><option>女</option><option>その他</option>
                       </select>
                     </div>
-                    <div><label style={label}>電話番号</label><input value={form.phone || ''} onChange={e => setF('phone', e.target.value)} style={inp} /></div>
-                    <div><label style={label}>職業</label><input value={form.occupation || ''} onChange={e => setF('occupation', e.target.value)} style={inp} /></div>
                     <div>
-                      <label style={label}>同居・別居</label>
-                      <select value={form.residence || '同居'} onChange={e => setF('residence', e.target.value)} style={inp}>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>電話番号</label>
+                      <input value={form.phone || ''} onChange={e => setF('phone', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>職業</label>
+                      <input value={form.occupation || ''} onChange={e => setF('occupation', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>同居・別居</label>
+                      <select value={form.residence || '同居'} onChange={e => setF('residence', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }}>
                         <option>同居</option><option>別居</option>
                       </select>
                     </div>
-                    <div><label style={label}>年収見込み（円）</label><input type="number" value={form.annual_estimated_income || ''} onChange={e => setF('annual_estimated_income', e.target.value)} style={inp} /></div>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                     <div>
-                      <label style={label}>社会保険の扶養状況</label>
-                      <select value={form.social_insurance_status || '不明'} onChange={e => setF('social_insurance_status', e.target.value)} style={inp}>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>年収見込み（円）</label>
+                      <input type="number" value={form.annual_estimated_income || ''} onChange={e => setF('annual_estimated_income', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>社会保険の扶養状況</label>
+                      <select value={form.social_insurance_status || '不明'} onChange={e => setF('social_insurance_status', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }}>
                         {SOCIAL_INS.map(s => <option key={s}>{s}</option>)}
                       </select>
                     </div>
                     <div>
-                      <label style={label}>税法上の扶養状況</label>
-                      <select value={form.tax_status || '扶養しない'} onChange={e => setF('tax_status', e.target.value)} style={inp}>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>税法上の扶養状況</label>
+                      <select value={form.tax_status || '扶養しない'} onChange={e => setF('tax_status', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }}>
                         {TAX_STATUS.map(s => <option key={s}>{s}</option>)}
                       </select>
                     </div>
-                    <div><label style={label}>変更日</label><input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)} style={inp} /></div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>変更日</label>
+                      <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
                   </div>
                 </div>
               )}
 
-              {/* 扶養削除 */}
+              {/* ══════════════════════════════════════════════════════
+                  扶養削除
+              ══════════════════════════════════════════════════════ */}
               {selectedType === '扶養削除' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                   {familyMembers.length === 0 ? (
@@ -331,11 +562,12 @@ export default function WorkflowNewPage() {
                     </div>
                   ) : (
                     <div>
-                      <label style={label}>削除する扶養家族 {req}</label>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>削除する扶養家族 <span style={{ color: '#ef4444' }}>*</span></label>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
                         {familyMembers.map(f => (
                           <label key={f.id} style={{ display: 'flex', alignItems: 'center', gap: '1.2rem', padding: '1.2rem 1.5rem', background: form.family_member_id === String(f.id) ? '#f0f0ff' : '#f9fafb', border: `2px solid ${form.family_member_id === String(f.id) ? '#667eea' : '#e5e7eb'}`, borderRadius: '1rem', cursor: 'pointer' }}>
-                            <input type="radio" name="family" value={f.id} checked={form.family_member_id === String(f.id)} onChange={() => setF('family_member_id', String(f.id))} style={{ width: '1.8rem', height: '1.8rem', accentColor: '#667eea' }} />
+                            <input type="radio" name="family" value={f.id} checked={form.family_member_id === String(f.id)} onChange={() => { setF('family_member_id', String(f.id)); setF('family_member_name', familyName(f)) }}
+                              style={{ width: '1.8rem', height: '1.8rem', accentColor: '#667eea' }} />
                             <div>
                               <div style={{ fontSize: '1.5rem', fontWeight: 600, color: '#333' }}>{familyName(f)}</div>
                               <div style={{ fontSize: '1.2rem', color: '#666' }}>{f.relationship}</div>
@@ -345,12 +577,22 @@ export default function WorkflowNewPage() {
                       </div>
                     </div>
                   )}
-                  <div><label style={label}>削除理由</label><input value={form.delete_reason || ''} onChange={e => setF('delete_reason', e.target.value)} placeholder="例: 就職により扶養対象外となった" style={inp} /></div>
-                  <div><label style={label}>変更日</label><input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)} style={inp} /></div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>削除理由</label>
+                    <input value={form.reason || ''} onChange={e => setF('reason', e.target.value)} placeholder="例: 就職により扶養対象外となった"
+                      style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>変更日</label>
+                    <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)}
+                      style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                  </div>
                 </div>
               )}
 
-              {/* 氏名変更 */}
+              {/* ══════════════════════════════════════════════════════
+                  氏名変更
+              ══════════════════════════════════════════════════════ */}
               {selectedType === '氏名変更' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                   {selectedEmp && (
@@ -359,34 +601,117 @@ export default function WorkflowNewPage() {
                     </div>
                   )}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                    <div><label style={label}>新しい姓 {req}</label><input value={form.new_last_name || ''} onChange={e => setF('new_last_name', e.target.value)} style={inp} /></div>
-                    <div><label style={label}>新しい名 {req}</label><input value={form.new_first_name || ''} onChange={e => setF('new_first_name', e.target.value)} style={inp} /></div>
-                    <div><label style={label}>姓ヨミガナ（新）</label><input value={form.new_last_name_kana || ''} onChange={e => setF('new_last_name_kana', e.target.value)} placeholder="カタカナ" style={inp} /></div>
-                    <div><label style={label}>名ヨミガナ（新）</label><input value={form.new_first_name_kana || ''} onChange={e => setF('new_first_name_kana', e.target.value)} placeholder="カタカナ" style={inp} /></div>
-                    <div><label style={label}>変更日 {req}</label><input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)} style={inp} /></div>
+                    {[['新しい姓', 'new_last_name', true], ['新しい名', 'new_first_name', true], ['姓ヨミガナ（新）', 'new_last_name_kana', false], ['名ヨミガナ（新）', 'new_first_name_kana', false]].map(([lbl, key, req]) => (
+                      <div key={String(key)}>
+                        <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>{String(lbl)}{req && <span style={{ color: '#ef4444' }}> *</span>}</label>
+                        <input value={form[String(key)] || ''} onChange={e => setF(String(key), e.target.value)}
+                          style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                      </div>
+                    ))}
+                    <div>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>変更日 <span style={{ color: '#ef4444' }}>*</span></label>
+                      <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
                   </div>
                   <div>
-                    <label style={label}>戸籍謄本等の書類（任意）</label>
-                    <div onClick={() => fileRef.current?.click()} style={{ border: `2px dashed ${file ? '#10b981' : '#e5e7eb'}`, borderRadius: '1rem', padding: '2rem', textAlign: 'center', cursor: 'pointer', background: file ? '#f0fdf4' : '#fafafa' }}>
-                      <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
-                      {file ? <div style={{ fontSize: '1.4rem', color: '#065f46', fontWeight: 600 }}>📎 {file.name}</div> : <div style={{ fontSize: '1.4rem', color: '#667eea', fontWeight: 600 }}>📁 クリックしてファイルを選択（任意）</div>}
-                    </div>
+                    <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>戸籍謄本等の書類（任意）</label>
+                    <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                    <button type="button" onClick={() => fileRef.current?.click()}
+                      style={{ padding: '7px 16px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', fontSize: '13px', cursor: 'pointer' }}>
+                      📁 {file ? file.name : 'ファイルを選択...'}
+                    </button>
+                    {file && <button type="button" onClick={() => setFile(null)} style={{ marginLeft: '8px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}>削除</button>}
                   </div>
                 </div>
               )}
 
-              {/* 通勤経路変更 */}
+              {/* ══════════════════════════════════════════════════════
+                  通勤経路変更 — SmartHR 通勤手当スタイル
+              ══════════════════════════════════════════════════════ */}
               {selectedType === '通勤経路変更' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                    <div><label style={label}>出発地（最寄り駅・住所） {req}</label><input value={form.commute_from || ''} onChange={e => setF('commute_from', e.target.value)} placeholder="例: ○○駅" style={inp} /></div>
-                    <div><label style={label}>路線・交通手段 {req}</label><input value={form.commute_route || ''} onChange={e => setF('commute_route', e.target.value)} placeholder="例: ○○線→△△線" style={inp} /></div>
-                    <div><label style={label}>所要時間（分）</label><input type="number" value={form.commute_time || ''} onChange={e => setF('commute_time', e.target.value)} placeholder="30" style={inp} /></div>
-                    <div><label style={label}>月額交通費（円）</label><input type="number" value={form.commute_fee || ''} onChange={e => setF('commute_fee', e.target.value)} placeholder="10000" style={inp} /></div>
-                    <div><label style={label}>変更日 {req}</label><input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)} style={inp} /></div>
+                <div>
+                  <SectionCard title="通勤手当">
+                    <p style={{ fontSize: '13px', color: '#6b7280', marginTop: 0, marginBottom: '16px' }}>
+                      自宅から職場までの通勤定期券代を入力してください。
+                    </p>
+
+                    {/* 通勤経路 textarea */}
+                    <Field>
+                      <Lbl>通勤経路</Lbl>
+                      <textarea
+                        value={form.commute_route || ''}
+                        onChange={e => setF('commute_route', e.target.value)}
+                        rows={4}
+                        style={{ ...smInp, resize: 'vertical', fontFamily: 'inherit' }}
+                      />
+                      <div style={{ fontSize: '12px', color: '#9ca3af', marginTop: '4px', lineHeight: 1.8 }}>
+                        例：<br />
+                        経路1／東京メトロ南北線　四ツ谷駅〜六本木一丁目駅<br />
+                        経路2／都営バス　四谷二丁目〜四谷駅前
+                      </div>
+                    </Field>
+
+                    {/* 通勤手当1 */}
+                    <div style={{ marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#374151' }}>通勤手当1</div>
+                    <Grid3>
+                      <Field>
+                        <Lbl>定期券代</Lbl>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <input type="number" value={form.commute1_fee || ''} onChange={e => setF('commute1_fee', e.target.value)} style={{ ...smInp, flex: 1 }} />
+                          <span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span>
+                        </div>
+                      </Field>
+                      <Field>
+                        <Lbl>期間</Lbl>
+                        <select value={form.commute1_period || ''} onChange={e => setF('commute1_period', e.target.value)} style={smSel}>
+                          <option value=""></option>
+                          {COMMUTE_PERIODS.map(p => <option key={p}>{p}</option>)}
+                        </select>
+                      </Field>
+                      <Field>
+                        <Lbl>片道運賃</Lbl>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <input type="number" value={form.commute1_oneway || ''} onChange={e => setF('commute1_oneway', e.target.value)} style={{ ...smInp, flex: 1 }} />
+                          <span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span>
+                        </div>
+                      </Field>
+                    </Grid3>
+
+                    {/* 通勤手当2 */}
+                    <div style={{ marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#374151', marginTop: '8px' }}>通勤手当2</div>
+                    <Grid3>
+                      <Field>
+                        <Lbl>定期券代</Lbl>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <input type="number" value={form.commute2_fee || ''} onChange={e => setF('commute2_fee', e.target.value)} style={{ ...smInp, flex: 1 }} />
+                          <span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span>
+                        </div>
+                      </Field>
+                      <Field>
+                        <Lbl>期間</Lbl>
+                        <select value={form.commute2_period || ''} onChange={e => setF('commute2_period', e.target.value)} style={smSel}>
+                          <option value=""></option>
+                          {COMMUTE_PERIODS.map(p => <option key={p}>{p}</option>)}
+                        </select>
+                      </Field>
+                      <Field>
+                        <Lbl>片道運賃</Lbl>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <input type="number" value={form.commute2_oneway || ''} onChange={e => setF('commute2_oneway', e.target.value)} style={{ ...smInp, flex: 1 }} />
+                          <span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span>
+                        </div>
+                      </Field>
+                    </Grid3>
+                  </SectionCard>
+
+                  <div style={{ marginTop: '8px' }}>
+                    <Lbl required>変更日</Lbl>
+                    <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)} style={{ ...smInp, width: '200px' }} />
                   </div>
                 </div>
               )}
+
             </div>
           </>
         )}
@@ -397,7 +722,7 @@ export default function WorkflowNewPage() {
             <button onClick={() => setStep('select')} style={{ padding: '1.2rem 3rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: 'pointer' }}>キャンセル</button>
             <button onClick={handleSubmit} disabled={saving || !selectedEmpId}
               style={{ padding: '1.2rem 3.5rem', background: saving || !selectedEmpId ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: saving || !selectedEmpId ? 'not-allowed' : 'pointer', boxShadow: saving || !selectedEmpId ? 'none' : '0 4px 15px rgba(102,126,234,0.4)' }}>
-              {saving ? '⏳ 申請中...' : '📨 申請を提出する'}
+              {saving ? '⏳ 申請中...' : '→ 申請を提出する'}
             </button>
           </div>
         )}

@@ -56,11 +56,19 @@ export async function POST(
         { field_name: 'jumin_city',          field_value: rd.jumin_city          },
         { field_name: 'jumin_street',        field_value: rd.jumin_street        },
         { field_name: 'jumin_building',      field_value: rd.jumin_building      },
-        { field_name: 'address_changed_date',field_value: rd.changed_date        },
-        { field_name: 'commute_from',        field_value: rd.commute_from        },
-        { field_name: 'commute_route',       field_value: rd.commute_route       },
-        { field_name: 'commute_time',        field_value: rd.commute_time        },
-        { field_name: 'commute_fee',         field_value: rd.commute_fee         },
+        { field_name: 'address_changed_date',     field_value: rd.changed_date             },
+        { field_name: 'current_address_yomigana', field_value: rd.cur_address_yomigana     },
+        { field_name: 'household_head_name',      field_value: rd.household_head_name      },
+        { field_name: 'household_head_relationship', field_value: rd.household_head_relationship },
+        { field_name: 'emergency_last_name',      field_value: rd.emergency_last_name      },
+        { field_name: 'emergency_first_name',     field_value: rd.emergency_first_name     },
+        { field_name: 'emergency_phone',          field_value: rd.emergency_phone          },
+        { field_name: 'emergency_relationship',   field_value: rd.emergency_relationship   },
+        { field_name: 'emergency_postal_code',    field_value: rd.emergency_postal_code    },
+        { field_name: 'emergency_prefecture',     field_value: rd.emergency_prefecture     },
+        { field_name: 'emergency_city',           field_value: rd.emergency_city           },
+        { field_name: 'emergency_street',         field_value: rd.emergency_street         },
+        { field_name: 'emergency_building',       field_value: rd.emergency_building       },
       ]
         .filter(r => r.field_value)
         .map(r => ({ employee_id: empId, field_name: r.field_name, field_value: r.field_value! }))
@@ -68,10 +76,13 @@ export async function POST(
 
     } else if (wf.type === '通勤経路変更') {
       const rows = [
-        { field_name: 'commute_from',  field_value: rd.commute_from  },
-        { field_name: 'commute_route', field_value: rd.commute_route },
-        { field_name: 'commute_time',  field_value: rd.commute_time  },
-        { field_name: 'commute_fee',   field_value: rd.commute_fee   },
+        { field_name: 'commute_route',   field_value: rd.commute_route   },
+        { field_name: 'commute1_fee',    field_value: rd.commute1_fee    },
+        { field_name: 'commute1_period', field_value: rd.commute1_period },
+        { field_name: 'commute1_oneway', field_value: rd.commute1_oneway },
+        { field_name: 'commute2_fee',    field_value: rd.commute2_fee    },
+        { field_name: 'commute2_period', field_value: rd.commute2_period },
+        { field_name: 'commute2_oneway', field_value: rd.commute2_oneway },
       ]
         .filter(r => r.field_value)
         .map(r => ({ employee_id: empId, field_name: r.field_name, field_value: r.field_value! }))
