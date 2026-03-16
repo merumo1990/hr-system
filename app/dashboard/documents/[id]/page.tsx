@@ -210,7 +210,7 @@ export default function DocumentDetailPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                     <span style={{ fontSize: '1.2rem', color: 'rgba(255,255,255,0.8)' }}>A4プレビュー</span>
                     <button
-                      onClick={() => doc.content && downloadDocumentAsPdf(doc.content, doc.title)}
+                      onClick={() => doc.content && downloadDocumentAsPdf(doc.content, doc.title, doc.status === '合意済み' || doc.status === '承認済み')}
                       style={{ padding: '0.6rem 1.4rem', background: 'rgba(255,255,255,0.15)', color: 'white', border: '1px solid rgba(255,255,255,0.6)', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}
                     >
                       📥 PDFダウンロード
