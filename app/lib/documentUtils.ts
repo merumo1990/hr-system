@@ -96,7 +96,7 @@ export function highlightUnreplacedVariables(html: string): string {
  * TipTapが <col style="width: Xpx"> に保存したピクセル幅をそのまま比率変換することで
  * 画面プレビューの罫線位置を忠実に再現する
  */
-function prepareHtmlForPrint(htmlContent: string): string {
+export function prepareHtmlForPrint(htmlContent: string): string {
   const host = document.createElement('div')
   host.style.cssText = [
     'position:fixed', 'top:-9999px', 'left:0',
