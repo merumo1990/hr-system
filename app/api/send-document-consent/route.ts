@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
       `,
     })
 
-    // ステータスを合意待ちに更新
+    // ステータスを合意待ちに更新（requested_at も同時に保存）
     const today = new Date().toISOString().split('T')[0]
     const patchHeaders = {
       apikey: SUPABASE_ANON_KEY,
@@ -110,24 +110,17 @@ export async function POST(request: NextRequest) {
       'Content-Type': 'application/json',
       Prefer: 'return=minimal',
     }
-    await fetch(
+    const patchRes = await fetch(
       `${SUPABASE_URL}/rest/v1/documents?id=eq.${documentId}`,
       {
         method: 'PATCH',
         headers: patchHeaders,
-        body: JSON.stringify({ status: '合意待ち', updated_date: today }),
+        body: JSON.stringify({ status: '合意待ち', updated_date: today, requested_at: requestedAt }),
       }
     )
-
-    // requested_at 保存（カラム追加後に有効）
-    await fetch(
-      `${SUPABASE_URL}/rest/v1/documents?id=eq.${documentId}`,
-      {
-        method: 'PATCH',
-        headers: patchHeaders,
-        body: JSON.stringify({ requested_at: requestedAt }),
-      }
-    ).catch(() => {})
+    if (!patchRes.ok) {
+      console.error('[send-document-consent] status update failed:', await patchRes.text())
+    }
 
     return NextResponse.json({ success: true, requestedAt })
   } catch (error: unknown) {

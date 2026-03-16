@@ -39,29 +39,19 @@ export async function POST(req: NextRequest) {
   const today = new Date().toISOString().split('T')[0]
   const agreedAt = new Date().toISOString()
 
-  // ステータス更新（必須）
+  // ステータス更新（agreed_at も同時に保存）
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}`,
     {
       method: 'PATCH',
       headers: { ...headers, Prefer: 'return=minimal' },
-      body: JSON.stringify({ status: '合意済み', updated_date: today }),
+      body: JSON.stringify({ status: '合意済み', updated_date: today, agreed_at: agreedAt }),
     }
   )
   if (!res.ok) {
     const err = await res.text()
     return NextResponse.json({ error: err }, { status: 500 })
   }
-
-  // agreed_at 保存（カラム追加後に有効）
-  await fetch(
-    `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}`,
-    {
-      method: 'PATCH',
-      headers: { ...headers, Prefer: 'return=minimal' },
-      body: JSON.stringify({ agreed_at: agreedAt }),
-    }
-  ).catch(() => {})
 
   return NextResponse.json({ success: true, agreedAt })
 }
