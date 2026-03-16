@@ -207,11 +207,41 @@ const PDF_STYLES = `
   img { max-width: 100%; height: auto; }
 `
 
+/** 合意済みスタンプのHTML（右上に固定表示） */
+const AGREED_STAMP_HTML = `
+<div style="
+  position: fixed;
+  top: 14mm;
+  right: 14mm;
+  width: 140px;
+  height: 140px;
+  border: 6px solid rgba(185, 28, 28, 0.82);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-18deg);
+  z-index: 9999;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 4px rgba(185, 28, 28, 0.20);
+">
+  <div style="
+    text-align: center;
+    color: rgba(185, 28, 28, 0.82);
+    font-size: 22pt;
+    font-weight: 900;
+    line-height: 1.25;
+    letter-spacing: 0.05em;
+    font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', sans-serif;
+  ">合意<br>済み</div>
+</div>`
+
 /**
  * ドキュメントコンテンツをA4 PDFとして直接ダウンロードする
  * サーバーサイドでPuppeteerを使用するため印刷ダイアログは表示されない
+ * @param isAgreed true の場合、右上に合意済みスタンプを押印する
  */
-export async function downloadDocumentAsPdf(htmlContent: string, title: string): Promise<void> {
+export async function downloadDocumentAsPdf(htmlContent: string, title: string, isAgreed = false): Promise<void> {
   if (typeof window === 'undefined') return
 
   const processedHtml = prepareHtmlForPrint(htmlContent)
@@ -222,7 +252,7 @@ export async function downloadDocumentAsPdf(htmlContent: string, title: string):
   <meta charset="utf-8">
   <style>${PDF_STYLES}</style>
 </head>
-<body>${processedHtml}</body>
+<body>${processedHtml}${isAgreed ? AGREED_STAMP_HTML : ''}</body>
 </html>`
 
   try {
