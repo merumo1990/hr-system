@@ -1,0 +1,172 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
+import nodemailer from 'nodemailer'
+
+const SUPABASE_URL = 'https://hkqdymdvkfxhchvkslyo.supabase.co'
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhrcWR5bWR2a2Z4aGNodmtzbHlvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEyNjE0NTksImV4cCI6MjA4NjgzNzQ1OX0.x4aWsD4f-p1pk_dSeqFt8FK427fshnWsI3S48va7lY0'
+
+const transporter = nodemailer.createTransport({
+  host: 'smtp.gmail.com',
+  port: 465,
+  secure: true,
+  auth: { user: 'cwuysk@gmail.com', pass: 'uaszcizevvcntihq' },
+})
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params
+    const { approvedBy } = await req.json().catch(() => ({}))
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+
+    // 申請取得
+    const { data: wf, error: wfErr } = await supabase
+      .from('workflow_requests')
+      .select('*')
+      .eq('id', id)
+      .single()
+    if (wfErr || !wf) return NextResponse.json({ error: '申請が見つかりません' }, { status: 404 })
+    if (wf.status !== '申請中') return NextResponse.json({ error: '申請中の申請のみ承認できます' }, { status: 400 })
+
+    const now = new Date().toISOString()
+    const rd = (wf.request_data || {}) as Record<string, string>
+    const empId = wf.employee_id
+
+    // ステータス更新
+    await supabase.from('workflow_requests').update({
+      status: '承認済み',
+      approved_at: now,
+      approved_by: approvedBy || '管理者',
+      updated_at: now,
+    }).eq('id', id)
+
+    // タイプ別に従業員情報を反映
+    if (wf.type === '住所変更') {
+      const rows = [
+        { field_name: 'current_postal_code', field_value: rd.current_postal_code },
+        { field_name: 'current_prefecture',  field_value: rd.current_prefecture  },
+        { field_name: 'current_city',        field_value: rd.current_city        },
+        { field_name: 'current_street',      field_value: rd.current_street      },
+        { field_name: 'current_building',    field_value: rd.current_building    },
+        { field_name: 'jumin_postal_code',   field_value: rd.jumin_postal_code   },
+        { field_name: 'jumin_prefecture',    field_value: rd.jumin_prefecture    },
+        { field_name: 'jumin_city',          field_value: rd.jumin_city          },
+        { field_name: 'jumin_street',        field_value: rd.jumin_street        },
+        { field_name: 'jumin_building',      field_value: rd.jumin_building      },
+        { field_name: 'address_changed_date',field_value: rd.changed_date        },
+        { field_name: 'commute_from',        field_value: rd.commute_from        },
+        { field_name: 'commute_route',       field_value: rd.commute_route       },
+        { field_name: 'commute_time',        field_value: rd.commute_time        },
+        { field_name: 'commute_fee',         field_value: rd.commute_fee         },
+      ]
+        .filter(r => r.field_value)
+        .map(r => ({ employee_id: empId, field_name: r.field_name, field_value: r.field_value! }))
+      if (rows.length > 0) await supabase.from('employee_custom_data').upsert(rows, { onConflict: 'employee_id,field_name' })
+
+    } else if (wf.type === '通勤経路変更') {
+      const rows = [
+        { field_name: 'commute_from',  field_value: rd.commute_from  },
+        { field_name: 'commute_route', field_value: rd.commute_route },
+        { field_name: 'commute_time',  field_value: rd.commute_time  },
+        { field_name: 'commute_fee',   field_value: rd.commute_fee   },
+      ]
+        .filter(r => r.field_value)
+        .map(r => ({ employee_id: empId, field_name: r.field_name, field_value: r.field_value! }))
+      if (rows.length > 0) await supabase.from('employee_custom_data').upsert(rows, { onConflict: 'employee_id,field_name' })
+
+    } else if (wf.type === '氏名変更') {
+      const empUpdate: Record<string, string> = {}
+      if (rd.new_last_name)  empUpdate.last_name  = rd.new_last_name
+      if (rd.new_first_name) empUpdate.first_name = rd.new_first_name
+      if (Object.keys(empUpdate).length > 0) {
+        await supabase.from('employees').update(empUpdate).eq('id', empId)
+      }
+      const kanaRows = [
+        rd.new_last_name_kana  && { employee_id: empId, field_name: 'last_name_kana',  field_value: rd.new_last_name_kana  },
+        rd.new_first_name_kana && { employee_id: empId, field_name: 'first_name_kana', field_value: rd.new_first_name_kana },
+      ].filter(Boolean) as { employee_id: number; field_name: string; field_value: string }[]
+      if (kanaRows.length > 0) await supabase.from('employee_custom_data').upsert(kanaRows, { onConflict: 'employee_id,field_name' })
+
+    } else if (wf.type === '扶養追加') {
+      await supabase.from('family_members').insert({
+        employee_id:                empId,
+        relationship:               rd.relationship               || '',
+        last_name:                  rd.last_name                  || '',
+        first_name:                 rd.first_name                 || '',
+        last_name_kana:             rd.last_name_kana             || '',
+        first_name_kana:            rd.first_name_kana            || '',
+        birth_date:                 rd.birth_date                 || null,
+        gender:                     rd.gender                     || '',
+        phone:                      rd.phone                      || '',
+        occupation:                 rd.occupation                 || '',
+        residence:                  rd.residence                  || '同居',
+        social_insurance_status:    rd.social_insurance_status    || '不明',
+        tax_status:                 rd.tax_status                 || '扶養しない',
+        annual_estimated_income:    rd.annual_estimated_income ? parseInt(rd.annual_estimated_income) : null,
+        my_number_status:           '未提出',
+      })
+
+    } else if (wf.type === '扶養削除' && rd.family_member_id) {
+      await supabase.from('family_members').delete().eq('id', rd.family_member_id)
+    }
+
+    // 変更ログ
+    await supabase.from('employee_change_logs').insert({
+      employee_id:      empId,
+      changed_by_name:  approvedBy || '管理者',
+      field_name:       'workflow_type',
+      field_label:      'ワークフロー',
+      before_value:     '申請中',
+      after_value:      `${wf.type}（承認済み）`,
+      change_type:      'workflow_approve',
+    }).catch(() => {})
+
+    // メール通知
+    const { data: emp } = await supabase.from('employees').select('email, last_name, first_name, name').eq('id', empId).single()
+    const empName = emp?.last_name ? `${emp.last_name} ${emp.first_name ?? ''}` : (emp?.name ?? wf.employee_name ?? '従業員')
+    if (emp?.email) {
+      await transporter.sendMail({
+        from: '"IGNIS HR" <cwuysk@gmail.com>',
+        to: emp.email,
+        subject: `【IGNIS HR】${wf.type}申請が承認されました`,
+        html: `
+          <!DOCTYPE html><html><head><meta charset="utf-8">
+          <style>body{font-family:'Helvetica Neue',Arial,sans-serif;line-height:1.8;color:#333;background:#f5f7fa;margin:0;padding:0;}
+          .container{max-width:600px;margin:40px auto;background:white;border-radius:16px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.1);}
+          .header{background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:white;padding:40px 30px;text-align:center;}
+          .header h1{margin:0;font-size:24px;font-weight:900;}
+          .content{padding:40px 30px;}
+          .content p{margin:0 0 16px 0;font-size:15px;}
+          .box{background:#f0fdf4;border-left:4px solid #10b981;padding:20px;margin:24px 0;border-radius:8px;}
+          .box .label{font-size:12px;color:#10b981;font-weight:700;text-transform:uppercase;margin-bottom:6px;}
+          .box .title{font-size:18px;font-weight:800;color:#333;}
+          .footer{background:#f9fafb;padding:24px 30px;text-align:center;color:#999;font-size:13px;border-top:1px solid #e5e7eb;}
+          </style></head><body>
+          <div class="container">
+            <div class="header"><h1>✅ 申請が承認されました</h1></div>
+            <div class="content">
+              <p>${empName} さん</p>
+              <p>以下の申請が承認されました。従業員情報に反映済みです。</p>
+              <div class="box">
+                <div class="label">申請タイプ</div>
+                <div class="title">📋 ${wf.type}</div>
+              </div>
+              <p>承認日時：${new Date(now).toLocaleString('ja-JP')}</p>
+              <p>承認者：${approvedBy || '管理者'}</p>
+            </div>
+            <div class="footer"><strong>IGNIS HR</strong></div>
+          </div>
+          </body></html>
+        `,
+      }).catch(() => {})
+    }
+
+    return NextResponse.json({ success: true })
+  } catch (err) {
+    console.error('[workflow approve]', err)
+    return NextResponse.json({ error: '承認処理に失敗しました' }, { status: 500 })
+  }
+}
