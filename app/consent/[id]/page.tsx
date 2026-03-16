@@ -13,73 +13,62 @@ type Doc = {
   requested_at: string | null
 }
 
-function fmtStampDate(iso: string) {
+function fmtStampDateTime(iso: string | null | undefined) {
+  if (!iso) return ''
   const d = new Date(iso)
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
-// smartHR風の印鑑スタンプ（上部：日付、中央：合意済、下部：IGNIS HR）
-function ConsentStamp({ agreedAt }: { agreedAt?: string | null }) {
-  const dateStr = agreedAt ? fmtStampDate(agreedAt) : new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '.')
-  const RED = '#c0392b'
-  const SIZE = 120
-  const BORDER = 3.5
+// 管理画面と同一デザインの印鑑スタンプ（二重丸・まっすぐ・依頼日時・署名日時）
+function ConsentStamp({ agreedAt, requestedAt }: { agreedAt?: string | null, requestedAt?: string | null }) {
+  const RED = 'rgba(185, 28, 28, 0.85)'
+  const reqStr = fmtStampDateTime(requestedAt)
+  const agrStr = fmtStampDateTime(agreedAt)
   return (
     <div style={{
       position: 'absolute',
-      top: '30px',
-      right: '40px',
-      width: `${SIZE}px`,
-      height: `${SIZE}px`,
-      border: `${BORDER}px solid ${RED}`,
+      top: 0,
+      right: 0,
+      width: '160px',
+      height: '160px',
+      border: `4px solid ${RED}`,
       borderRadius: '50%',
       display: 'flex',
-      flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      color: RED,
-      textAlign: 'center',
-      opacity: 0.88,
       pointerEvents: 'none',
       zIndex: 10,
-      fontFamily: '"Hiragino Mincho Pro", "Yu Mincho", "MS Mincho", Georgia, serif',
-      overflow: 'hidden',
+      fontFamily: '"Hiragino Kaku Gothic Pro", "Meiryo", "Yu Gothic", sans-serif',
     }}>
-      {/* 上区切り線エリア（日付） */}
       <div style={{
-        width: '72%',
-        borderBottom: `1.5px solid ${RED}`,
-        paddingBottom: '4px',
-        marginBottom: '4px',
-        fontSize: '0.72rem',
-        letterSpacing: '0.04em',
-        fontWeight: 600,
-      }}>{dateStr}</div>
-      {/* 中央メインテキスト */}
-      <div style={{
-        fontSize: '1.55rem',
-        fontWeight: 900,
-        letterSpacing: '0.12em',
-        lineHeight: 1,
-      }}>合意済</div>
-      {/* 下区切り線エリア（組織名） */}
-      <div style={{
-        width: '72%',
-        borderTop: `1.5px solid ${RED}`,
-        paddingTop: '4px',
-        marginTop: '4px',
-        fontSize: '0.6rem',
-        letterSpacing: '0.08em',
-        fontWeight: 600,
-      }}>IGNIS HR</div>
+        width: '142px',
+        height: '142px',
+        border: `3px solid ${RED}`,
+        borderRadius: '50%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+      }}>
+        <div style={{ width: '80%', borderBottom: `1.5px solid ${RED}`, paddingBottom: '5px', marginBottom: '5px', textAlign: 'center', color: RED }}>
+          <div style={{ fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.06em', marginBottom: '2px' }}>依頼日時</div>
+          <div style={{ fontSize: '0.5rem', letterSpacing: '0.02em', minHeight: '0.7rem' }}>{reqStr || '\u00a0'}</div>
+        </div>
+        <div style={{ fontSize: '1.4rem', fontWeight: 900, color: RED, letterSpacing: '0.08em', lineHeight: 1 }}>合意済み</div>
+        <div style={{ width: '80%', borderTop: `1.5px solid ${RED}`, paddingTop: '5px', marginTop: '5px', textAlign: 'center', color: RED }}>
+          <div style={{ fontSize: '0.5rem', letterSpacing: '0.02em', minHeight: '0.7rem', marginBottom: '2px' }}>{agrStr || '\u00a0'}</div>
+          <div style={{ fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.06em' }}>署名日時</div>
+        </div>
+      </div>
     </div>
   )
 }
 
 const PDF_STYLES = `
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 0; font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', sans-serif; font-size: 9pt; line-height: 1.6; color: #333; }
+  body { margin: 0; padding: 0; position: relative; font-family: 'Hiragino Kaku Gothic Pro', 'Meiryo', 'Yu Gothic', sans-serif; font-size: 9pt; line-height: 1.6; color: #333; }
   h1 { font-size: 14pt; font-weight: 800; margin: 1.2em 0 0.8em; }
   h2 { font-size: 12pt; font-weight: 700; margin: 1em 0 0.6em; }
   h3 { font-size: 10pt; font-weight: 600; margin: 0.8em 0 0.5em; }
@@ -93,14 +82,23 @@ const PDF_STYLES = `
   [style*="text-align: right"] { text-align: right !important; }
 `
 
-function buildStampHtml(agreedAt: string | null) {
-  const dateStr = agreedAt ? fmtStampDate(agreedAt) : new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '.')
-  const RED = '#c0392b'
+function buildStampHtml(agreedAt: string | null, requestedAt: string | null = null) {
+  const RED = 'rgba(185, 28, 28, 0.85)'
+  const reqStr = fmtStampDateTime(requestedAt)
+  const agrStr = fmtStampDateTime(agreedAt)
   return `
-<div style="position:absolute;top:28px;right:22px;width:100px;height:100px;border:3px solid ${RED};border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:${RED};text-align:center;opacity:0.88;z-index:100;font-family:'Hiragino Mincho Pro','Yu Mincho','MS Mincho',serif;overflow:hidden;">
-  <div style="width:72%;border-bottom:1.2px solid ${RED};padding-bottom:3px;margin-bottom:3px;font-size:6pt;letter-spacing:0.04em;font-weight:600;">${dateStr}</div>
-  <div style="font-size:14pt;font-weight:900;letter-spacing:0.12em;line-height:1;">合意済</div>
-  <div style="width:72%;border-top:1.2px solid ${RED};padding-top:3px;margin-top:3px;font-size:5pt;letter-spacing:0.08em;font-weight:600;">IGNIS HR</div>
+<div style="position:absolute;top:0;right:0;width:160px;height:160px;border:4px solid ${RED};border-radius:50%;display:flex;align-items:center;justify-content:center;z-index:9999;pointer-events:none;font-family:'Hiragino Kaku Gothic Pro','Meiryo','Yu Gothic',sans-serif;">
+  <div style="width:142px;height:142px;border:3px solid ${RED};border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;">
+    <div style="width:80%;border-bottom:1.5px solid ${RED};padding-bottom:5px;margin-bottom:5px;text-align:center;color:${RED};">
+      <div style="font-size:5.5pt;font-weight:700;letter-spacing:0.06em;margin-bottom:2px;">依頼日時</div>
+      ${reqStr ? `<div style="font-size:5pt;letter-spacing:0.02em;">${reqStr}</div>` : '<div style="font-size:5pt;color:transparent;">-</div>'}
+    </div>
+    <div style="font-size:19pt;font-weight:900;color:${RED};letter-spacing:0.08em;line-height:1;">合意済み</div>
+    <div style="width:80%;border-top:1.5px solid ${RED};padding-top:5px;margin-top:5px;text-align:center;color:${RED};">
+      ${agrStr ? `<div style="font-size:5pt;letter-spacing:0.02em;margin-bottom:2px;">${agrStr}</div>` : '<div style="font-size:5pt;color:transparent;">-</div>'}
+      <div style="font-size:5.5pt;font-weight:700;letter-spacing:0.06em;">署名日時</div>
+    </div>
+  </div>
 </div>`
 }
 
@@ -157,8 +155,9 @@ export default function ConsentPage() {
     if (!doc?.content) return
     setDownloading(true)
     const currentAgreedAt = agreedAt || doc.agreed_at || null
-    const stampHtml = buildStampHtml(currentAgreedAt)
-    const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES} body { position: relative; }</style></head><body>${stampHtml}${doc.content}</body></html>`
+    const currentRequestedAt = doc.requested_at || null
+    const stampHtml = buildStampHtml(currentAgreedAt, currentRequestedAt)
+    const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES}</style></head><body>${doc.content}${stampHtml}</body></html>`
     try {
       const res = await fetch('/api/pdf/generate', {
         method: 'POST',
@@ -263,7 +262,7 @@ export default function ConsentPage() {
           }}>
             {/* 合意スタンプ */}
             {agreed && (
-              <ConsentStamp agreedAt={stampAgreedAt} />
+              <ConsentStamp agreedAt={stampAgreedAt} requestedAt={doc.requested_at} />
             )}
             <style>{`
               .consent-doc table { width: 100%; min-width: 0 !important; border-collapse: collapse; table-layout: fixed; margin: 1.5rem 0; }
