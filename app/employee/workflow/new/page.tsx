@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import EmployeeHeader from '@/app/components/EmployeeHeader'
 
 type Employee = { id: number; last_name?: string | null; first_name?: string | null; name?: string | null; email?: string | null; department?: string | null }
 type FamilyMember = { id: number; relationship: string; last_name?: string | null; first_name?: string | null; name?: string | null }
@@ -50,6 +51,71 @@ function Grid2({ children }: { children: React.ReactNode }) {
 function Grid3({ children }: { children: React.ReactNode }) {
   return <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>{children}</div>
 }
+type AddrHelperProps = {
+  form: Record<string, string>
+  setF: (key: string, val: string) => void
+  autoFill: (p1Key: string, p2Key: string, prefKey: string, cityKey: string, streetKey: string) => void
+}
+
+function PostalRow({ p1Key, p2Key, prefKey, cityKey, streetKey, required, form, setF, autoFill }: AddrHelperProps & {
+  p1Key: string; p2Key: string; prefKey: string; cityKey: string; streetKey: string; required?: boolean
+}) {
+  return (
+    <Field>
+      <Lbl required={required}>住所（郵便番号）</Lbl>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <input maxLength={3} value={form[p1Key] || ''} onChange={e => { setF(p1Key, e.target.value); if (e.target.value.length === 3) document.getElementById(p2Key)?.focus() }}
+          style={{ ...smInp, width: '70px' }} />
+        <span style={{ color: '#6b7280' }}>－</span>
+        <input id={p2Key} maxLength={4} value={form[p2Key] || ''}
+          onChange={e => setF(p2Key, e.target.value)}
+          onBlur={() => autoFill(p1Key, p2Key, prefKey, cityKey, streetKey)}
+          style={{ ...smInp, width: '90px' }} />
+      </div>
+      <Hint>例：106-0041</Hint>
+    </Field>
+  )
+}
+
+function PrefRow({ prefKey, required, form, setF, autoFill }: AddrHelperProps & { prefKey: string; required?: boolean }) {
+  return (
+    <Field>
+      <Lbl required={required}>住所（都道府県）</Lbl>
+      <select value={form[prefKey] || ''} onChange={e => setF(prefKey, e.target.value)} style={smSel}>
+        <option value=""></option>
+        {PREF_LIST.map(p => <option key={p}>{p}</option>)}
+      </select>
+    </Field>
+  )
+}
+
+function AddressFields({ prefix, cityReq, streetReq, form, setF, autoFill }: AddrHelperProps & { prefix: string; cityReq?: boolean; streetReq?: boolean }) {
+  return (
+    <>
+      <PostalRow p1Key={`${prefix}p1`} p2Key={`${prefix}p2`} prefKey={`${prefix}prefecture`} cityKey={`${prefix}city`} streetKey={`${prefix}street`} required={cityReq} form={form} setF={setF} autoFill={autoFill} />
+      <PrefRow prefKey={`${prefix}prefecture`} required={cityReq} form={form} setF={setF} autoFill={autoFill} />
+      <Field>
+        <Lbl required={cityReq}>住所（市区町村）</Lbl>
+        <input value={form[`${prefix}city`] || ''} onChange={e => setF(`${prefix}city`, e.target.value)} style={smInp} />
+        <Hint>例：港区</Hint>
+      </Field>
+      <Field>
+        <Lbl required={streetReq}>住所（丁目・番地）</Lbl>
+        <input value={form[`${prefix}street`] || ''} onChange={e => setF(`${prefix}street`, e.target.value)} style={smInp} />
+        <Hint>例：麻布台4-5-6</Hint>
+      </Field>
+      <Field>
+        <Lbl>住所（建物名・部屋番号）</Lbl>
+        <input value={form[`${prefix}building`] || ''} onChange={e => setF(`${prefix}building`, e.target.value)} style={smInp} />
+      </Field>
+      <Field>
+        <Lbl>住所（ヨミガナ）</Lbl>
+        <input value={form[`${prefix}address_yomigana`] || ''} onChange={e => setF(`${prefix}address_yomigana`, e.target.value)} style={smInp} placeholder="カタカナで入力" />
+      </Field>
+    </>
+  )
+}
+
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden', marginBottom: '20px' }}>
@@ -69,6 +135,7 @@ export default function EmployeeWorkflowNewPage() {
   const [currentAddr, setCurrentAddr] = useState<Record<string, string>>({})
   const [form, setForm] = useState<Record<string, string>>({})
   const [file, setFile] = useState<File | null>(null)
+  const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null)
   const [showJumin, setShowJumin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -133,8 +200,8 @@ export default function EmployeeWorkflowNewPage() {
     if (selectedType === '住所変更') {
       if (!form.changed_date) { alert('変更日を入力してください'); return }
       if (!form.current_postal_code && !(form.cur_p1 && form.cur_p2)) { alert('郵便番号を入力してください'); return }
-      if (!form.current_city) { alert('市区町村を入力してください'); return }
-      if (!form.current_street) { alert('丁目・番地を入力してください'); return }
+      if (!form.cur_city) { alert('市区町村を入力してください'); return }
+      if (!form.cur_street) { alert('丁目・番地を入力してください'); return }
       if (!file) { alert('現住所を確認できる書類を添付してください'); return }
     }
     if (selectedType === '通勤経路変更' && !form.changed_date) { alert('変更日を入力してください'); return }
@@ -158,10 +225,10 @@ export default function EmployeeWorkflowNewPage() {
 
       if (selectedType === '住所変更' && !showJumin) {
         requestData.jumin_postal_code = requestData.current_postal_code || ''
-        requestData.jumin_prefecture  = form.current_prefecture  || ''
-        requestData.jumin_city        = form.current_city        || ''
-        requestData.jumin_street      = form.current_street      || ''
-        requestData.jumin_building    = form.current_building    || ''
+        requestData.jumin_prefecture  = form.cur_prefecture  || ''
+        requestData.jumin_city        = form.cur_city        || ''
+        requestData.jumin_street      = form.cur_street      || ''
+        requestData.jumin_building    = form.cur_building    || ''
         requestData.jumin_same        = 'true'
       }
 
@@ -188,64 +255,7 @@ export default function EmployeeWorkflowNewPage() {
     { type: '通勤経路変更', icon: '🚃', desc: '通勤経路・交通費の変更' },
   ]
 
-  function PostalRow({ p1Key, p2Key, postalKey, prefKey, cityKey, streetKey, required }: {
-    p1Key: string; p2Key: string; postalKey: string; prefKey: string; cityKey: string; streetKey: string; required?: boolean
-  }) {
-    return (
-      <Field>
-        <Lbl required={required}>住所（郵便番号）</Lbl>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <input maxLength={3} value={form[p1Key] || ''} onChange={e => { setF(p1Key, e.target.value); if (e.target.value.length === 3) document.getElementById(p2Key)?.focus() }}
-            style={{ ...smInp, width: '70px' }} />
-          <span style={{ color: '#6b7280' }}>－</span>
-          <input id={p2Key} maxLength={4} value={form[p2Key] || ''}
-            onChange={e => setF(p2Key, e.target.value)}
-            onBlur={() => autoFill(p1Key, p2Key, prefKey, cityKey, streetKey)}
-            style={{ ...smInp, width: '90px' }} />
-        </div>
-        <Hint>例：106-0041</Hint>
-      </Field>
-    )
-  }
-
-  function PrefRow({ prefKey, required }: { prefKey: string; required?: boolean }) {
-    return (
-      <Field>
-        <Lbl required={required}>住所（都道府県）</Lbl>
-        <select value={form[prefKey] || ''} onChange={e => setF(prefKey, e.target.value)} style={smSel}>
-          <option value=""></option>
-          {PREF_LIST.map(p => <option key={p}>{p}</option>)}
-        </select>
-      </Field>
-    )
-  }
-
-  function AddressFields({ prefix, cityReq, streetReq }: { prefix: string; cityReq?: boolean; streetReq?: boolean }) {
-    return (
-      <>
-        <PostalRow p1Key={`${prefix}p1`} p2Key={`${prefix}p2`} postalKey={`${prefix}postal_code`} prefKey={`${prefix}prefecture`} cityKey={`${prefix}city`} streetKey={`${prefix}street`} required={cityReq} />
-        <PrefRow prefKey={`${prefix}prefecture`} required={cityReq} />
-        <Field>
-          <Lbl required={cityReq}>住所（市区町村）</Lbl>
-          <input value={form[`${prefix}city`] || ''} onChange={e => setF(`${prefix}city`, e.target.value)} style={smInp} />
-          <Hint>例：港区</Hint>
-        </Field>
-        <Field>
-          <Lbl required={streetReq}>住所（丁目・番地）</Lbl>
-          <input value={form[`${prefix}street`] || ''} onChange={e => setF(`${prefix}street`, e.target.value)} style={smInp} />
-          <Hint>例：麻布台4-5-6</Hint>
-        </Field>
-        <Field>
-          <Lbl>住所（建物名・部屋番号）</Lbl>
-          <input value={form[`${prefix}building`] || ''} onChange={e => setF(`${prefix}building`, e.target.value)} style={smInp} />
-        </Field>
-        <Field>
-          <Lbl>住所（ヨミガナ）</Lbl>
-          <input value={form[`${prefix}address_yomigana`] || ''} onChange={e => setF(`${prefix}address_yomigana`, e.target.value)} style={smInp} placeholder="カタカナで入力" />
-        </Field>
-      </>
-    )
-  }
+  // PostalRow / PrefRow / AddressFields はコンポーネント外に定義（再マウント防止）
 
   if (loading) {
     return (
@@ -257,25 +267,9 @@ export default function EmployeeWorkflowNewPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#f5f7fa' }}>
-      {/* ヘッダー */}
-      <div style={{
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        color: 'white',
-        padding: '1.5rem 3rem',
-        boxShadow: '0 2px 10px rgba(0, 0, 0, 0.1)',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h1 style={{ fontSize: '2rem', fontWeight: 900, margin: 0 }}>HR System - 従業員ポータル</h1>
-          <button
-            onClick={() => router.push('/employee/workflow')}
-            style={{ padding: '0.8rem 1.8rem', background: 'rgba(255,255,255,0.2)', color: 'white', border: '2px solid white', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 'bold', cursor: 'pointer' }}
-          >
-            ← 申請一覧に戻る
-          </button>
-        </div>
-      </div>
+      <EmployeeHeader backHref="/employee/workflow" backLabel="← 申請一覧に戻る" />
 
-      <div style={{ padding: '3rem', maxWidth: '900px', margin: '0 auto' }}>
+      <div style={{ padding: '3rem' }}>
 
         <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
           <h2 style={{ fontSize: '2.4rem', fontWeight: 900, color: '#333', margin: 0 }}>新規申請</h2>
@@ -337,16 +331,16 @@ export default function EmployeeWorkflowNewPage() {
                           setF('cur_p1', currentAddr.current_postal_code.slice(0,3))
                           setF('cur_p2', currentAddr.current_postal_code.slice(3))
                         }
-                        setF('current_prefecture', currentAddr.current_prefecture || '')
-                        setF('current_city', currentAddr.current_city || '')
-                        setF('current_street', currentAddr.current_street || '')
-                        setF('current_building', currentAddr.current_building || '')
-                        setF('current_address_yomigana', currentAddr.current_address_yomigana || '')
+                        setF('cur_prefecture', currentAddr.current_prefecture || '')
+                        setF('cur_city', currentAddr.current_city || '')
+                        setF('cur_street', currentAddr.current_street || '')
+                        setF('cur_building', currentAddr.current_building || '')
+                        setF('cur_address_yomigana', currentAddr.current_address_yomigana || '')
                       }} style={{ color: '#3b82f6', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer', padding: '0 0 12px', textDecoration: 'underline' }}>
                         ⇄ 変更前の住所をコピーする
                       </button>
                     )}
-                    <AddressFields prefix="cur_" cityReq streetReq />
+                    <AddressFields prefix="cur_" cityReq streetReq form={form} setF={setF} autoFill={autoFill} />
                     <Field>
                       <Lbl>世帯主の氏名</Lbl>
                       <input value={form.household_head_name || ''} onChange={e => setF('household_head_name', e.target.value)} style={smInp} placeholder="世帯主の氏名を入力してください。" />
@@ -360,12 +354,28 @@ export default function EmployeeWorkflowNewPage() {
                     </Field>
                     <Field>
                       <Lbl required>現住所を確認できる書類</Lbl>
-                      <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                      <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => {
+                        const f = e.target.files?.[0] || null
+                        setFile(f)
+                        if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl)
+                        setFilePreviewUrl(f && f.type.startsWith('image/') ? URL.createObjectURL(f) : null)
+                      }} style={{ display: 'none' }} />
                       <button type="button" onClick={() => fileRef.current?.click()}
                         style={{ padding: '7px 16px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         📁 {file ? file.name : 'ファイルを選択...'}
                       </button>
-                      {file && <button type="button" onClick={() => setFile(null)} style={{ marginTop: '4px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}>削除</button>}
+                      {file && (
+                        <div style={{ marginTop: '8px' }}>
+                          {filePreviewUrl ? (
+                            <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '240px', maxHeight: '180px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '6px', fontSize: '13px', color: '#374151', width: 'fit-content' }}>
+                              📄 {file.name}
+                            </div>
+                          )}
+                          <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>削除</button>
+                        </div>
+                      )}
                       <Hint>PDF・JPG・PNG 対応</Hint>
                     </Field>
                   </SectionCard>
@@ -382,18 +392,18 @@ export default function EmployeeWorkflowNewPage() {
                           <button type="button" onClick={() => {
                             setF('jum_p1', form.cur_p1 || '')
                             setF('jum_p2', form.cur_p2 || '')
-                            setF('jumin_prefecture', form.current_prefecture || '')
-                            setF('jumin_city', form.current_city || '')
-                            setF('jumin_street', form.current_street || '')
-                            setF('jumin_building', form.current_building || '')
-                            setF('jumin_address_yomigana', form.current_address_yomigana || '')
+                            setF('jumin_prefecture', form.cur_prefecture || '')
+                            setF('jumin_city', form.cur_city || '')
+                            setF('jumin_street', form.cur_street || '')
+                            setF('jumin_building', form.cur_building || '')
+                            setF('jumin_address_yomigana', form.cur_address_yomigana || '')
                           }} style={{ color: '#3b82f6', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer', textDecoration: 'underline' }}>
                             ⇄ 現住所をコピーする
                           </button>
                           <button type="button" onClick={() => setShowJumin(false)} style={{ color: '#6b7280', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer' }}>× 閉じる</button>
                         </div>
-                        <PostalRow p1Key="jum_p1" p2Key="jum_p2" postalKey="jumin_postal_code" prefKey="jumin_prefecture" cityKey="jumin_city" streetKey="jumin_street" />
-                        <PrefRow prefKey="jumin_prefecture" />
+                        <PostalRow p1Key="jum_p1" p2Key="jum_p2" prefKey="jumin_prefecture" cityKey="jumin_city" streetKey="jumin_street" form={form} setF={setF} autoFill={autoFill} />
+                        <PrefRow prefKey="jumin_prefecture" form={form} setF={setF} autoFill={autoFill} />
                         <Field><Lbl>住所（市区町村）</Lbl><input value={form.jumin_city || ''} onChange={e => setF('jumin_city', e.target.value)} style={smInp} /></Field>
                         <Field><Lbl>住所（丁目・番地）</Lbl><input value={form.jumin_street || ''} onChange={e => setF('jumin_street', e.target.value)} style={smInp} /></Field>
                         <Field><Lbl>住所（建物名・部屋番号）</Lbl><input value={form.jumin_building || ''} onChange={e => setF('jumin_building', e.target.value)} style={smInp} /></Field>
@@ -452,17 +462,17 @@ export default function EmployeeWorkflowNewPage() {
                         <button type="button" onClick={() => {
                           setF('eme_p1', form.cur_p1 || '')
                           setF('eme_p2', form.cur_p2 || '')
-                          setF('emergency_prefecture', form.current_prefecture || '')
-                          setF('emergency_city', form.current_city || '')
-                          setF('emergency_street', form.current_street || '')
-                          setF('emergency_building', form.current_building || '')
-                          setF('emergency_address_yomigana', form.current_address_yomigana || '')
+                          setF('emergency_prefecture', form.cur_prefecture || '')
+                          setF('emergency_city', form.cur_city || '')
+                          setF('emergency_street', form.cur_street || '')
+                          setF('emergency_building', form.cur_building || '')
+                          setF('emergency_address_yomigana', form.cur_address_yomigana || '')
                         }} style={{ color: '#3b82f6', background: 'none', border: 'none', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline' }}>
                           ⊕ 現住所をコピーする
                         </button>
                       </div>
-                      <PostalRow p1Key="eme_p1" p2Key="eme_p2" postalKey="emergency_postal_code" prefKey="emergency_prefecture" cityKey="emergency_city" streetKey="emergency_street" />
-                      <PrefRow prefKey="emergency_prefecture" />
+                      <PostalRow p1Key="eme_p1" p2Key="eme_p2" prefKey="emergency_prefecture" cityKey="emergency_city" streetKey="emergency_street" form={form} setF={setF} autoFill={autoFill} />
+                      <PrefRow prefKey="emergency_prefecture" form={form} setF={setF} autoFill={autoFill} />
                       <Field><Lbl>住所（市区町村）</Lbl><input value={form.emergency_city || ''} onChange={e => setF('emergency_city', e.target.value)} style={smInp} /></Field>
                       <Field><Lbl>住所（丁目・番地）</Lbl><input value={form.emergency_street || ''} onChange={e => setF('emergency_street', e.target.value)} style={smInp} /></Field>
                       <Field><Lbl>住所（建物名・部屋番号）</Lbl><input value={form.emergency_building || ''} onChange={e => setF('emergency_building', e.target.value)} style={smInp} /></Field>
@@ -609,12 +619,28 @@ export default function EmployeeWorkflowNewPage() {
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>戸籍謄本等の書類（任意）</label>
-                    <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                    <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => {
+                      const f = e.target.files?.[0] || null
+                      setFile(f)
+                      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl)
+                      setFilePreviewUrl(f && f.type.startsWith('image/') ? URL.createObjectURL(f) : null)
+                    }} style={{ display: 'none' }} />
                     <button type="button" onClick={() => fileRef.current?.click()}
                       style={{ padding: '7px 16px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', fontSize: '13px', cursor: 'pointer' }}>
                       📁 {file ? file.name : 'ファイルを選択...'}
                     </button>
-                    {file && <button type="button" onClick={() => setFile(null)} style={{ marginLeft: '8px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}>削除</button>}
+                    {file && (
+                      <div style={{ marginTop: '8px' }}>
+                        {filePreviewUrl ? (
+                          <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '240px', maxHeight: '180px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+                        ) : (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '6px', fontSize: '13px', color: '#374151', width: 'fit-content' }}>
+                            📄 {file.name}
+                          </div>
+                        )}
+                        <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>削除</button>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
