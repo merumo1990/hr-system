@@ -10,7 +10,11 @@
       "mcp__Claude_Preview__preview_start",
       "Bash(where npm)",
       "Read(//c/Users/PL2001A0784/Desktop/hr-system-final/**)",
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "Bash(find /c/Users/PL2001A0784/Desktop/hr-system-final/.claude/worktrees/hardcore-hawking -type f \\\\\\(-name *.sql -o -name schema* -o -name *migration* \\\\\\))",
+      "Bash(find /c/Users/PL2001A0784/Desktop/hr-system-final -path */.claude/* -prune -o -type f -name *.sql -print)",
+      "Bash(ls \"C:\\\\Users\\\\PL2001A0784\\\\Desktop\\\\hr-system-final\\\\.claude\\\\worktrees\\\\hardcore-hawking\\\\docs\\\\sql\"\" 2>/dev/null || echo \"no sql dir \")",
+      "Bash(grep -r \"table\\\\|Column\\\\|interface\" /c/Users/PL2001A0784/Desktop/hr-system-final/.claude/worktrees/hardcore-hawking/app/dashboard/employees/[id]/edit/page.tsx)"
     ]
   }
 }

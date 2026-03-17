@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 
 const MENU_ITEMS = [
   { href: '/dashboard',             icon: '🏠', label: 'ダッシュボード' },
@@ -14,6 +14,7 @@ const MENU_ITEMS = [
 
 export default function Sidebar() {
   const pathname = usePathname() ?? ''
+  const router = useRouter()
 
   return (
     <div style={{
@@ -77,6 +78,32 @@ export default function Sidebar() {
           )
         })}
       </nav>
+
+      {/* 従業員画面切替 */}
+      <div style={{ marginTop: '2rem', paddingTop: '2rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+        <button
+          onClick={() => router.push('/employee/dashboard')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1.5rem',
+            width: '100%',
+            padding: '1.5rem',
+            borderRadius: '1.5rem',
+            background: 'rgba(255,255,255,0.08)',
+            border: '1px solid rgba(255,255,255,0.2)',
+            color: 'white',
+            fontSize: '1.6rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            textAlign: 'left',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <span style={{ fontSize: '2rem', flexShrink: 0 }}>👤</span>
+          <span>従業員画面を見る</span>
+        </button>
+      </div>
     </div>
   )
 }

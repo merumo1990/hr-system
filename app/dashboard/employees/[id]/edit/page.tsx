@@ -101,9 +101,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const [postalLookupStatus, setPostalLookupStatus] = useState<Record<string, 'loading'|'ok'|'error'>>({})
   const [fileObjects, setFileObjects] = useState<Record<string, File>>({})
   const [filePreviews, setFilePreviews] = useState<Record<string, string>>({})
+  const [roles, setRoles] = useState<{ id: number; name: string; is_admin_role: boolean }[]>([])
   const [formValues, setFormValues] = useState<Record<string, any>>({
     last_name: '', first_name: '', email: '', department: '', department_code: '',
-    position: '一般', employment_type: '正社員', location: '東京', status: '在籍', join_date: '', age: '', gender: '',
+    position: '一般', employment_type: '正社員', location: '東京', status: '在籍', join_date: '', age: '', gender: '', role_id: '',
   })
   const [originalValues, setOriginalValues] = useState<Record<string, any>>({})
 
@@ -129,11 +130,13 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const fetchAll = async () => {
     try {
       setLoading(true)
-      const [empRes, catRes, fieldRes] = await Promise.all([
+      const [empRes, catRes, fieldRes, rolesRes] = await Promise.all([
         supabase.from('employees').select('*').eq('id', id).single(),
         supabase.from('form_categories').select('*').eq('is_active', true).order('order_index'),
         supabase.from('form_fields').select('*').eq('is_active', true).order('order_index'),
+        supabase.from('roles').select('id, name, is_admin_role').order('is_admin_role', { ascending: false }).order('name'),
       ])
+      setRoles(rolesRes.data || [])
       if (empRes.error) throw empRes.error
       const emp = empRes.data
       setCategories(catRes.data || [])
@@ -143,7 +146,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         department: emp.department || '', department_code: emp.department_code || '',
         position: emp.position || '一般', employment_type: emp.employment_type || '正社員',
         location: emp.location || '東京', status: (emp.status === 'active' || emp.status === '在職') ? '在籍' : (emp.status || '在籍'),
-        join_date: emp.join_date || '', age: emp.age || '', gender: emp.gender || '',
+        join_date: emp.join_date || '', age: emp.age || '', gender: emp.gender || '', role_id: emp.role_id || '',
       }
       const { data: customData } = await supabase.from('employee_custom_data').select('field_name, field_value').eq('employee_id', id)
       for (const row of customData || []) base[row.field_name] = row.field_value
@@ -229,6 +232,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         position: formValues.position || '一般', employment_type: formValues.employment_type || '正社員',
         location: formValues.location || '東京', status: formValues.status || '在籍',
         join_date: formValues.join_date || '', age: formValues.age ? parseInt(formValues.age) : null, gender: formValues.gender || null,
+        role_id: formValues.role_id ? parseInt(formValues.role_id) : null,
       }).eq('id', id)
       if (empError) throw empError
       const fileFields = fields.filter(f => f.field_type === 'file' && fileObjects[f.field_name])
@@ -773,6 +777,26 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                   </FieldWrapper>
                 )}
               </div>
+              {/* ロール選択 */}
+              {roles.length > 0 && (
+                <div style={{ marginTop: '1.5rem' }}>
+                  <FieldWrapper label="ロール" required={false}>
+                    <select value={formValues.role_id || ''} onChange={e => handleChange('role_id', e.target.value)} style={inputStyle}>
+                      <option value="">ロールを選択（未設定）</option>
+                      {roles.filter(r => r.is_admin_role).length > 0 && (
+                        <optgroup label="管理者ロール">
+                          {roles.filter(r => r.is_admin_role).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                        </optgroup>
+                      )}
+                      {roles.filter(r => !r.is_admin_role).length > 0 && (
+                        <optgroup label="従業員ロール">
+                          {roles.filter(r => !r.is_admin_role).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                        </optgroup>
+                      )}
+                    </select>
+                  </FieldWrapper>
+                </div>
+              )}
             </section>
 
             {categories.map(category => {

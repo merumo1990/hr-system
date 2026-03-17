@@ -64,12 +64,14 @@ export default function EditFieldPage() {
       const processedOptions = formData.field_type === 'select'
         ? optionsText.split('\n').filter((o: string) => o.trim()) : null
 
+      const permission = formData.employee_permission || 'hidden'
       const { error } = await supabase.from('form_fields').update({
         field_label: formData.field_label,
         field_type: formData.field_type,
         category_id: formData.category_id,
         helper_text: formData.helper_text,
-        employee_editable: formData.employee_editable,
+        employee_editable: permission === 'edit',
+        employee_permission: permission,
         required: formData.required,
         is_active: formData.is_active,
         options: processedOptions,
@@ -136,16 +138,26 @@ export default function EditFieldPage() {
             <div style={{ fontSize: '1.2rem', color: '#6b7280', marginTop: '0.4rem' }}>招待フォームで入力欄の上に「💡 ○○」として表示されます</div>
           </FieldLabel>
 
-          {/* 従業員入力設定 */}
+          {/* 従業員閲覧権限 */}
           <div style={{ background: '#f0fdf4', border: '2px solid #6ee7b7', borderRadius: '1.2rem', padding: '2rem' }}>
-            <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: '#065f46', marginBottom: '1.2rem' }}>👤 従業員入力設定</div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '1rem', cursor: 'pointer' }}>
-              <input type="checkbox" checked={formData.employee_editable || false} onChange={e => set('employee_editable', e.target.checked)} style={{ width: '20px', height: '20px', accentColor: '#10b981', cursor: 'pointer' }} />
-              <div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 600, color: '#065f46' }}>招待フォームにこの項目を表示する</div>
-                <div style={{ fontSize: '1.3rem', color: '#6b7280', marginTop: '0.2rem' }}>ONにすると従業員が招待リンクから入力できます</div>
-              </div>
-            </label>
+            <div style={{ fontSize: '1.6rem', fontWeight: 'bold', color: '#065f46', marginBottom: '1.4rem' }}>👤 従業員ポータルの閲覧権限</div>
+            <div style={{ display: 'flex', gap: '1rem' }}>
+              {[
+                { value: 'hidden', label: '閲覧不可', desc: '従業員には表示されません', bg: '#f3f4f6', border: '#d1d5db', activeBg: '#fee2e2', activeBorder: '#ef4444', activeColor: '#b91c1c', icon: '🔒' },
+                { value: 'view',   label: '閲覧のみ', desc: '従業員は閲覧できます',     bg: '#f3f4f6', border: '#d1d5db', activeBg: '#dbeafe', activeBorder: '#3b82f6', activeColor: '#1d4ed8', icon: '👁️' },
+                { value: 'edit',   label: '編集可能', desc: '従業員が自分で編集できます', bg: '#f3f4f6', border: '#d1d5db', activeBg: '#d1fae5', activeBorder: '#10b981', activeColor: '#065f46', icon: '✏️' },
+              ].map(opt => {
+                const active = (formData.employee_permission || 'hidden') === opt.value
+                return (
+                  <button key={opt.value} type="button" onClick={() => set('employee_permission', opt.value)}
+                    style={{ flex: 1, padding: '1.2rem', background: active ? opt.activeBg : opt.bg, border: `2px solid ${active ? opt.activeBorder : opt.border}`, borderRadius: '1rem', cursor: 'pointer', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem' }}>{opt.icon}</div>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 700, color: active ? opt.activeColor : '#374151' }}>{opt.label}</div>
+                    <div style={{ fontSize: '1.1rem', color: '#6b7280', marginTop: '0.3rem' }}>{opt.desc}</div>
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {/* 必須・有効設定 */}
