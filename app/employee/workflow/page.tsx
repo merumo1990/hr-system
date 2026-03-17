@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import EmployeeHeader from '@/app/components/EmployeeHeader'
 
 interface WorkflowRequest {
   id: number
@@ -79,25 +80,9 @@ export default function EmployeeWorkflowPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#f5f7fa' }}>
-      {/* ヘッダー */}
-      <div style={{
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        color: 'white',
-        padding: '1.5rem 3rem',
-        boxShadow: '0 2px 10px rgba(0, 0, 0, 0.1)',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h1 style={{ fontSize: '2rem', fontWeight: 900, margin: 0 }}>HR System - 従業員ポータル</h1>
-          <button
-            onClick={() => router.push('/employee/dashboard')}
-            style={{ padding: '0.8rem 1.8rem', background: 'rgba(255,255,255,0.2)', color: 'white', border: '2px solid white', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 'bold', cursor: 'pointer' }}
-          >
-            ← ダッシュボードに戻る
-          </button>
-        </div>
-      </div>
+      <EmployeeHeader />
 
-      <div style={{ padding: '3rem', maxWidth: '900px', margin: '0 auto' }}>
+      <div style={{ padding: '3rem' }}>
 
         {/* タイトル + 新規申請ボタン */}
         <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
