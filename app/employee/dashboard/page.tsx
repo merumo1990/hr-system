@@ -175,9 +175,24 @@ export default function EmployeeDashboard() {
   return (
     <div style={{ minHeight: '100vh', background: '#f5f7fa' }}>
       {/* ヘッダー */}
-      <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.1)' }}>
+      <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '1.2rem 3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.1)', position: 'sticky', top: 0, zIndex: 100 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h1 style={{ fontSize: '2.4rem', fontWeight: 900, margin: 0 }}>HR System - 従業員ポータル</h1>
+          {/* IGNISロゴ */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <svg width="32" height="32" viewBox="0 0 40 44" fill="none">
+              <defs>
+                <linearGradient id="dash-flame" x1="20" y1="44" x2="20" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fbbf24" />
+                  <stop offset="100%" stopColor="#ffffff" />
+                </linearGradient>
+              </defs>
+              <path d="M20 2 C20 2 30 12 30 22 C30 28 26 32 22 33 C24 29 23 25 20 22 C17 25 16 29 18 33 C14 32 10 28 10 22 C10 12 20 2 20 2Z" fill="url(#dash-flame)" />
+            </svg>
+            <div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 900, letterSpacing: '0.15em', lineHeight: 1 }}>IGNIS</div>
+              <div style={{ fontSize: '1rem', letterSpacing: '0.2em', opacity: 0.8, lineHeight: 1, marginTop: '0.2rem' }}>HR SYSTEM</div>
+            </div>
+          </div>
           <div style={{ display: 'flex', gap: '1rem' }}>
             {employee.is_admin && (
               <button onClick={() => router.push('/dashboard')}
