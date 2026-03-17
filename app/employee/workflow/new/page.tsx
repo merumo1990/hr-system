@@ -358,20 +358,18 @@ export default function EmployeeWorkflowNewPage() {
                         const f = e.target.files?.[0] || null
                         setFile(f)
                         if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl)
-                        setFilePreviewUrl(f && f.type.startsWith('image/') ? URL.createObjectURL(f) : null)
+                        setFilePreviewUrl(f ? URL.createObjectURL(f) : null)
                       }} style={{ display: 'none' }} />
                       <button type="button" onClick={() => fileRef.current?.click()}
                         style={{ padding: '7px 16px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         📁 {file ? file.name : 'ファイルを選択...'}
                       </button>
-                      {file && (
+                      {file && filePreviewUrl && (
                         <div style={{ marginTop: '8px' }}>
-                          {filePreviewUrl ? (
-                            <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '240px', maxHeight: '180px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+                          {file.type.startsWith('image/') ? (
+                            <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '300px', maxHeight: '200px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
                           ) : (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '6px', fontSize: '13px', color: '#374151', width: 'fit-content' }}>
-                              📄 {file.name}
-                            </div>
+                            <iframe src={filePreviewUrl} title="PDFプレビュー" style={{ width: '100%', maxWidth: '500px', height: '360px', border: '1px solid #e5e7eb', borderRadius: '6px', display: 'block' }} />
                           )}
                           <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>削除</button>
                         </div>
@@ -623,20 +621,18 @@ export default function EmployeeWorkflowNewPage() {
                       const f = e.target.files?.[0] || null
                       setFile(f)
                       if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl)
-                      setFilePreviewUrl(f && f.type.startsWith('image/') ? URL.createObjectURL(f) : null)
+                      setFilePreviewUrl(f ? URL.createObjectURL(f) : null)
                     }} style={{ display: 'none' }} />
                     <button type="button" onClick={() => fileRef.current?.click()}
                       style={{ padding: '7px 16px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', fontSize: '13px', cursor: 'pointer' }}>
                       📁 {file ? file.name : 'ファイルを選択...'}
                     </button>
-                    {file && (
+                    {file && filePreviewUrl && (
                       <div style={{ marginTop: '8px' }}>
-                        {filePreviewUrl ? (
-                          <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '240px', maxHeight: '180px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+                        {file.type.startsWith('image/') ? (
+                          <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '300px', maxHeight: '200px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
                         ) : (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '6px', fontSize: '13px', color: '#374151', width: 'fit-content' }}>
-                            📄 {file.name}
-                          </div>
+                          <iframe src={filePreviewUrl} title="PDFプレビュー" style={{ width: '100%', maxWidth: '500px', height: '360px', border: '1px solid #e5e7eb', borderRadius: '6px', display: 'block' }} />
                         )}
                         <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>削除</button>
                       </div>
