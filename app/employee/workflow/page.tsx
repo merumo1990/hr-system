@@ -78,7 +78,8 @@ export default function EmployeeWorkflowPage() {
         .order('created_at', { ascending: false })
 
       if (error) throw error
-      setRequests(data || [])
+      // 再申請済みは元の差し戻し申請が削除されているので不要だが、念のため除外
+      setRequests((data || []).filter(r => r.status !== '再申請済み'))
       setLoading(false)
     } catch {
       router.push('/login')
