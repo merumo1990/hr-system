@@ -280,7 +280,7 @@ export default function EmployeeWorkflowNewPage() {
         type:           selectedType,
         employee_id:    employee.id,
         employee_name:  empName(employee),
-        status:         '申請中',
+        status:         resubmitId ? '再申請中' : '申請中',
         request_data:   requestData,
         attachment_url: attachmentUrl,
       })

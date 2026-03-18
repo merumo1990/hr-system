@@ -19,6 +19,7 @@ const STATUS_COLORS: Record<string, { bg: string; color: string; border: string 
   '承認済み':  { bg: '#d1fae5', color: '#065f46', border: '#10b981' },
   '差し戻し':  { bg: '#fee2e2', color: '#b91c1c', border: '#ef4444' },
   '再申請済み': { bg: '#ede9fe', color: '#5b21b6', border: '#7c3aed' },
+  '再申請中':  { bg: '#fef3c7', color: '#b45309', border: '#d97706' },
   '取り下げ':  { bg: '#f3f4f6', color: '#6b7280', border: '#d1d5db' },
 }
 

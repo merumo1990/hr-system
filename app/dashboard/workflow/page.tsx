@@ -27,6 +27,7 @@ const typeIcon: Record<string, string> = {
 }
 const statusColor: Record<string, { bg: string; text: string }> = {
   '申請中':  { bg: '#fef3c7', text: '#92400e' },
+  '再申請中': { bg: '#fff7ed', text: '#b45309' },
   '承認済み': { bg: '#d1fae5', text: '#065f46' },
   '差し戻し': { bg: '#fee2e2', text: '#991b1b' },
 }

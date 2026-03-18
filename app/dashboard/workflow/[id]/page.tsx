@@ -24,9 +24,10 @@ const typeIcon: Record<string, string> = {
   '住所変更': '🏠', '扶養追加': '👨‍👩‍👧', '扶養削除': '👤', '氏名変更': '✍️', '通勤経路変更': '🚃',
 }
 const statusColor: Record<string, { bg: string; text: string; border: string }> = {
-  '申請中':  { bg: '#fef3c7', text: '#92400e', border: '#f59e0b' },
-  '承認済み': { bg: '#d1fae5', text: '#065f46', border: '#10b981' },
-  '差し戻し': { bg: '#fee2e2', text: '#991b1b', border: '#ef4444' },
+  '申請中':   { bg: '#fef3c7', text: '#92400e', border: '#f59e0b' },
+  '再申請中':  { bg: '#fff7ed', text: '#b45309', border: '#d97706' },
+  '承認済み':  { bg: '#d1fae5', text: '#065f46', border: '#10b981' },
+  '差し戻し':  { bg: '#fee2e2', text: '#991b1b', border: '#ef4444' },
 }
 
 function Field({ label, value }: { label: string; value?: string | null }) {
@@ -461,7 +462,7 @@ export default function WorkflowDetailPage() {
               )}
 
               {/* 承認・差し戻しアクション */}
-              {wf.status === '申請中' && (
+              {(wf.status === '申請中' || wf.status === '再申請中') && (
                 <div style={{ background: 'white', padding: '2rem 2.5rem', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', marginBottom: '2rem' }}>
                   <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#333', marginBottom: '1.5rem' }}>承認操作</div>
                   <button
