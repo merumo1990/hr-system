@@ -22,15 +22,18 @@ export function ImeInput({ value, onChange, ...props }: ImeInputProps) {
       {...props}
       value={localValue}
       onChange={e => {
-        setLocalValue(e.target.value)
+        // IME変換中はReact stateを更新しない（DOM上書きでIMEが中断されるため）
         if (!composingRef.current) {
+          setLocalValue(e.target.value)
           onChange(e.target.value)
         }
       }}
       onCompositionStart={() => { composingRef.current = true }}
       onCompositionEnd={e => {
         composingRef.current = false
-        onChange((e.target as HTMLInputElement).value)
+        const val = (e.target as HTMLInputElement).value
+        setLocalValue(val)
+        onChange(val)
       }}
     />
   )
@@ -56,15 +59,18 @@ export function ImeTextarea({ value, onChange, ...props }: ImeTextareaProps) {
       {...props}
       value={localValue}
       onChange={e => {
-        setLocalValue(e.target.value)
+        // IME変換中はReact stateを更新しない（DOM上書きでIMEが中断されるため）
         if (!composingRef.current) {
+          setLocalValue(e.target.value)
           onChange(e.target.value)
         }
       }}
       onCompositionStart={() => { composingRef.current = true }}
       onCompositionEnd={e => {
         composingRef.current = false
-        onChange((e.target as HTMLTextAreaElement).value)
+        const val = (e.target as HTMLTextAreaElement).value
+        setLocalValue(val)
+        onChange(val)
       }}
     />
   )
