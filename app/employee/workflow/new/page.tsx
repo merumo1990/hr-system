@@ -267,6 +267,11 @@ export default function EmployeeWorkflowNewPage() {
       if (form.jum_p1 || form.jum_p2) requestData.jumin_postal_code = (form.jum_p1 || '') + (form.jum_p2 || '')
       if (form.eme_p1 || form.eme_p2) requestData.emergency_postal_code = (form.eme_p1 || '') + (form.eme_p2 || '')
       if (form.eme_ph1 || form.eme_ph2 || form.eme_ph3) requestData.emergency_phone = [form.eme_ph1, form.eme_ph2, form.eme_ph3].filter(Boolean).join('-')
+      // 現住所: 内部キー(cur_*)→承認ルートが読むキー(current_*)にマッピング
+      requestData.current_prefecture = form.cur_prefecture || ''
+      requestData.current_city       = form.cur_city       || ''
+      requestData.current_street     = form.cur_street     || ''
+      requestData.current_building   = form.cur_building   || ''
 
       if (selectedType === '住所変更' && !showJumin) {
         requestData.jumin_postal_code = requestData.current_postal_code || ''
