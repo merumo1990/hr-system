@@ -11,12 +11,14 @@ interface WorkflowRequest {
   status: string
   created_at: string
   request_data: Record<string, string>
+  rejection_reason: string | null
 }
 
-const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
-  '申請中': { bg: '#fef3c7', color: '#d97706' },
-  '承認済み': { bg: '#d1fae5', color: '#065f46' },
-  '差し戻し': { bg: '#fee2e2', color: '#b91c1c' },
+const STATUS_COLORS: Record<string, { bg: string; color: string; border: string }> = {
+  '申請中':   { bg: '#fef3c7', color: '#d97706', border: '#f59e0b' },
+  '承認済み':  { bg: '#d1fae5', color: '#065f46', border: '#10b981' },
+  '差し戻し':  { bg: '#fee2e2', color: '#b91c1c', border: '#ef4444' },
+  '再申請済み': { bg: '#ede9fe', color: '#5b21b6', border: '#7c3aed' },
 }
 
 const TYPE_ICONS: Record<string, string> = {
@@ -31,7 +33,7 @@ export default function EmployeeWorkflowPage() {
   const router = useRouter()
   const [requests, setRequests] = useState<WorkflowRequest[]>([])
   const [loading, setLoading] = useState(true)
-  const [employeeId, setEmployeeId] = useState<number | null>(null)
+  const [expandedId, setExpandedId] = useState<number | null>(null)
 
   useEffect(() => {
     checkAuthAndLoad()
@@ -49,11 +51,10 @@ export default function EmployeeWorkflowPage() {
         .single()
 
       if (empError || !empData) { router.push('/login'); return }
-      setEmployeeId(empData.id)
 
       const { data, error } = await supabase
         .from('workflow_requests')
-        .select('id, type, status, created_at, request_data')
+        .select('id, type, status, created_at, request_data, rejection_reason')
         .eq('employee_id', empData.id)
         .order('created_at', { ascending: false })
 
@@ -110,20 +111,98 @@ export default function EmployeeWorkflowPage() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             {requests.map(req => {
-              const statusStyle = STATUS_COLORS[req.status] || { bg: '#f3f4f6', color: '#374151' }
+              const statusStyle = STATUS_COLORS[req.status] || { bg: '#f3f4f6', color: '#374151', border: '#e5e7eb' }
+              const isRejected = req.status === '差し戻し'
+              const isExpanded = expandedId === req.id
+
               return (
-                <div key={req.id} style={{ background: 'white', borderRadius: '1.5rem', padding: '2rem 2.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: '2rem' }}>
-                  <div style={{ fontSize: '3rem' }}>{TYPE_ICONS[req.type] || '📄'}</div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: '1.7rem', fontWeight: 700, color: '#333', marginBottom: '0.4rem' }}>{req.type}</div>
-                    <div style={{ fontSize: '1.3rem', color: '#888' }}>申請日: {formatDate(req.created_at)}</div>
-                    {req.request_data?.changed_date && (
-                      <div style={{ fontSize: '1.3rem', color: '#888' }}>変更日: {req.request_data.changed_date}</div>
-                    )}
+                <div
+                  key={req.id}
+                  style={{
+                    background: 'white',
+                    borderRadius: '1.5rem',
+                    boxShadow: '0 2px 10px rgba(0,0,0,0.05)',
+                    border: isRejected ? `2px solid #fca5a5` : '2px solid transparent',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {/* メイン行 */}
+                  <div
+                    style={{ padding: '2rem 2.5rem', display: 'flex', alignItems: 'center', gap: '2rem', cursor: isRejected ? 'pointer' : 'default' }}
+                    onClick={() => isRejected && setExpandedId(isExpanded ? null : req.id)}
+                  >
+                    <div style={{ fontSize: '3rem' }}>{TYPE_ICONS[req.type] || '📄'}</div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: '1.7rem', fontWeight: 700, color: '#333', marginBottom: '0.4rem' }}>{req.type}</div>
+                      <div style={{ fontSize: '1.3rem', color: '#888' }}>申請日: {formatDate(req.created_at)}</div>
+                      {req.request_data?.changed_date && (
+                        <div style={{ fontSize: '1.3rem', color: '#888' }}>変更日: {req.request_data.changed_date}</div>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                      <div style={{
+                        padding: '0.6rem 1.5rem',
+                        background: statusStyle.bg,
+                        color: statusStyle.color,
+                        border: `1px solid ${statusStyle.border}`,
+                        borderRadius: '2rem',
+                        fontSize: '1.4rem',
+                        fontWeight: 700,
+                      }}>
+                        {req.status}
+                      </div>
+                      {isRejected && (
+                        <div style={{ fontSize: '1.3rem', color: '#9ca3af' }}>
+                          {isExpanded ? '▲ 閉じる' : '▼ 詳細'}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ padding: '0.6rem 1.5rem', background: statusStyle.bg, color: statusStyle.color, borderRadius: '2rem', fontSize: '1.4rem', fontWeight: 700 }}>
-                    {req.status}
-                  </div>
+
+                  {/* 差し戻し詳細パネル */}
+                  {isRejected && isExpanded && (
+                    <div style={{ borderTop: '1px solid #fee2e2', background: '#fff5f5', padding: '2rem 2.5rem' }}>
+                      {/* 差し戻し理由 */}
+                      {req.rejection_reason && (
+                        <div style={{ marginBottom: '2rem' }}>
+                          <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#dc2626', marginBottom: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            🔄 差し戻し理由
+                          </div>
+                          <div style={{
+                            background: 'white',
+                            border: '1px solid #fca5a5',
+                            borderRadius: '1rem',
+                            padding: '1.5rem 2rem',
+                            fontSize: '1.5rem',
+                            color: '#333',
+                            lineHeight: 1.7,
+                          }}>
+                            {req.rejection_reason}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 再申請ボタン */}
+                      <button
+                        onClick={() => router.push(`/employee/workflow/new?resubmit=${req.id}`)}
+                        style={{
+                          width: '100%',
+                          padding: '1.2rem',
+                          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                          color: 'white',
+                          border: 'none',
+                          borderRadius: '1rem',
+                          fontSize: '1.5rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          boxShadow: '0 4px 15px rgba(102,126,234,0.4)',
+                        }}
+                      >
+                        ✏️ 内容を修正して再申請する
+                      </button>
+                    </div>
+                  )}
                 </div>
               )
             })}
