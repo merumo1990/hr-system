@@ -286,9 +286,9 @@ export default function EmployeeWorkflowNewPage() {
       })
       if (error) { alert('申請の保存に失敗しました: ' + error.message); setSaving(false); return }
 
-      // 差し戻し元をステータス更新
+      // 差し戻し元を削除（一覧を1件に統一）
       if (resubmitId) {
-        await supabase.from('workflow_requests').update({ status: '再申請済み' }).eq('id', resubmitId)
+        await supabase.from('workflow_requests').delete().eq('id', resubmitId)
       }
 
       alert(resubmitId ? '再申請を提出しました' : '申請を提出しました')
