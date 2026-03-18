@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import EmployeeHeader from '@/app/components/EmployeeHeader'
 
@@ -127,6 +127,7 @@ function SectionCard({ title, children }: { title: string; children: React.React
 
 export default function EmployeeWorkflowNewPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const fileRef = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<'select' | 'form'>('select')
   const [selectedType, setSelectedType] = useState('')
@@ -139,6 +140,8 @@ export default function EmployeeWorkflowNewPage() {
   const [showJumin, setShowJumin] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [resubmitId, setResubmitId] = useState<number | null>(null)
+  const [resubmitReason, setResubmitReason] = useState<string | null>(null)
 
   useEffect(() => {
     checkAuth()
@@ -157,6 +160,47 @@ export default function EmployeeWorkflowNewPage() {
 
       if (empError || !empData) { router.push('/login'); return }
       setEmployee(empData)
+
+      // 差し戻し再申請: 前回データを読み込み
+      const resubmitParam = searchParams?.get('resubmit')
+      if (resubmitParam) {
+        const { data: prevWf } = await supabase
+          .from('workflow_requests')
+          .select('id, type, request_data, rejection_reason')
+          .eq('id', resubmitParam)
+          .eq('employee_id', empData.id)
+          .eq('status', '差し戻し')
+          .single()
+        if (prevWf) {
+          setResubmitId(prevWf.id)
+          setResubmitReason(prevWf.rejection_reason || null)
+          setSelectedType(prevWf.type)
+          // request_data → form キーに展開
+          const rd = (prevWf.request_data || {}) as Record<string, string>
+          const preForm: Record<string, string> = { ...rd }
+          // 郵便番号を分割
+          const splitPostal = (code: string | undefined, p1Key: string, p2Key: string) => {
+            if (!code) return
+            const c = code.replace('-', '')
+            if (c.length >= 3) { preForm[p1Key] = c.slice(0, 3); preForm[p2Key] = c.slice(3) }
+          }
+          splitPostal(rd.current_postal_code, 'cur_p1', 'cur_p2')
+          splitPostal(rd.jumin_postal_code, 'jum_p1', 'jum_p2')
+          splitPostal(rd.emergency_postal_code, 'eme_p1', 'eme_p2')
+          // 緊急連絡先電話番号を分割
+          if (rd.emergency_phone) {
+            const parts = rd.emergency_phone.split('-')
+            if (parts[0]) preForm.eme_ph1 = parts[0]
+            if (parts[1]) preForm.eme_ph2 = parts[1]
+            if (parts[2]) preForm.eme_ph3 = parts[2]
+          }
+          if (rd.jumin_same === 'true') setShowJumin(false)
+          else if (rd.jumin_postal_code) setShowJumin(true)
+          setForm(preForm)
+          setStep('form')
+        }
+      }
+
       setLoading(false)
     } catch {
       router.push('/login')
@@ -241,7 +285,13 @@ export default function EmployeeWorkflowNewPage() {
         attachment_url: attachmentUrl,
       })
       if (error) { alert('申請の保存に失敗しました: ' + error.message); setSaving(false); return }
-      alert('申請を提出しました')
+
+      // 差し戻し元をステータス更新
+      if (resubmitId) {
+        await supabase.from('workflow_requests').update({ status: '再申請済み' }).eq('id', resubmitId)
+      }
+
+      alert(resubmitId ? '再申請を提出しました' : '申請を提出しました')
       router.push('/employee/workflow')
     } catch (e) { console.error(e); alert('エラーが発生しました') }
     finally { setSaving(false) }
@@ -302,6 +352,18 @@ export default function EmployeeWorkflowNewPage() {
         {/* フォーム */}
         {step === 'form' && selectedType && (
           <>
+            {/* 差し戻し理由バナー */}
+            {resubmitReason && (
+              <div style={{ background: '#fff5f5', border: '2px solid #fca5a5', borderRadius: '1.5rem', padding: '2rem 2.5rem', marginBottom: '2rem' }}>
+                <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#dc2626', marginBottom: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  🔄 差し戻し理由（修正してから再申請してください）
+                </div>
+                <div style={{ fontSize: '1.5rem', color: '#333', lineHeight: 1.7, background: 'white', border: '1px solid #fca5a5', borderRadius: '0.8rem', padding: '1.2rem 1.5rem' }}>
+                  {resubmitReason}
+                </div>
+              </div>
+            )}
+
             <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', padding: '1.5rem 2.5rem', borderRadius: '1.5rem 1.5rem 0 0', display: 'flex', alignItems: 'center', gap: '1rem' }}>
               <span style={{ fontSize: '2rem' }}>{TYPES.find(t => t.type === selectedType)?.icon}</span>
               <span style={{ fontSize: '1.8rem', fontWeight: 700, color: 'white' }}>{selectedType}申請フォーム</span>
@@ -369,7 +431,7 @@ export default function EmployeeWorkflowNewPage() {
                           {file.type.startsWith('image/') ? (
                             <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '300px', maxHeight: '200px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
                           ) : (
-                            <iframe src={filePreviewUrl} title="PDFプレビュー" style={{ width: '100%', maxWidth: '500px', height: '360px', border: '1px solid #e5e7eb', borderRadius: '6px', display: 'block' }} />
+                            <embed src={filePreviewUrl} type="application/pdf" style={{ width: '100%', maxWidth: '500px', height: '360px', border: '1px solid #e5e7eb', borderRadius: '6px', display: 'block' }} />
                           )}
                           <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>削除</button>
                         </div>
@@ -632,7 +694,7 @@ export default function EmployeeWorkflowNewPage() {
                         {file.type.startsWith('image/') ? (
                           <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '300px', maxHeight: '200px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
                         ) : (
-                          <iframe src={filePreviewUrl} title="PDFプレビュー" style={{ width: '100%', maxWidth: '500px', height: '360px', border: '1px solid #e5e7eb', borderRadius: '6px', display: 'block' }} />
+                          <embed src={filePreviewUrl} type="application/pdf" style={{ width: '100%', maxWidth: '500px', height: '360px', border: '1px solid #e5e7eb', borderRadius: '6px', display: 'block' }} />
                         )}
                         <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>削除</button>
                       </div>
@@ -685,10 +747,10 @@ export default function EmployeeWorkflowNewPage() {
         {/* 送信ボタン */}
         {step === 'form' && (
           <div style={{ display: 'flex', gap: '1.5rem', justifyContent: 'flex-end' }}>
-            <button onClick={() => setStep('select')} style={{ padding: '1.2rem 3rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: 'pointer' }}>キャンセル</button>
+            <button onClick={() => resubmitId ? router.push('/employee/workflow') : setStep('select')} style={{ padding: '1.2rem 3rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: 'pointer' }}>キャンセル</button>
             <button onClick={handleSubmit} disabled={saving}
               style={{ padding: '1.2rem 3.5rem', background: saving ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: saving ? 'not-allowed' : 'pointer', boxShadow: saving ? 'none' : '0 4px 15px rgba(102,126,234,0.4)' }}>
-              {saving ? '⏳ 申請中...' : '→ 申請を提出する'}
+              {saving ? '⏳ 申請中...' : resubmitId ? '→ 修正して再申請する' : '→ 申請を提出する'}
             </button>
           </div>
         )}

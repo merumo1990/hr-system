@@ -20,7 +20,10 @@ export async function POST(
     const { id } = await params
     const { rejectedBy, reason } = await req.json().catch(() => ({}))
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    const token = req.headers.get('authorization')?.replace('Bearer ', '')
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+    })
 
     const { data: wf, error: wfErr } = await supabase
       .from('workflow_requests')

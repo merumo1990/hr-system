@@ -91,9 +91,10 @@ export default function WorkflowDetailPage() {
     if (!wf) return
     setProcessing(true)
     try {
+      const { data: { session } } = await supabase.auth.getSession()
       const res = await fetch(`/api/workflow/${wf.id}/approve`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
         body: JSON.stringify({ approvedBy: '管理者' }),
       })
       const json = await res.json()
@@ -111,9 +112,10 @@ export default function WorkflowDetailPage() {
     if (!wf) return
     setProcessing(true)
     try {
+      const { data: { session } } = await supabase.auth.getSession()
       const res = await fetch(`/api/workflow/${wf.id}/reject`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
         body: JSON.stringify({ rejectedBy: '管理者', reason: rejectReason }),
       })
       const json = await res.json()

@@ -20,7 +20,10 @@ export async function POST(
     const { id } = await params
     const { approvedBy } = await req.json().catch(() => ({}))
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    const token = req.headers.get('authorization')?.replace('Bearer ', '')
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+    })
 
     // 申請取得
     const { data: wf, error: wfErr } = await supabase
