@@ -19,6 +19,7 @@ const STATUS_COLORS: Record<string, { bg: string; color: string; border: string 
   '承認済み':  { bg: '#d1fae5', color: '#065f46', border: '#10b981' },
   '差し戻し':  { bg: '#fee2e2', color: '#b91c1c', border: '#ef4444' },
   '再申請済み': { bg: '#ede9fe', color: '#5b21b6', border: '#7c3aed' },
+  '取り下げ':  { bg: '#f3f4f6', color: '#6b7280', border: '#d1d5db' },
 }
 
 const TYPE_ICONS: Record<string, string> = {
@@ -34,6 +35,24 @@ export default function EmployeeWorkflowPage() {
   const [requests, setRequests] = useState<WorkflowRequest[]>([])
   const [loading, setLoading] = useState(true)
   const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [withdrawing, setWithdrawing] = useState<number | null>(null)
+
+  const handleWithdraw = async (req: WorkflowRequest) => {
+    if (!confirm(`「${req.type}」の申請を取り下げますか？\nこの操作は取り消せません。`)) return
+    setWithdrawing(req.id)
+    try {
+      const { error } = await supabase
+        .from('workflow_requests')
+        .update({ status: '取り下げ' })
+        .eq('id', req.id)
+      if (error) throw error
+      setRequests(prev => prev.map(r => r.id === req.id ? { ...r, status: '取り下げ' } : r))
+    } catch {
+      alert('取り下げに失敗しました')
+    } finally {
+      setWithdrawing(null)
+    }
+  }
 
   useEffect(() => {
     checkAuthAndLoad()
@@ -113,6 +132,7 @@ export default function EmployeeWorkflowPage() {
             {requests.map(req => {
               const statusStyle = STATUS_COLORS[req.status] || { bg: '#f3f4f6', color: '#374151', border: '#e5e7eb' }
               const isRejected = req.status === '差し戻し'
+              const isPending = req.status === '申請中'
               const isExpanded = expandedId === req.id
 
               return (
@@ -140,7 +160,7 @@ export default function EmployeeWorkflowPage() {
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }} onClick={e => e.stopPropagation()}>
                       <div style={{
                         padding: '0.6rem 1.5rem',
                         background: statusStyle.bg,
@@ -152,6 +172,25 @@ export default function EmployeeWorkflowPage() {
                       }}>
                         {req.status}
                       </div>
+                      {isPending && (
+                        <button
+                          onClick={() => handleWithdraw(req)}
+                          disabled={withdrawing === req.id}
+                          style={{
+                            padding: '0.6rem 1.4rem',
+                            background: 'white',
+                            color: '#6b7280',
+                            border: '1px solid #d1d5db',
+                            borderRadius: '2rem',
+                            fontSize: '1.3rem',
+                            fontWeight: 600,
+                            cursor: withdrawing === req.id ? 'not-allowed' : 'pointer',
+                            opacity: withdrawing === req.id ? 0.6 : 1,
+                          }}
+                        >
+                          {withdrawing === req.id ? '処理中...' : '取り下げ'}
+                        </button>
+                      )}
                       {isRejected && (
                         <div style={{ fontSize: '1.3rem', color: '#9ca3af' }}>
                           {isExpanded ? '▲ 閉じる' : '▼ 詳細'}
