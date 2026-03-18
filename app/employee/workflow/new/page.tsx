@@ -137,6 +137,7 @@ export default function EmployeeWorkflowNewPage() {
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([])
   const [currentAddr, setCurrentAddr] = useState<Record<string, string>>({})
   const [form, setForm] = useState<Record<string, string>>({})
+  const formRef = useRef<Record<string, string>>({})
   const [file, setFile] = useState<File | null>(null)
   const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null)
   const [showJumin, setShowJumin] = useState(false)
@@ -226,17 +227,21 @@ export default function EmployeeWorkflowNewPage() {
     }
   }, [employee, selectedType])
 
-  function setF(key: string, val: string) { setForm(p => ({ ...p, [key]: val })) }
+  function setF(key: string, val: string) {
+    formRef.current = { ...formRef.current, [key]: val }
+    setForm(p => ({ ...p, [key]: val }))
+  }
 
   async function autoFill(p1Key: string, p2Key: string, prefKey: string, cityKey: string, streetKey: string) {
-    const p1 = form[p1Key] || ''
-    const p2 = form[p2Key] || ''
+    // formRefを使うことでcompositionEnd直後のstale closure問題を回避
+    const p1 = formRef.current[p1Key] || ''
+    const p2 = formRef.current[p2Key] || ''
     const combined = p1 + p2
     const addr = await fetchAddressAPI(combined)
     if (addr) {
       setF(prefKey, addr.prefecture)
       setF(cityKey, addr.city)
-      if (!form[streetKey]) setF(streetKey, addr.street)
+      if (!formRef.current[streetKey]) setF(streetKey, addr.street)
     }
     setF(p1Key.replace('_p1', '_postal_code'), combined)
   }
