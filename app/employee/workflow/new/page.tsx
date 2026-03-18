@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import EmployeeHeader from '@/app/components/EmployeeHeader'
+import { ImeInput, ImeTextarea } from '@/app/components/ImeInput'
 
 type Employee = { id: number; last_name?: string | null; first_name?: string | null; name?: string | null; email?: string | null; department?: string | null }
 type FamilyMember = { id: number; relationship: string; last_name?: string | null; first_name?: string | null; name?: string | null }
@@ -96,21 +97,21 @@ function AddressFields({ prefix, cityReq, streetReq, form, setF, autoFill }: Add
       <PrefRow prefKey={`${prefix}prefecture`} required={cityReq} form={form} setF={setF} autoFill={autoFill} />
       <Field>
         <Lbl required={cityReq}>住所（市区町村）</Lbl>
-        <input value={form[`${prefix}city`] || ''} onChange={e => setF(`${prefix}city`, e.target.value)} style={smInp} />
+        <ImeInput value={form[`${prefix}city`] || ''} onChange={val => setF(`${prefix}city`, val)} style={smInp} />
         <Hint>例：港区</Hint>
       </Field>
       <Field>
         <Lbl required={streetReq}>住所（丁目・番地）</Lbl>
-        <input value={form[`${prefix}street`] || ''} onChange={e => setF(`${prefix}street`, e.target.value)} style={smInp} />
+        <ImeInput value={form[`${prefix}street`] || ''} onChange={val => setF(`${prefix}street`, val)} style={smInp} />
         <Hint>例：麻布台4-5-6</Hint>
       </Field>
       <Field>
         <Lbl>住所（建物名・部屋番号）</Lbl>
-        <input value={form[`${prefix}building`] || ''} onChange={e => setF(`${prefix}building`, e.target.value)} style={smInp} />
+        <ImeInput value={form[`${prefix}building`] || ''} onChange={val => setF(`${prefix}building`, val)} style={smInp} />
       </Field>
       <Field>
         <Lbl>住所（ヨミガナ）</Lbl>
-        <input value={form[`${prefix}address_yomigana`] || ''} onChange={e => setF(`${prefix}address_yomigana`, e.target.value)} style={smInp} placeholder="カタカナで入力" />
+        <ImeInput value={form[`${prefix}address_yomigana`] || ''} onChange={val => setF(`${prefix}address_yomigana`, val)} style={smInp} placeholder="カタカナで入力" />
       </Field>
     </>
   )
@@ -405,7 +406,7 @@ export default function EmployeeWorkflowNewPage() {
                     <AddressFields prefix="cur_" cityReq streetReq form={form} setF={setF} autoFill={autoFill} />
                     <Field>
                       <Lbl>世帯主の氏名</Lbl>
-                      <input value={form.household_head_name || ''} onChange={e => setF('household_head_name', e.target.value)} style={smInp} placeholder="世帯主の氏名を入力してください。" />
+                      <ImeInput value={form.household_head_name || ''} onChange={val => setF('household_head_name', val)} style={smInp} placeholder="世帯主の氏名を入力してください。" />
                     </Field>
                     <Field>
                       <Lbl>世帯主の続柄</Lbl>
@@ -464,10 +465,10 @@ export default function EmployeeWorkflowNewPage() {
                         </div>
                         <PostalRow p1Key="jum_p1" p2Key="jum_p2" prefKey="jumin_prefecture" cityKey="jumin_city" streetKey="jumin_street" form={form} setF={setF} autoFill={autoFill} />
                         <PrefRow prefKey="jumin_prefecture" form={form} setF={setF} autoFill={autoFill} />
-                        <Field><Lbl>住所（市区町村）</Lbl><input value={form.jumin_city || ''} onChange={e => setF('jumin_city', e.target.value)} style={smInp} /></Field>
-                        <Field><Lbl>住所（丁目・番地）</Lbl><input value={form.jumin_street || ''} onChange={e => setF('jumin_street', e.target.value)} style={smInp} /></Field>
-                        <Field><Lbl>住所（建物名・部屋番号）</Lbl><input value={form.jumin_building || ''} onChange={e => setF('jumin_building', e.target.value)} style={smInp} /></Field>
-                        <Field><Lbl>住所（ヨミガナ）</Lbl><input value={form.jumin_address_yomigana || ''} onChange={e => setF('jumin_address_yomigana', e.target.value)} style={smInp} placeholder="カタカナで入力" /></Field>
+                        <Field><Lbl>住所（市区町村）</Lbl><ImeInput value={form.jumin_city || ''} onChange={val => setF('jumin_city', val)} style={smInp} /></Field>
+                        <Field><Lbl>住所（丁目・番地）</Lbl><ImeInput value={form.jumin_street || ''} onChange={val => setF('jumin_street', val)} style={smInp} /></Field>
+                        <Field><Lbl>住所（建物名・部屋番号）</Lbl><ImeInput value={form.jumin_building || ''} onChange={val => setF('jumin_building', val)} style={smInp} /></Field>
+                        <Field><Lbl>住所（ヨミガナ）</Lbl><ImeInput value={form.jumin_address_yomigana || ''} onChange={val => setF('jumin_address_yomigana', val)} style={smInp} placeholder="カタカナで入力" /></Field>
                       </div>
                     )}
                   </SectionCard>
@@ -478,7 +479,7 @@ export default function EmployeeWorkflowNewPage() {
                     </p>
                     <Field>
                       <Lbl>通勤経路</Lbl>
-                      <textarea value={form.commute_route || ''} onChange={e => setF('commute_route', e.target.value)} rows={4}
+                      <ImeTextarea value={form.commute_route || ''} onChange={val => setF('commute_route', val)} rows={4}
                         style={{ ...smInp, resize: 'vertical', fontFamily: 'inherit' }} />
                     </Field>
                     <div style={{ marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#374151' }}>通勤手当1</div>
@@ -497,14 +498,14 @@ export default function EmployeeWorkflowNewPage() {
 
                   <SectionCard title="新しい緊急連絡先">
                     <Grid2>
-                      <Field><Lbl>緊急連絡先の姓</Lbl><input value={form.emergency_last_name || ''} onChange={e => setF('emergency_last_name', e.target.value)} style={smInp} /></Field>
-                      <Field><Lbl>緊急連絡先の名</Lbl><input value={form.emergency_first_name || ''} onChange={e => setF('emergency_first_name', e.target.value)} style={smInp} /></Field>
-                      <Field><Lbl>緊急連絡先の姓（ヨミガナ）</Lbl><input value={form.emergency_last_name_kana || ''} onChange={e => setF('emergency_last_name_kana', e.target.value)} style={smInp} placeholder="カタカナ" /></Field>
-                      <Field><Lbl>緊急連絡先の名（ヨミガナ）</Lbl><input value={form.emergency_first_name_kana || ''} onChange={e => setF('emergency_first_name_kana', e.target.value)} style={smInp} placeholder="カタカナ" /></Field>
+                      <Field><Lbl>緊急連絡先の姓</Lbl><ImeInput value={form.emergency_last_name || ''} onChange={val => setF('emergency_last_name', val)} style={smInp} /></Field>
+                      <Field><Lbl>緊急連絡先の名</Lbl><ImeInput value={form.emergency_first_name || ''} onChange={val => setF('emergency_first_name', val)} style={smInp} /></Field>
+                      <Field><Lbl>緊急連絡先の姓（ヨミガナ）</Lbl><ImeInput value={form.emergency_last_name_kana || ''} onChange={val => setF('emergency_last_name_kana', val)} style={smInp} placeholder="カタカナ" /></Field>
+                      <Field><Lbl>緊急連絡先の名（ヨミガナ）</Lbl><ImeInput value={form.emergency_first_name_kana || ''} onChange={val => setF('emergency_first_name_kana', val)} style={smInp} placeholder="カタカナ" /></Field>
                     </Grid2>
                     <Field>
                       <Lbl>緊急連絡先の続柄</Lbl>
-                      <input value={form.emergency_relationship || ''} onChange={e => setF('emergency_relationship', e.target.value)} style={{ ...smInp, width: '200px' }} />
+                      <ImeInput value={form.emergency_relationship || ''} onChange={val => setF('emergency_relationship', val)} style={{ ...smInp, width: '200px' }} />
                     </Field>
                     <Field>
                       <Lbl>緊急連絡先の電話番号</Lbl>
@@ -533,10 +534,10 @@ export default function EmployeeWorkflowNewPage() {
                       </div>
                       <PostalRow p1Key="eme_p1" p2Key="eme_p2" prefKey="emergency_prefecture" cityKey="emergency_city" streetKey="emergency_street" form={form} setF={setF} autoFill={autoFill} />
                       <PrefRow prefKey="emergency_prefecture" form={form} setF={setF} autoFill={autoFill} />
-                      <Field><Lbl>住所（市区町村）</Lbl><input value={form.emergency_city || ''} onChange={e => setF('emergency_city', e.target.value)} style={smInp} /></Field>
-                      <Field><Lbl>住所（丁目・番地）</Lbl><input value={form.emergency_street || ''} onChange={e => setF('emergency_street', e.target.value)} style={smInp} /></Field>
-                      <Field><Lbl>住所（建物名・部屋番号）</Lbl><input value={form.emergency_building || ''} onChange={e => setF('emergency_building', e.target.value)} style={smInp} /></Field>
-                      <Field><Lbl>住所（ヨミガナ）</Lbl><input value={form.emergency_address_yomigana || ''} onChange={e => setF('emergency_address_yomigana', e.target.value)} style={smInp} placeholder="カタカナで入力" /></Field>
+                      <Field><Lbl>住所（市区町村）</Lbl><ImeInput value={form.emergency_city || ''} onChange={val => setF('emergency_city', val)} style={smInp} /></Field>
+                      <Field><Lbl>住所（丁目・番地）</Lbl><ImeInput value={form.emergency_street || ''} onChange={val => setF('emergency_street', val)} style={smInp} /></Field>
+                      <Field><Lbl>住所（建物名・部屋番号）</Lbl><ImeInput value={form.emergency_building || ''} onChange={val => setF('emergency_building', val)} style={smInp} /></Field>
+                      <Field><Lbl>住所（ヨミガナ）</Lbl><ImeInput value={form.emergency_address_yomigana || ''} onChange={val => setF('emergency_address_yomigana', val)} style={smInp} placeholder="カタカナで入力" /></Field>
                     </div>
                   </SectionCard>
                 </div>
@@ -557,7 +558,7 @@ export default function EmployeeWorkflowNewPage() {
                     {[['姓', 'last_name', true], ['名', 'first_name', true], ['姓（ヨミガナ）', 'last_name_kana', false], ['名（ヨミガナ）', 'first_name_kana', false]].map(([lbl, key, req]) => (
                       <div key={String(key)}>
                         <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>{String(lbl)}{req && <span style={{ color: '#ef4444' }}> *</span>}</label>
-                        <input value={form[String(key)] || ''} onChange={e => setF(String(key), e.target.value)}
+                        <ImeInput value={form[String(key)] || ''} onChange={val => setF(String(key), val)}
                           style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
                       </div>
                     ))}
@@ -575,13 +576,11 @@ export default function EmployeeWorkflowNewPage() {
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>電話番号</label>
-                      <input value={form.phone || ''} onChange={e => setF('phone', e.target.value)}
-                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                      <ImeInput value={form.phone || ''} onChange={val => setF('phone', val)} style={smInp} />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>職業</label>
-                      <input value={form.occupation || ''} onChange={e => setF('occupation', e.target.value)}
-                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                      <ImeInput value={form.occupation || ''} onChange={val => setF('occupation', val)} style={smInp} />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>同居・別居</label>
@@ -644,8 +643,7 @@ export default function EmployeeWorkflowNewPage() {
                   )}
                   <div>
                     <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>削除理由</label>
-                    <input value={form.reason || ''} onChange={e => setF('reason', e.target.value)} placeholder="例: 就職により扶養対象外となった"
-                      style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    <ImeInput value={form.reason || ''} onChange={val => setF('reason', val)} placeholder="例: 就職により扶養対象外となった" style={smInp} />
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>変更日</label>
@@ -667,7 +665,7 @@ export default function EmployeeWorkflowNewPage() {
                     {[['新しい姓', 'new_last_name', true], ['新しい名', 'new_first_name', true], ['姓ヨミガナ（新）', 'new_last_name_kana', false], ['名ヨミガナ（新）', 'new_first_name_kana', false]].map(([lbl, key, req]) => (
                       <div key={String(key)}>
                         <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>{String(lbl)}{req && <span style={{ color: '#ef4444' }}> *</span>}</label>
-                        <input value={form[String(key)] || ''} onChange={e => setF(String(key), e.target.value)}
+                        <ImeInput value={form[String(key)] || ''} onChange={val => setF(String(key), val)}
                           style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
                       </div>
                     ))}
@@ -712,7 +710,7 @@ export default function EmployeeWorkflowNewPage() {
                     </p>
                     <Field>
                       <Lbl>通勤経路</Lbl>
-                      <textarea value={form.commute_route || ''} onChange={e => setF('commute_route', e.target.value)} rows={4}
+                      <ImeTextarea value={form.commute_route || ''} onChange={val => setF('commute_route', val)} rows={4}
                         style={{ ...smInp, resize: 'vertical', fontFamily: 'inherit' }} />
                       <div style={{ fontSize: '12px', color: '#9ca3af', marginTop: '4px', lineHeight: 1.8 }}>
                         例：<br />

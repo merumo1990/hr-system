@@ -20,7 +20,7 @@ type WorkflowRequest = {
 }
 
 const WORKFLOW_TYPES = ['住所変更', '扶養追加', '扶養削除', '氏名変更', '通勤経路変更']
-const STATUS_OPTIONS = ['すべて', '申請中', '承認済み', '差し戻し']
+const STATUS_OPTIONS = ['すべて', '申請中', '再申請中', '承認済み', '差し戻し']
 
 const typeIcon: Record<string, string> = {
   '住所変更': '🏠', '扶養追加': '👨‍👩‍👧', '扶養削除': '👤', '氏名変更': '✍️', '通勤経路変更': '🚃',
@@ -47,6 +47,7 @@ export default function WorkflowPage() {
     const { data } = await supabase
       .from('workflow_requests')
       .select('*')
+      .neq('status', '再申請済み')
       .order('created_at', { ascending: false })
     setRequests(data || [])
     setLoading(false)
@@ -61,7 +62,7 @@ export default function WorkflowPage() {
 
   const counts = {
     total:    requests.length,
-    pending:  requests.filter(r => r.status === '申請中').length,
+    pending:  requests.filter(r => r.status === '申請中' || r.status === '再申請中').length,
     approved: requests.filter(r => r.status === '承認済み').length,
     rejected: requests.filter(r => r.status === '差し戻し').length,
   }

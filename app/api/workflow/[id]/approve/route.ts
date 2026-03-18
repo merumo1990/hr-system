@@ -32,7 +32,7 @@ export async function POST(
       .eq('id', id)
       .single()
     if (wfErr || !wf) return NextResponse.json({ error: '申請が見つかりません' }, { status: 404 })
-    if (wf.status !== '申請中') return NextResponse.json({ error: '申請中の申請のみ承認できます' }, { status: 400 })
+    if (wf.status !== '申請中' && wf.status !== '再申請中') return NextResponse.json({ error: '申請中または再申請中の申請のみ承認できます' }, { status: 400 })
 
     const now = new Date().toISOString()
     const rd = (wf.request_data || {}) as Record<string, string>
