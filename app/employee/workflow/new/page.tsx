@@ -72,12 +72,12 @@ function PostalRow({ p1Key, p2Key, prefKey, cityKey, streetKey, required, form, 
     <Field>
       <Lbl required={required}>住所（郵便番号）</Lbl>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <NativeInput type="tel" inputMode="numeric" maxLength={3} value={form[p1Key] || ''}
-          onChange={val => { const v = normalizeNumeric(val); setF(p1Key, v); if (v.length === 3) document.getElementById(p2Key)?.focus() }}
+        <input type="text" inputMode="numeric" maxLength={3} value={form[p1Key] || ''}
+          onChange={e => { const v = normalizeNumeric(e.target.value); setF(p1Key, v); if (v.length === 3) document.getElementById(p2Key)?.focus() }}
           style={{ ...smInp, width: '70px' }} />
         <span style={{ color: '#6b7280' }}>－</span>
-        <NativeInput type="tel" id={p2Key} inputMode="numeric" maxLength={4} value={form[p2Key] || ''}
-          onChange={val => setF(p2Key, normalizeNumeric(val))}
+        <input type="text" id={p2Key} inputMode="numeric" maxLength={4} value={form[p2Key] || ''}
+          onChange={e => setF(p2Key, normalizeNumeric(e.target.value))}
           onBlur={() => autoFill(p1Key, p2Key, prefKey, cityKey, streetKey)}
           style={{ ...smInp, width: '90px' }} />
       </div>
@@ -528,11 +528,11 @@ export default function EmployeeWorkflowNewPage() {
                     <Field>
                       <Lbl>緊急連絡先の電話番号</Lbl>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <NativeInput type="tel" inputMode="numeric" maxLength={4} value={form.eme_ph1 || ''} onChange={val => setF('eme_ph1', normalizeNumeric(val))} style={{ ...smInp, width: '70px' }} />
+                        <input type="text" inputMode="numeric" maxLength={4} value={form.eme_ph1 || ''} onChange={e => setF('eme_ph1', normalizeNumeric(e.target.value))} style={{ ...smInp, width: '70px' }} />
                         <span style={{ color: '#6b7280' }}>－</span>
-                        <NativeInput type="tel" inputMode="numeric" maxLength={4} value={form.eme_ph2 || ''} onChange={val => setF('eme_ph2', normalizeNumeric(val))} style={{ ...smInp, width: '80px' }} />
+                        <input type="text" inputMode="numeric" maxLength={4} value={form.eme_ph2 || ''} onChange={e => setF('eme_ph2', normalizeNumeric(e.target.value))} style={{ ...smInp, width: '80px' }} />
                         <span style={{ color: '#6b7280' }}>－</span>
-                        <NativeInput type="tel" inputMode="numeric" maxLength={4} value={form.eme_ph3 || ''} onChange={val => setF('eme_ph3', normalizeNumeric(val))} style={{ ...smInp, width: '80px' }} />
+                        <input type="text" inputMode="numeric" maxLength={4} value={form.eme_ph3 || ''} onChange={e => setF('eme_ph3', normalizeNumeric(e.target.value))} style={{ ...smInp, width: '80px' }} />
                       </div>
                     </Field>
                     <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: '14px', marginTop: '6px' }}>
@@ -594,7 +594,7 @@ export default function EmployeeWorkflowNewPage() {
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>電話番号</label>
-                      <NativeInput type="tel" inputMode="numeric" value={form.phone || ''} onChange={val => setF('phone', normalizeNumeric(val))} style={smInp} />
+                      <input type="text" inputMode="numeric" value={form.phone || ''} onChange={e => setF('phone', normalizeNumeric(e.target.value))} style={smInp} />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>職業</label>
