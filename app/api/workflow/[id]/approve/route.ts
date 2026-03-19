@@ -104,7 +104,8 @@ export async function POST(
       if (kanaRows.length > 0) await supabase.from('employee_custom_data').upsert(kanaRows, { onConflict: 'employee_id,field_name' })
 
     } else if (wf.type === '扶養追加') {
-      await supabase.from('family_members').insert({
+      const incomeRaw = rd.annual_estimated_income ? rd.annual_estimated_income.replace(/,/g, '') : ''
+      const { error: famErr } = await supabase.from('family_members').insert({
         employee_id:                empId,
         relationship:               rd.relationship               || '',
         last_name:                  rd.last_name                  || '',
@@ -118,9 +119,10 @@ export async function POST(
         residence:                  rd.residence                  || '同居',
         social_insurance_status:    rd.social_insurance_status    || '不明',
         tax_status:                 rd.tax_status                 || '扶養しない',
-        annual_estimated_income:    rd.annual_estimated_income ? parseInt(rd.annual_estimated_income) : null,
+        annual_estimated_income:    incomeRaw ? parseInt(incomeRaw, 10) : null,
         my_number_status:           '未提出',
       })
+      if (famErr) console.error('[扶養追加 insert error]', famErr.message)
 
     } else if (wf.type === '扶養削除' && rd.family_member_id) {
       await supabase.from('family_members').delete().eq('id', rd.family_member_id)
@@ -145,11 +147,11 @@ export async function POST(
       change_type:      'workflow_approve',
     }).catch(() => {})
 
-    // メール通知
-    const { data: emp } = await supabase.from('employees').select('email, last_name, first_name, name').eq('id', empId).single()
+    // メール通知（失敗しても承認処理は成功扱い）
+    const { data: emp } = await supabase.from('employees').select('email, last_name, first_name, name').eq('id', empId).single().catch(() => ({ data: null }))
     const empName = emp?.last_name ? `${emp.last_name} ${emp.first_name ?? ''}` : (emp?.name ?? wf.employee_name ?? '従業員')
     if (emp?.email) {
-      await transporter.sendMail({
+      transporter.sendMail({
         from: '"IGNIS HR" <cwuysk@gmail.com>',
         to: emp.email,
         subject: `【IGNIS HR】${wf.type}申請が承認されました`,
@@ -182,7 +184,7 @@ export async function POST(
           </div>
           </body></html>
         `,
-      }).catch(() => {})
+      }).catch((e: unknown) => { console.error('[approve mail error]', e) })
     }
 
     return NextResponse.json({ success: true })
