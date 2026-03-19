@@ -38,15 +38,7 @@ export async function POST(
     const rd = (wf.request_data || {}) as Record<string, string>
     const empId = wf.employee_id
 
-    // ステータス更新
-    await supabase.from('workflow_requests').update({
-      status: '承認済み',
-      approved_at: now,
-      approved_by: approvedBy || '管理者',
-      updated_at: now,
-    }).eq('id', id)
-
-    // タイプ別に従業員情報を反映
+    // タイプ別に従業員情報を反映（ステータス更新より先に行う）
     if (wf.type === '住所変更') {
       const rows = [
         { field_name: 'current_postal_code', field_value: rd.current_postal_code },
@@ -133,6 +125,14 @@ export async function POST(
     } else if (wf.type === '扶養削除' && rd.family_member_id) {
       await supabase.from('family_members').delete().eq('id', rd.family_member_id)
     }
+
+    // データ処理完了後にステータスを承認済みに更新
+    await supabase.from('workflow_requests').update({
+      status: '承認済み',
+      approved_at: now,
+      approved_by: approvedBy || '管理者',
+      updated_at: now,
+    }).eq('id', id)
 
     // 変更ログ
     await supabase.from('employee_change_logs').insert({
