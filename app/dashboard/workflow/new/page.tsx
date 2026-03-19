@@ -153,6 +153,7 @@ export default function WorkflowNewPage() {
   const [form, setForm] = useState<Record<string, string>>({})
   const formRef = useRef<Record<string, string>>({})
   const [file, setFile] = useState<File | null>(null)
+  const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null)
   const [showJumin, setShowJumin] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -293,7 +294,7 @@ export default function WorkflowNewPage() {
             <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#333', marginBottom: '1.5rem' }}>② 申請タイプを選択</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '1.5rem' }}>
               {TYPES.map(t => (
-                <button key={t.type} onClick={() => { setSelectedType(t.type); setStep('form'); setForm({}); setFile(null); setShowJumin(false) }} disabled={!selectedEmpId}
+                <button key={t.type} onClick={() => { setSelectedType(t.type); setStep('form'); setForm({}); setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) }; setShowJumin(false) }} disabled={!selectedEmpId}
                   style={{ padding: '2rem', background: !selectedEmpId ? '#f9fafb' : 'linear-gradient(135deg, #f8f9ff 0%, #f0f0ff 100%)', border: `2px solid ${!selectedEmpId ? '#e5e7eb' : '#c7d2fe'}`, borderRadius: '1.5rem', cursor: !selectedEmpId ? 'not-allowed' : 'pointer', textAlign: 'left' }}>
                   <div style={{ fontSize: '2.5rem', marginBottom: '0.8rem' }}>{t.icon}</div>
                   <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#333', marginBottom: '0.4rem' }}>{t.type}</div>
@@ -378,12 +379,27 @@ export default function WorkflowNewPage() {
                     {/* 証明書類 */}
                     <Field>
                       <Lbl required>現住所を確認できる書類</Lbl>
-                      <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                      <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => {
+                        const f = e.target.files?.[0] || null
+                        setFile(f)
+                        if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl)
+                        setFilePreviewUrl(f ? URL.createObjectURL(f) : null)
+                      }} style={{ display: 'none' }} />
                       <button type="button" onClick={() => fileRef.current?.click()}
                         style={{ padding: '7px 16px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         📁 {file ? file.name : 'ファイルを選択...'}
                       </button>
-                      {file && <button type="button" onClick={() => setFile(null)} style={{ marginTop: '4px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}>削除</button>}
+                      {file && filePreviewUrl && (
+                        <div style={{ marginTop: '8px' }}>
+                          {file.type.startsWith('image/') ? (
+                            <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '300px', maxHeight: '200px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+                          ) : (
+                            <embed src={filePreviewUrl} type="application/pdf" style={{ width: '100%', maxWidth: '500px', height: '360px', border: '1px solid #e5e7eb', borderRadius: '6px', display: 'block' }} />
+                          )}
+                          <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>削除</button>
+                        </div>
+                      )}
+                      {!filePreviewUrl && file && <button type="button" onClick={() => { setFile(null) }} style={{ marginTop: '4px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}>削除</button>}
                       <Hint>PDF・JPG・PNG 対応</Hint>
                     </Field>
                   </SectionCard>
@@ -699,12 +715,27 @@ export default function WorkflowNewPage() {
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>戸籍謄本等の書類（任意）</label>
-                    <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                    <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => {
+                      const f = e.target.files?.[0] || null
+                      setFile(f)
+                      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl)
+                      setFilePreviewUrl(f ? URL.createObjectURL(f) : null)
+                    }} style={{ display: 'none' }} />
                     <button type="button" onClick={() => fileRef.current?.click()}
                       style={{ padding: '7px 16px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', fontSize: '13px', cursor: 'pointer' }}>
                       📁 {file ? file.name : 'ファイルを選択...'}
                     </button>
-                    {file && <button type="button" onClick={() => setFile(null)} style={{ marginLeft: '8px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}>削除</button>}
+                    {file && filePreviewUrl && (
+                      <div style={{ marginTop: '8px' }}>
+                        {file.type.startsWith('image/') ? (
+                          <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '300px', maxHeight: '200px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+                        ) : (
+                          <embed src={filePreviewUrl} type="application/pdf" style={{ width: '100%', maxWidth: '500px', height: '360px', border: '1px solid #e5e7eb', borderRadius: '6px', display: 'block' }} />
+                        )}
+                        <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>削除</button>
+                      </div>
+                    )}
+                    {!filePreviewUrl && file && <button type="button" onClick={() => setFile(null)} style={{ marginLeft: '8px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}>削除</button>}
                   </div>
                 </div>
               )}
