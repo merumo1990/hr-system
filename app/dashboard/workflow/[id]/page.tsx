@@ -92,20 +92,23 @@ export default function WorkflowDetailPage() {
     if (!wf) return
     setProcessing(true)
     try {
-      const { data: { session } } = await supabase.auth.getSession()
+      const { data: sessionData } = await supabase.auth.getSession()
       const res = await fetch(`/api/workflow/${wf.id}/approve`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${sessionData?.session?.access_token}` },
         body: JSON.stringify({ approvedBy: '管理者' }),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || '承認に失敗しました')
-      showToast('承認しました。従業員情報に反映されました。', 'success')
+      if (res.ok) {
+        showToast('承認しました。従業員情報に反映されました。', 'success')
+      } else {
+        const json = await res.json().catch(() => ({}))
+        showToast((json as Record<string, string>).error || '承認に失敗しました', 'error')
+      }
     } catch (e) {
       showToast(e instanceof Error ? e.message : '承認に失敗しました', 'error')
     } finally {
       setProcessing(false)
-      await fetchDetail()
+      await fetchDetail().catch(() => {})
     }
   }
 
