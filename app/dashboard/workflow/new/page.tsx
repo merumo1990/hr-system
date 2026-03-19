@@ -62,6 +62,83 @@ function SectionCard({ title, children }: { title: string; children: React.React
 }
 // ──────────────────────────────────────────────────────────────────────────────
 
+// 全角数字→半角数字変換 + 数字以外を除去（郵便番号・電話番号用）
+function normalizeNumeric(val: string): string {
+  return val
+    .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/[^0-9]/g, '')
+}
+
+type DashAddrProps = {
+  form: Record<string, string>
+  setF: (key: string, val: string) => void
+  autoFill: (p1Key: string, p2Key: string, prefKey: string, cityKey: string, streetKey: string) => void
+}
+
+// コンポーネント外に定義（内部定義だと毎レンダリングで関数参照が変わりアンマウントされる）
+function DashPostalRow({ p1Key, p2Key, prefKey, cityKey, streetKey, required, form, setF, autoFill }: DashAddrProps & {
+  p1Key: string; p2Key: string; prefKey: string; cityKey: string; streetKey: string; required?: boolean
+}) {
+  return (
+    <Field>
+      <Lbl required={required}>住所（郵便番号）</Lbl>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <input type="text" inputMode="numeric" maxLength={3} value={form[p1Key] || ''}
+          onChange={e => { const v = normalizeNumeric(e.target.value); setF(p1Key, v); if (v.length === 3) document.getElementById(p2Key)?.focus() }}
+          style={{ ...smInp, width: '70px' }} />
+        <span style={{ color: '#6b7280' }}>－</span>
+        <input type="text" id={p2Key} inputMode="numeric" maxLength={4} value={form[p2Key] || ''}
+          onChange={e => setF(p2Key, normalizeNumeric(e.target.value))}
+          onBlur={() => autoFill(p1Key, p2Key, prefKey, cityKey, streetKey)}
+          style={{ ...smInp, width: '90px' }} />
+      </div>
+      <Hint>例：106-0041</Hint>
+    </Field>
+  )
+}
+
+function DashPrefRow({ prefKey, required, form, setF }: Omit<DashAddrProps, 'autoFill'> & { prefKey: string; required?: boolean }) {
+  return (
+    <Field>
+      <Lbl required={required}>住所（都道府県）</Lbl>
+      <select value={form[prefKey] || ''} onChange={e => setF(prefKey, e.target.value)} style={smSel}>
+        <option value=""></option>
+        {PREF_LIST.map(p => <option key={p}>{p}</option>)}
+      </select>
+      <Hint>例：東京都</Hint>
+    </Field>
+  )
+}
+
+function DashAddressFields({ prefix, cityReq, streetReq, form, setF, autoFill }: DashAddrProps & { prefix: string; cityReq?: boolean; streetReq?: boolean }) {
+  return (
+    <>
+      <DashPostalRow p1Key={`${prefix}p1`} p2Key={`${prefix}p2`} prefKey={`${prefix}prefecture`} cityKey={`${prefix}city`} streetKey={`${prefix}street`} required={cityReq} form={form} setF={setF} autoFill={autoFill} />
+      <DashPrefRow prefKey={`${prefix}prefecture`} required={cityReq} form={form} setF={setF} />
+      <Field>
+        <Lbl required={cityReq}>住所（市区町村）</Lbl>
+        <input value={form[`${prefix}city`] || ''} onChange={e => setF(`${prefix}city`, e.target.value)} style={smInp} />
+        <Hint>例：港区</Hint>
+      </Field>
+      <Field>
+        <Lbl required={streetReq}>住所（丁目・番地）</Lbl>
+        <input value={form[`${prefix}street`] || ''} onChange={e => setF(`${prefix}street`, e.target.value)} style={smInp} />
+        <Hint>例：麻布台4-5-6</Hint>
+      </Field>
+      <Field>
+        <Lbl>住所（建物名・部屋番号）</Lbl>
+        <input value={form[`${prefix}building`] || ''} onChange={e => setF(`${prefix}building`, e.target.value)} style={smInp} />
+        <Hint>例：スマートエイチアールビル 209</Hint>
+      </Field>
+      <Field>
+        <Lbl>住所（ヨミガナ）</Lbl>
+        <input value={form[`${prefix}address_yomigana`] || ''} onChange={e => setF(`${prefix}address_yomigana`, e.target.value)} style={smInp} placeholder="カタカナで入力" />
+        <Hint>例：トウキョウ ミナトク アザブダイ</Hint>
+      </Field>
+    </>
+  )
+}
+
 export default function WorkflowNewPage() {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -74,6 +151,7 @@ export default function WorkflowNewPage() {
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([])
   const [currentAddr, setCurrentAddr] = useState<Record<string, string>>({}) // previous address from DB
   const [form, setForm] = useState<Record<string, string>>({})
+  const formRef = useRef<Record<string, string>>({})
   const [file, setFile] = useState<File | null>(null)
   const [showJumin, setShowJumin] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -99,23 +177,22 @@ export default function WorkflowNewPage() {
     }
   }, [selectedEmpId, selectedType])
 
-  function setF(key: string, val: string) { setForm(p => ({ ...p, [key]: val })) }
+  function setF(key: string, val: string) {
+    formRef.current = { ...formRef.current, [key]: val }
+    setForm(p => ({ ...p, [key]: val }))
+  }
 
-  // Postal code auto-fill
+  // Postal code auto-fill（formRefで最新値を参照してstale closureを回避）
   async function autoFill(p1Key: string, p2Key: string, prefKey: string, cityKey: string, streetKey: string) {
-    const p1 = form[p1Key] || ''
-    const p2 = form[p2Key] || ''
+    const p1 = formRef.current[p1Key] || ''
+    const p2 = formRef.current[p2Key] || ''
     const combined = p1 + p2
     const addr = await fetchAddressAPI(combined)
     if (addr) {
       setF(prefKey, addr.prefecture)
       setF(cityKey, addr.city)
-      if (!form[streetKey]) setF(streetKey, addr.street)
-      // save combined postal code
-      setF(p1Key.replace('_p1', '_postal_code'), combined)
+      if (!formRef.current[streetKey]) setF(streetKey, addr.street)
     }
-    // always keep combined
-    setF(p1Key.replace('_p1', '_postal_code'), combined)
   }
 
   // Copy current address to another prefix
@@ -189,69 +266,6 @@ export default function WorkflowNewPage() {
     { type: '氏名変更',    icon: '✍️', desc: '氏名・ヨミガナの変更' },
     { type: '通勤経路変更', icon: '🚃', desc: '通勤経路・交通費の変更' },
   ]
-
-  // ── Reusable postal code row ──────────────────────────────────────────────
-  function PostalRow({ p1Key, p2Key, postalKey, prefKey, cityKey, streetKey, required }: {
-    p1Key: string; p2Key: string; postalKey: string; prefKey: string; cityKey: string; streetKey: string; required?: boolean
-  }) {
-    return (
-      <Field>
-        <Lbl required={required}>住所（郵便番号）</Lbl>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <input maxLength={3} value={form[p1Key] || ''} onChange={e => { setF(p1Key, e.target.value); if (e.target.value.length === 3) document.getElementById(p2Key)?.focus() }}
-            style={{ ...smInp, width: '70px' }} />
-          <span style={{ color: '#6b7280' }}>－</span>
-          <input id={p2Key} maxLength={4} value={form[p2Key] || ''}
-            onChange={e => setF(p2Key, e.target.value)}
-            onBlur={() => autoFill(p1Key, p2Key, prefKey, cityKey, streetKey)}
-            style={{ ...smInp, width: '90px' }} />
-        </div>
-        <Hint>例：106-0041</Hint>
-      </Field>
-    )
-  }
-
-  function PrefRow({ prefKey, required }: { prefKey: string; required?: boolean }) {
-    return (
-      <Field>
-        <Lbl required={required}>住所（都道府県）</Lbl>
-        <select value={form[prefKey] || ''} onChange={e => setF(prefKey, e.target.value)} style={smSel}>
-          <option value=""></option>
-          {PREF_LIST.map(p => <option key={p}>{p}</option>)}
-        </select>
-        <Hint>例：東京都</Hint>
-      </Field>
-    )
-  }
-
-  function AddressFields({ prefix, cityReq, streetReq }: { prefix: string; cityReq?: boolean; streetReq?: boolean }) {
-    return (
-      <>
-        <PostalRow p1Key={`${prefix}p1`} p2Key={`${prefix}p2`} postalKey={`${prefix}postal_code`} prefKey={`${prefix}prefecture`} cityKey={`${prefix}city`} streetKey={`${prefix}street`} required={cityReq} />
-        <PrefRow prefKey={`${prefix}prefecture`} required={cityReq} />
-        <Field>
-          <Lbl required={cityReq}>住所（市区町村）</Lbl>
-          <input value={form[`${prefix}city`] || ''} onChange={e => setF(`${prefix}city`, e.target.value)} style={smInp} />
-          <Hint>例：港区</Hint>
-        </Field>
-        <Field>
-          <Lbl required={streetReq}>住所（丁目・番地）</Lbl>
-          <input value={form[`${prefix}street`] || ''} onChange={e => setF(`${prefix}street`, e.target.value)} style={smInp} />
-          <Hint>例：麻布台4-5-6</Hint>
-        </Field>
-        <Field>
-          <Lbl>住所（建物名・部屋番号）</Lbl>
-          <input value={form[`${prefix}building`] || ''} onChange={e => setF(`${prefix}building`, e.target.value)} style={smInp} />
-          <Hint>例：スマートエイチアールビル 209</Hint>
-        </Field>
-        <Field>
-          <Lbl>住所（ヨミガナ）</Lbl>
-          <input value={form[`${prefix}address_yomigana`] || ''} onChange={e => setF(`${prefix}address_yomigana`, e.target.value)} style={smInp} placeholder="カタカナで入力" />
-          <Hint>例：トウキョウ ミナトク アザブダイ</Hint>
-        </Field>
-      </>
-    )
-  }
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
@@ -345,7 +359,7 @@ export default function WorkflowNewPage() {
                       </button>
                     )}
 
-                    <AddressFields prefix="cur_" cityReq streetReq />
+                    <DashAddressFields prefix="cur_" cityReq streetReq form={form} setF={setF} autoFill={autoFill} />
 
                     {/* 世帯主 */}
                     <Field>
@@ -399,8 +413,8 @@ export default function WorkflowNewPage() {
                           </button>
                           <button type="button" onClick={() => setShowJumin(false)} style={{ color: '#6b7280', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer' }}>× 閉じる</button>
                         </div>
-                        <PostalRow p1Key="jum_p1" p2Key="jum_p2" postalKey="jumin_postal_code" prefKey="jumin_prefecture" cityKey="jumin_city" streetKey="jumin_street" />
-                        <PrefRow prefKey="jumin_prefecture" />
+                        <DashPostalRow p1Key="jum_p1" p2Key="jum_p2" prefKey="jumin_prefecture" cityKey="jumin_city" streetKey="jumin_street" form={form} setF={setF} autoFill={autoFill} />
+                        <DashPrefRow prefKey="jumin_prefecture" form={form} setF={setF} />
                         <Field>
                           <Lbl>住所（市区町村）</Lbl>
                           <input value={form.jumin_city || ''} onChange={e => setF('jumin_city', e.target.value)} style={smInp} /><Hint>例：港区</Hint>
@@ -531,8 +545,8 @@ export default function WorkflowNewPage() {
                           ⊕ 現住所をコピーする
                         </button>
                       </div>
-                      <PostalRow p1Key="eme_p1" p2Key="eme_p2" postalKey="emergency_postal_code" prefKey="emergency_prefecture" cityKey="emergency_city" streetKey="emergency_street" />
-                      <PrefRow prefKey="emergency_prefecture" />
+                      <DashPostalRow p1Key="eme_p1" p2Key="eme_p2" prefKey="emergency_prefecture" cityKey="emergency_city" streetKey="emergency_street" form={form} setF={setF} autoFill={autoFill} />
+                      <DashPrefRow prefKey="emergency_prefecture" form={form} setF={setF} />
                       <Field><Lbl>住所（市区町村）</Lbl><input value={form.emergency_city || ''} onChange={e => setF('emergency_city', e.target.value)} style={smInp} /><Hint>例：港区</Hint></Field>
                       <Field><Lbl>住所（丁目・番地）</Lbl><input value={form.emergency_street || ''} onChange={e => setF('emergency_street', e.target.value)} style={smInp} /></Field>
                       <Field><Lbl>住所（建物名・部屋番号）</Lbl><input value={form.emergency_building || ''} onChange={e => setF('emergency_building', e.target.value)} style={smInp} /></Field>
