@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useRef, useEffect } from 'react'
 
 interface ImeInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> {
   value: string
@@ -8,32 +8,31 @@ interface ImeInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>
 }
 
 export function ImeInput({ value, onChange, ...props }: ImeInputProps) {
-  const [localValue, setLocalValue] = useState(value)
+  const inputRef = useRef<HTMLInputElement>(null)
   const composingRef = useRef(false)
 
+  // 外部からvalueが変わったとき（autoFillなど）のみDOMに反映する
+  // compositing中は触らない（IMEセッションを壊すため）
   useEffect(() => {
-    if (!composingRef.current) {
-      setLocalValue(value)
+    if (!composingRef.current && inputRef.current && inputRef.current.value !== value) {
+      inputRef.current.value = value
     }
   }, [value])
 
   return (
     <input
       {...props}
-      value={localValue}
+      ref={inputRef}
+      defaultValue={value}
       onChange={e => {
-        // IME変換中はReact stateを更新しない（DOM上書きでIMEが中断されるため）
         if (!composingRef.current) {
-          setLocalValue(e.target.value)
           onChange(e.target.value)
         }
       }}
       onCompositionStart={() => { composingRef.current = true }}
       onCompositionEnd={e => {
         composingRef.current = false
-        const val = (e.target as HTMLInputElement).value
-        setLocalValue(val)
-        onChange(val)
+        onChange((e.target as HTMLInputElement).value)
       }}
     />
   )
@@ -45,32 +44,29 @@ interface ImeTextareaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAre
 }
 
 export function ImeTextarea({ value, onChange, ...props }: ImeTextareaProps) {
-  const [localValue, setLocalValue] = useState(value)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const composingRef = useRef(false)
 
   useEffect(() => {
-    if (!composingRef.current) {
-      setLocalValue(value)
+    if (!composingRef.current && textareaRef.current && textareaRef.current.value !== value) {
+      textareaRef.current.value = value
     }
   }, [value])
 
   return (
     <textarea
       {...props}
-      value={localValue}
+      ref={textareaRef}
+      defaultValue={value}
       onChange={e => {
-        // IME変換中はReact stateを更新しない（DOM上書きでIMEが中断されるため）
         if (!composingRef.current) {
-          setLocalValue(e.target.value)
           onChange(e.target.value)
         }
       }}
       onCompositionStart={() => { composingRef.current = true }}
       onCompositionEnd={e => {
         composingRef.current = false
-        const val = (e.target as HTMLTextAreaElement).value
-        setLocalValue(val)
-        onChange(val)
+        onChange((e.target as HTMLTextAreaElement).value)
       }}
     />
   )
