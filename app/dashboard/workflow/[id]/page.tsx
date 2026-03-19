@@ -203,14 +203,11 @@ export default function WorkflowDetailPage() {
           )}
           {attachmentUrl && (
             <Section title="添付書類">
-              <a
-                href={attachmentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: '#667eea', textDecoration: 'underline', fontSize: '1.5rem' }}
-              >
-                📎 添付ファイルを開く
-              </a>
+              {/\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(attachmentUrl) ? (
+                <img src={attachmentUrl} alt="添付画像" style={{ maxWidth: '100%', maxHeight: '400px', borderRadius: '0.8rem', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+              ) : (
+                <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#667eea', textDecoration: 'underline', fontSize: '1.5rem' }}>📎 添付ファイルを開く</a>
+              )}
             </Section>
           )}
         </>
@@ -231,23 +228,50 @@ export default function WorkflowDetailPage() {
           </Section>
           <Section title="扶養状況">
             <Field label="居住区分" value={rd.residence} />
-            <Field label="社会保険上の扶養" value={rd.social_insurance_status} />
-            <Field label="税法上の扶養" value={rd.tax_status} />
             <Field label="年収見込み" value={rd.annual_estimated_income ? `${Number(rd.annual_estimated_income).toLocaleString()}円` : undefined} />
-            <Field label="変更日" value={rd.changed_date} />
           </Section>
+          <Section title="社会保険の扶養状況">
+            <Field label="社会保険上の扶養" value={rd.social_insurance_status} />
+            <Field label="社会保険の被扶養者になった日" value={rd.social_insurance_start_date} />
+            <Field label="社会保険の扶養に追加された理由" value={rd.social_insurance_reason} />
+          </Section>
+          <Section title="税法上の扶養状況">
+            <Field label="税法上の扶養" value={rd.tax_status} />
+            <Field label="税法上の被扶養者になった日" value={rd.tax_start_date} />
+            <Field label="税法上の扶養に追加された理由" value={rd.tax_reason} />
+          </Section>
+          {attachmentUrl && (
+            <Section title="添付書類">
+              {/\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(attachmentUrl) ? (
+                <img src={attachmentUrl} alt="添付画像" style={{ maxWidth: '100%', maxHeight: '400px', borderRadius: '0.8rem', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+              ) : (
+                <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#667eea', textDecoration: 'underline', fontSize: '1.5rem' }}>📎 添付ファイルを開く</a>
+              )}
+            </Section>
+          )}
         </>
       )
     }
 
     if (wf.type === '扶養削除') {
       return (
-        <Section title="削除対象">
-          <Field label="扶養者ID" value={rd.family_member_id} />
-          <Field label="扶養者名" value={rd.family_member_name} />
-          <Field label="削除理由" value={rd.reason} />
-          <Field label="変更日" value={rd.changed_date} />
-        </Section>
+        <>
+          <Section title="削除対象">
+            <Field label="扶養者名" value={rd.family_member_name} />
+            <Field label="削除理由" value={rd.reason} />
+            <Field label="社会保険の扶養から外れた日" value={rd.social_insurance_end_date} />
+            <Field label="税法上の扶養から外れた日" value={rd.tax_end_date} />
+          </Section>
+          {attachmentUrl && (
+            <Section title="添付書類">
+              {/\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(attachmentUrl) ? (
+                <img src={attachmentUrl} alt="添付画像" style={{ maxWidth: '100%', maxHeight: '400px', borderRadius: '0.8rem', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+              ) : (
+                <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#667eea', textDecoration: 'underline', fontSize: '1.5rem' }}>📎 添付ファイルを開く</a>
+              )}
+            </Section>
+          )}
+        </>
       )
     }
 
@@ -266,14 +290,11 @@ export default function WorkflowDetailPage() {
           </Section>
           {attachmentUrl && (
             <Section title="添付書類">
-              <a
-                href={attachmentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: '#667eea', textDecoration: 'underline', fontSize: '1.5rem' }}
-              >
-                📎 添付ファイルを開く
-              </a>
+              {/\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(attachmentUrl) ? (
+                <img src={attachmentUrl} alt="添付画像" style={{ maxWidth: '100%', maxHeight: '400px', borderRadius: '0.8rem', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+              ) : (
+                <a href={attachmentUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#667eea', textDecoration: 'underline', fontSize: '1.5rem' }}>📎 添付ファイルを開く</a>
+              )}
             </Section>
           )}
         </>

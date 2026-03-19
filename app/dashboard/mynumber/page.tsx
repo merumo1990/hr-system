@@ -110,7 +110,7 @@ export default function MyNumberPage() {
     setLoading(true)
     try {
       const [{ data: emps }, { data: mns }, { data: fams }] = await Promise.all([
-        supabase.from('employees').select('id, name, last_name, first_name, email, department').eq('status', '在職').order('id'),
+        supabase.from('employees').select('id, name, last_name, first_name, email, department').eq('status', '在籍').order('id'),
         supabase.from('my_numbers').select('*'),
         supabase.from('family_members').select('*'),
       ])

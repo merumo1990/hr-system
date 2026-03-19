@@ -106,25 +106,37 @@ export async function POST(
     } else if (wf.type === '扶養追加') {
       const incomeRaw = rd.annual_estimated_income ? rd.annual_estimated_income.replace(/,/g, '') : ''
       const { error: famErr } = await supabase.from('family_members').insert({
-        employee_id:                empId,
-        relationship:               rd.relationship               || '',
-        last_name:                  rd.last_name                  || '',
-        first_name:                 rd.first_name                 || '',
-        last_name_kana:             rd.last_name_kana             || '',
-        first_name_kana:            rd.first_name_kana            || '',
-        birth_date:                 rd.birth_date                 || null,
-        gender:                     rd.gender                     || '',
-        phone:                      rd.phone                      || '',
-        occupation:                 rd.occupation                 || '',
-        residence:                  rd.residence                  || '同居',
-        social_insurance_status:    rd.social_insurance_status    || '不明',
-        tax_status:                 rd.tax_status                 || '扶養しない',
-        annual_estimated_income:    incomeRaw ? parseInt(incomeRaw, 10) : null,
-        my_number_status:           '未提出',
+        employee_id:                    empId,
+        relationship:                   rd.relationship                   || '',
+        last_name:                      rd.last_name                      || '',
+        first_name:                     rd.first_name                     || '',
+        last_name_kana:                 rd.last_name_kana                 || '',
+        first_name_kana:                rd.first_name_kana                || '',
+        birth_date:                     rd.birth_date                     || null,
+        gender:                         rd.gender                         || '',
+        phone:                          rd.phone                          || '',
+        occupation:                     rd.occupation                     || '',
+        residence:                      rd.residence                      || '同居',
+        social_insurance_status:        rd.social_insurance_status        || '不明',
+        social_insurance_start_date:    rd.social_insurance_start_date    || null,
+        social_insurance_reason:        rd.social_insurance_reason        || '',
+        tax_status:                     rd.tax_status                     || '扶養しない',
+        tax_start_date:                 rd.tax_start_date                 || null,
+        tax_reason:                     rd.tax_reason                     || '',
+        annual_estimated_income:        incomeRaw ? parseInt(incomeRaw, 10) : null,
+        my_number_status:               '未提出',
       })
       if (famErr) console.error('[扶養追加 insert error]', famErr.message)
 
     } else if (wf.type === '扶養削除' && rd.family_member_id) {
+      // 社会保険・税扶養を「扶養しない」に切り替え、外れた日を記録してから削除
+      const endUpdate: Record<string, string | null> = {
+        social_insurance_status: '扶養しない',
+        tax_status: '扶養しない',
+      }
+      if (rd.social_insurance_end_date) endUpdate.social_insurance_end_date = rd.social_insurance_end_date
+      if (rd.tax_end_date) endUpdate.tax_end_date = rd.tax_end_date
+      await supabase.from('family_members').update(endUpdate).eq('id', rd.family_member_id)
       await supabase.from('family_members').delete().eq('id', rd.family_member_id)
     }
 
@@ -136,19 +148,25 @@ export async function POST(
       updated_at: now,
     }).eq('id', id)
 
-    // 変更ログ
-    await supabase.from('employee_change_logs').insert({
-      employee_id:      empId,
-      changed_by_name:  approvedBy || '管理者',
-      field_name:       'workflow_type',
-      field_label:      'ワークフロー',
-      before_value:     '申請中',
-      after_value:      `${wf.type}（承認済み）`,
-      change_type:      'workflow_approve',
-    }).catch(() => {})
+    // 変更ログ（失敗しても承認処理は成功扱い）
+    try {
+      await supabase.from('employee_change_logs').insert({
+        employee_id:      empId,
+        changed_by_name:  approvedBy || '管理者',
+        field_name:       'workflow_type',
+        field_label:      'ワークフロー',
+        before_value:     '申請中',
+        after_value:      `${wf.type}（承認済み）`,
+        change_type:      'workflow_approve',
+      })
+    } catch { /* 変更ログ失敗は無視 */ }
 
     // メール通知（失敗しても承認処理は成功扱い）
-    const { data: emp } = await supabase.from('employees').select('email, last_name, first_name, name').eq('id', empId).single().catch(() => ({ data: null }))
+    let emp: { email?: string; last_name?: string; first_name?: string; name?: string } | null = null
+    try {
+      const { data } = await supabase.from('employees').select('email, last_name, first_name, name').eq('id', empId).single()
+      emp = data
+    } catch { emp = null }
     const empName = emp?.last_name ? `${emp.last_name} ${emp.first_name ?? ''}` : (emp?.name ?? wf.employee_name ?? '従業員')
     if (emp?.email) {
       transporter.sendMail({

@@ -667,6 +667,16 @@ export default function WorkflowNewPage() {
                       </select>
                     </div>
                     <div>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>社会保険の被扶養者になった日</label>
+                      <input type="date" value={form.social_insurance_start_date || ''} onChange={e => setF('social_insurance_start_date', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>社会保険の扶養に追加された理由</label>
+                      <input value={form.social_insurance_reason || ''} onChange={e => setF('social_insurance_reason', e.target.value)} placeholder="例：結婚のため"
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
+                    <div>
                       <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>税法上の扶養状況</label>
                       <select value={form.tax_status || '扶養しない'} onChange={e => setF('tax_status', e.target.value)}
                         style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }}>
@@ -674,8 +684,13 @@ export default function WorkflowNewPage() {
                       </select>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>変更日</label>
-                      <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)}
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>税法上の被扶養者になった日</label>
+                      <input type="date" value={form.tax_start_date || ''} onChange={e => setF('tax_start_date', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>税法上の扶養に追加された理由</label>
+                      <input value={form.tax_reason || ''} onChange={e => setF('tax_reason', e.target.value)} placeholder="例：結婚のため"
                         style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
                     </div>
                   </div>
@@ -713,10 +728,17 @@ export default function WorkflowNewPage() {
                     <input value={form.reason || ''} onChange={e => setF('reason', e.target.value)} placeholder="例: 就職により扶養対象外となった"
                       style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
                   </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>変更日</label>
-                    <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)}
-                      style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>社会保険の扶養から外れた日</label>
+                      <input type="date" value={form.social_insurance_end_date || ''} onChange={e => setF('social_insurance_end_date', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>税法上の扶養から外れた日</label>
+                      <input type="date" value={form.tax_end_date || ''} onChange={e => setF('tax_end_date', e.target.value)}
+                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                    </div>
                   </div>
                 </div>
               )}
