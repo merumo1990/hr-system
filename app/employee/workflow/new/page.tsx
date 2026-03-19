@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import EmployeeHeader from '@/app/components/EmployeeHeader'
-import { ImeInput, ImeTextarea, NativeInput } from '@/app/components/ImeInput'
+import { ImeInput, ImeTextarea, NativeInput, MoneyInput } from '@/app/components/ImeInput'
 
 type Employee = { id: number; last_name?: string | null; first_name?: string | null; name?: string | null; email?: string | null; department?: string | null }
 type FamilyMember = { id: number; relationship: string; last_name?: string | null; first_name?: string | null; name?: string | null }
@@ -529,15 +529,15 @@ export default function EmployeeWorkflowNewPage() {
                     </Field>
                     <div style={{ marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#374151' }}>通勤手当1</div>
                     <Grid3>
-                      <Field><Lbl>定期券代</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><input type="number" value={form.commute1_fee || ''} onChange={e => setF('commute1_fee', e.target.value)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
+                      <Field><Lbl>定期券代</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><MoneyInput value={form.commute1_fee || ''} onChange={val => setF('commute1_fee', val)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
                       <Field><Lbl>期間</Lbl><select value={form.commute1_period || ''} onChange={e => setF('commute1_period', e.target.value)} style={smSel}><option value=""></option>{COMMUTE_PERIODS.map(p => <option key={p}>{p}</option>)}</select></Field>
-                      <Field><Lbl>片道運賃</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><input type="number" value={form.commute1_oneway || ''} onChange={e => setF('commute1_oneway', e.target.value)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
+                      <Field><Lbl>片道運賃</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><MoneyInput value={form.commute1_oneway || ''} onChange={val => setF('commute1_oneway', val)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
                     </Grid3>
                     <div style={{ marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#374151', marginTop: '8px' }}>通勤手当2</div>
                     <Grid3>
-                      <Field><Lbl>定期券代</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><input type="number" value={form.commute2_fee || ''} onChange={e => setF('commute2_fee', e.target.value)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
+                      <Field><Lbl>定期券代</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><MoneyInput value={form.commute2_fee || ''} onChange={val => setF('commute2_fee', val)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
                       <Field><Lbl>期間</Lbl><select value={form.commute2_period || ''} onChange={e => setF('commute2_period', e.target.value)} style={smSel}><option value=""></option>{COMMUTE_PERIODS.map(p => <option key={p}>{p}</option>)}</select></Field>
-                      <Field><Lbl>片道運賃</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><input type="number" value={form.commute2_oneway || ''} onChange={e => setF('commute2_oneway', e.target.value)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
+                      <Field><Lbl>片道運賃</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><MoneyInput value={form.commute2_oneway || ''} onChange={val => setF('commute2_oneway', val)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
                     </Grid3>
                   </SectionCard>
 
@@ -636,7 +636,7 @@ export default function EmployeeWorkflowNewPage() {
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>年収見込み（円）</label>
-                      <input type="number" value={form.annual_estimated_income || ''} onChange={e => setF('annual_estimated_income', e.target.value)}
+                      <MoneyInput value={form.annual_estimated_income || ''} onChange={val => setF('annual_estimated_income', val)}
                         style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
                     </div>
                     <div>
@@ -765,15 +765,15 @@ export default function EmployeeWorkflowNewPage() {
                     </Field>
                     <div style={{ marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#374151' }}>通勤手当1</div>
                     <Grid3>
-                      <Field><Lbl>定期券代</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><input type="number" value={form.commute1_fee || ''} onChange={e => setF('commute1_fee', e.target.value)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
+                      <Field><Lbl>定期券代</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><MoneyInput value={form.commute1_fee || ''} onChange={val => setF('commute1_fee', val)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
                       <Field><Lbl>期間</Lbl><select value={form.commute1_period || ''} onChange={e => setF('commute1_period', e.target.value)} style={smSel}><option value=""></option>{COMMUTE_PERIODS.map(p => <option key={p}>{p}</option>)}</select></Field>
-                      <Field><Lbl>片道運賃</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><input type="number" value={form.commute1_oneway || ''} onChange={e => setF('commute1_oneway', e.target.value)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
+                      <Field><Lbl>片道運賃</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><MoneyInput value={form.commute1_oneway || ''} onChange={val => setF('commute1_oneway', val)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
                     </Grid3>
                     <div style={{ marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#374151', marginTop: '8px' }}>通勤手当2</div>
                     <Grid3>
-                      <Field><Lbl>定期券代</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><input type="number" value={form.commute2_fee || ''} onChange={e => setF('commute2_fee', e.target.value)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
+                      <Field><Lbl>定期券代</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><MoneyInput value={form.commute2_fee || ''} onChange={val => setF('commute2_fee', val)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
                       <Field><Lbl>期間</Lbl><select value={form.commute2_period || ''} onChange={e => setF('commute2_period', e.target.value)} style={smSel}><option value=""></option>{COMMUTE_PERIODS.map(p => <option key={p}>{p}</option>)}</select></Field>
-                      <Field><Lbl>片道運賃</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><input type="number" value={form.commute2_oneway || ''} onChange={e => setF('commute2_oneway', e.target.value)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
+                      <Field><Lbl>片道運賃</Lbl><div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><MoneyInput value={form.commute2_oneway || ''} onChange={val => setF('commute2_oneway', val)} style={{ ...smInp, flex: 1 }} /><span style={{ fontSize: '13px', color: '#374151', whiteSpace: 'nowrap' }}>円</span></div></Field>
                     </Grid3>
                   </SectionCard>
                   <div style={{ marginTop: '8px' }}>

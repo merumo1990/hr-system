@@ -72,6 +72,52 @@ export function NativeInput({ value, onChange, ...props }: NativeInputProps) {
 }
 
 // ─────────────────────────────────────────────
+// MoneyInput: 金額入力（フォーカス時は生数字、blur時に3桁カンマ表示）
+// ─────────────────────────────────────────────
+export function MoneyInput({ value, onChange, ...props }: NativeInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const focusedRef = useRef(false)
+
+  const fmt = (v: string) => {
+    const n = parseInt(v.replace(/,/g, ''), 10)
+    return isNaN(n) ? '' : n.toLocaleString('ja-JP')
+  }
+
+  // 外部からvalueが変わった時（autoFillなど）、未フォーカス中のみ反映
+  useEffect(() => {
+    if (!focusedRef.current && inputRef.current) {
+      inputRef.current.value = fmt(value)
+    }
+  }, [value])
+
+  return (
+    <input
+      {...props}
+      ref={inputRef}
+      type="text"
+      inputMode="numeric"
+      defaultValue={fmt(value)}
+      onFocus={() => {
+        focusedRef.current = true
+        if (inputRef.current) inputRef.current.value = value || ''
+      }}
+      onChange={e => {
+        const raw = e.target.value.replace(/[^0-9]/g, '')
+        onChange(raw)
+      }}
+      onBlur={() => {
+        focusedRef.current = false
+        if (inputRef.current) {
+          const raw = inputRef.current.value.replace(/[^0-9]/g, '')
+          inputRef.current.value = fmt(raw)
+          onChange(raw)
+        }
+      }}
+    />
+  )
+}
+
+// ─────────────────────────────────────────────
 // ImeTextarea: 日本語IME対応テキストエリア
 // ─────────────────────────────────────────────
 interface ImeTextareaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'value'> {
