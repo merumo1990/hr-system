@@ -18,6 +18,21 @@ const COMMUTE_PERIODS = ['1ヶ月', '3ヶ月', '6ヶ月']
 function empName(e: Employee) { return e.last_name ? `${e.last_name}${e.first_name ?? ''}` : (e.name ?? `ID:${e.id}`) }
 function familyName(f: FamilyMember) { return f.last_name ? `${f.last_name}${f.first_name ?? ''}` : (f.name ?? `ID:${f.id}`) }
 
+const PREF_KANA: Record<string, string> = {
+  '北海道':'ホッカイドウ','青森県':'アオモリケン','岩手県':'イワテケン','宮城県':'ミヤギケン',
+  '秋田県':'アキタケン','山形県':'ヤマガタケン','福島県':'フクシマケン','茨城県':'イバラキケン',
+  '栃木県':'トチギケン','群馬県':'グンマケン','埼玉県':'サイタマケン','千葉県':'チバケン',
+  '東京都':'トウキョウト','神奈川県':'カナガワケン','新潟県':'ニイガタケン','富山県':'トヤマケン',
+  '石川県':'イシカワケン','福井県':'フクイケン','山梨県':'ヤマナシケン','長野県':'ナガノケン',
+  '岐阜県':'ギフケン','静岡県':'シズオカケン','愛知県':'アイチケン','三重県':'ミエケン',
+  '滋賀県':'シガケン','京都府':'キョウトフ','大阪府':'オオサカフ','兵庫県':'ヒョウゴケン',
+  '奈良県':'ナラケン','和歌山県':'ワカヤマケン','鳥取県':'トットリケン','島根県':'シマネケン',
+  '岡山県':'オカヤマケン','広島県':'ヒロシマケン','山口県':'ヤマグチケン','徳島県':'トクシマケン',
+  '香川県':'カガワケン','愛媛県':'エヒメケン','高知県':'コウチケン','福岡県':'フクオカケン',
+  '佐賀県':'サガケン','長崎県':'ナガサキケン','熊本県':'クマモトケン','大分県':'オイタケン',
+  '宮崎県':'ミヤザキケン','鹿児島県':'カゴシマケン','沖縄県':'オキナワケン',
+}
+
 const fetchAddressAPI = async (code: string) => {
   const c = code.replace('-', '')
   if (c.length !== 7) return null
@@ -27,9 +42,10 @@ const fetchAddressAPI = async (code: string) => {
     const d = await r.json()
     if (!d.response?.location?.length) return null
     const loc = d.response.location[0]
+    const pref = loc.prefecture || ''
     return {
-      prefecture: loc.prefecture || '', city: loc.city || '', street: loc.town || '',
-      prefectureKana: loc.prefecture_kana || '', cityKana: loc.city_kana || '', streetKana: loc.town_kana || '',
+      prefecture: pref, city: loc.city || '', street: loc.town || '',
+      prefectureKana: PREF_KANA[pref] || loc.prefecture_kana || '', cityKana: loc.city_kana || '', streetKana: loc.town_kana || '',
     }
   } catch { return null }
 }
