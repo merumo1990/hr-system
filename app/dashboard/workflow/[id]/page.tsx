@@ -101,11 +101,11 @@ export default function WorkflowDetailPage() {
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || '承認に失敗しました')
       showToast('承認しました。従業員情報に反映されました。', 'success')
-      await fetchDetail()
     } catch (e) {
       showToast(e instanceof Error ? e.message : '承認に失敗しました', 'error')
     } finally {
       setProcessing(false)
+      await fetchDetail()
     }
   }
 
