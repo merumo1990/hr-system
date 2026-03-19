@@ -210,8 +210,8 @@ export default function WorkflowNewPage() {
     if (selectedType === '住所変更') {
       if (!form.changed_date) { alert('変更日を入力してください'); return }
       if (!form.current_postal_code && !(form.cur_p1 && form.cur_p2)) { alert('郵便番号を入力してください'); return }
-      if (!form.current_city) { alert('市区町村を入力してください'); return }
-      if (!form.current_street) { alert('丁目・番地を入力してください'); return }
+      if (!form.cur_city) { alert('市区町村を入力してください'); return }
+      if (!form.cur_street) { alert('丁目・番地を入力してください'); return }
       if (!file) { alert('現住所を確認できる書類を添付してください'); return }
     }
     if (selectedType === '通勤経路変更' && !form.changed_date) { alert('変更日を入力してください'); return }
@@ -227,9 +227,13 @@ export default function WorkflowNewPage() {
         attachmentUrl = upData.path
       }
 
-      // Combine split postal codes
+      // Combine split postal codes and map cur_* → current_* for approval API
       const requestData = { ...form }
       if (form.cur_p1 || form.cur_p2) requestData.current_postal_code = (form.cur_p1 || '') + (form.cur_p2 || '')
+      requestData.current_prefecture = form.cur_prefecture || ''
+      requestData.current_city       = form.cur_city       || ''
+      requestData.current_street     = form.cur_street     || ''
+      requestData.current_building   = form.cur_building   || ''
       if (form.jum_p1 || form.jum_p2) requestData.jumin_postal_code = (form.jum_p1 || '') + (form.jum_p2 || '')
       if (form.eme_p1 || form.eme_p2) requestData.emergency_postal_code = (form.eme_p1 || '') + (form.eme_p2 || '')
       if (form.eme_ph1 || form.eme_ph2 || form.eme_ph3) requestData.emergency_phone = [form.eme_ph1, form.eme_ph2, form.eme_ph3].filter(Boolean).join('-')
@@ -237,10 +241,10 @@ export default function WorkflowNewPage() {
       // 住民票住所: if not shown, same as current
       if (selectedType === '住所変更' && !showJumin) {
         requestData.jumin_postal_code = requestData.current_postal_code || ''
-        requestData.jumin_prefecture  = form.current_prefecture  || ''
-        requestData.jumin_city        = form.current_city        || ''
-        requestData.jumin_street      = form.current_street      || ''
-        requestData.jumin_building    = form.current_building    || ''
+        requestData.jumin_prefecture  = form.cur_prefecture  || ''
+        requestData.jumin_city        = form.cur_city        || ''
+        requestData.jumin_street      = form.cur_street      || ''
+        requestData.jumin_building    = form.cur_building    || ''
         requestData.jumin_same        = 'true'
       }
 
@@ -348,11 +352,11 @@ export default function WorkflowNewPage() {
                             setF('cur_p1', currentAddr.current_postal_code.slice(0,3))
                             setF('cur_p2', currentAddr.current_postal_code.slice(3))
                           }
-                          setF('current_prefecture', currentAddr.current_prefecture || '')
-                          setF('current_city', currentAddr.current_city || '')
-                          setF('current_street', currentAddr.current_street || '')
-                          setF('current_building', currentAddr.current_building || '')
-                          setF('current_address_yomigana', currentAddr.current_address_yomigana || '')
+                          setF('cur_prefecture', currentAddr.current_prefecture || '')
+                          setF('cur_city', currentAddr.current_city || '')
+                          setF('cur_street', currentAddr.current_street || '')
+                          setF('cur_building', currentAddr.current_building || '')
+                          setF('cur_address_yomigana', currentAddr.current_address_yomigana || '')
                         }}
                         style={{ color: '#3b82f6', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer', padding: '0 0 12px', textDecoration: 'underline' }}
                       >
@@ -418,11 +422,11 @@ export default function WorkflowNewPage() {
                             onClick={() => {
                               setF('jum_p1', form.cur_p1 || '')
                               setF('jum_p2', form.cur_p2 || '')
-                              setF('jumin_prefecture', form.current_prefecture || '')
-                              setF('jumin_city', form.current_city || '')
-                              setF('jumin_street', form.current_street || '')
-                              setF('jumin_building', form.current_building || '')
-                              setF('jumin_address_yomigana', form.current_address_yomigana || '')
+                              setF('jumin_prefecture', form.cur_prefecture || '')
+                              setF('jumin_city', form.cur_city || '')
+                              setF('jumin_street', form.cur_street || '')
+                              setF('jumin_building', form.cur_building || '')
+                              setF('jumin_address_yomigana', form.cur_address_yomigana || '')
                             }}
                             style={{ color: '#3b82f6', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer', textDecoration: 'underline' }}>
                             ⇄ 現住所をコピーする
@@ -551,11 +555,11 @@ export default function WorkflowNewPage() {
                           onClick={() => {
                             setF('eme_p1', form.cur_p1 || '')
                             setF('eme_p2', form.cur_p2 || '')
-                            setF('emergency_prefecture', form.current_prefecture || '')
-                            setF('emergency_city', form.current_city || '')
-                            setF('emergency_street', form.current_street || '')
-                            setF('emergency_building', form.current_building || '')
-                            setF('emergency_address_yomigana', form.current_address_yomigana || '')
+                            setF('emergency_prefecture', form.cur_prefecture || '')
+                            setF('emergency_city', form.cur_city || '')
+                            setF('emergency_street', form.cur_street || '')
+                            setF('emergency_building', form.cur_building || '')
+                            setF('emergency_address_yomigana', form.cur_address_yomigana || '')
                           }}
                           style={{ color: '#3b82f6', background: 'none', border: 'none', fontSize: '12px', cursor: 'pointer', textDecoration: 'underline' }}>
                           ⊕ 現住所をコピーする
