@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, use, useMemo } from 'react'
+import { useState, useEffect, use, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -28,8 +28,10 @@ interface FamilyMember {
   maternal_handbook_image_url?: string;
   social_insurance_status?: string; annual_income?: number; monthly_income?: number;
   social_insurance_start_date?: string; social_insurance_reason?: string;
+  social_insurance_end_date?: string;
   tax_status?: string; annual_estimated_income?: number;
   tax_start_date?: string; tax_reason?: string;
+  tax_end_date?: string;
   my_number_status: string;
 }
 
@@ -119,8 +121,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     disability_type: '', disability_grade: '', disability_cert_date: '', disability_cert_image_url: '',
     maternal_handbook_image_url: '',
     social_insurance_status: '扶養しない', annual_income: 0, monthly_income: 0,
-    social_insurance_start_date: '', social_insurance_reason: '',
-    tax_status: '扶養しない', annual_estimated_income: 0, tax_start_date: '', tax_reason: '',
+    social_insurance_start_date: '', social_insurance_reason: '', social_insurance_end_date: '',
+    tax_status: '扶養しない', annual_estimated_income: 0, tax_start_date: '', tax_reason: '', tax_end_date: '',
   })
   const [savingFamily, setSavingFamily] = useState(false)
   const [showFamilyDeleteConfirm, setShowFamilyDeleteConfirm] = useState<number | null>(null)
@@ -242,6 +244,14 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         const rows = customFields.filter(f => formValues[f.field_name] !== undefined && formValues[f.field_name] !== '').map(f => ({ employee_id: parseInt(id), field_name: f.field_name, field_value: String(formValues[f.field_name]) }))
         if (rows.length > 0) { const { error } = await supabase.from('employee_custom_data').upsert(rows, { onConflict: 'employee_id,field_name' }); if (error) throw error }
       }
+      // 緊急連絡先フィールドを保存（form_fieldsにないため個別に保存）
+      const emergencyFieldNames = ['emergency_last_name', 'emergency_first_name', 'emergency_relationship', 'emergency_phone', 'emergency_postal_code', 'emergency_prefecture', 'emergency_city', 'emergency_street', 'emergency_building']
+      const emergencyRows = emergencyFieldNames
+        .filter(fn => formValues[fn] !== undefined && formValues[fn] !== '')
+        .map(fn => ({ employee_id: parseInt(id), field_name: fn, field_value: String(formValues[fn]) }))
+      if (emergencyRows.length > 0) {
+        await supabase.from('employee_custom_data').upsert(emergencyRows, { onConflict: 'employee_id,field_name' })
+      }
       // 変更ログ保存
       try {
         const { data: { user } } = await supabase.auth.getUser()
@@ -278,8 +288,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       disability_type: '', disability_grade: '', disability_cert_date: '', disability_cert_image_url: '',
       maternal_handbook_image_url: '',
       social_insurance_status: '扶養しない', annual_income: 0, monthly_income: 0,
-      social_insurance_start_date: '', social_insurance_reason: '',
-      tax_status: '扶養しない', annual_estimated_income: 0, tax_start_date: '', tax_reason: '',
+      social_insurance_start_date: '', social_insurance_reason: '', social_insurance_end_date: '',
+      tax_status: '扶養しない', annual_estimated_income: 0, tax_start_date: '', tax_reason: '', tax_end_date: '',
     })
     setShowFamilyForm(true)
   }
@@ -299,9 +309,11 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       annual_income: fam.annual_income ?? 0, monthly_income: fam.monthly_income ?? 0,
       social_insurance_start_date: fam.social_insurance_start_date || '',
       social_insurance_reason: fam.social_insurance_reason || '',
+      social_insurance_end_date: fam.social_insurance_end_date || '',
       tax_status: fam.tax_status || '扶養しない',
       annual_estimated_income: fam.annual_estimated_income ?? 0,
       tax_start_date: fam.tax_start_date || '', tax_reason: fam.tax_reason || '',
+      tax_end_date: fam.tax_end_date || '',
     })
     setShowFamilyForm(true)
   }
@@ -331,10 +343,12 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         monthly_income: Number(familyForm.monthly_income) || 0,
         social_insurance_start_date: familyForm.social_insurance_start_date || null,
         social_insurance_reason: familyForm.social_insurance_reason || null,
+        social_insurance_end_date: familyForm.social_insurance_end_date || null,
         tax_status: familyForm.tax_status,
         annual_estimated_income: Number(familyForm.annual_estimated_income) || 0,
         tax_start_date: familyForm.tax_start_date || null,
         tax_reason: familyForm.tax_reason || null,
+        tax_end_date: familyForm.tax_end_date || null,
         my_number_status: editingFamily?.my_number_status || 'pending',
       }
       if (editingFamily) { await supabase.from('family_members').update(payload).eq('id', editingFamily.id) }
@@ -408,10 +422,14 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     }
   }
 
+  // アクティブなフィールドがあるカテゴリのみ表示
+  const categoriesWithFields = categories.filter(cat => fields.some(f => f.category_id === cat.id))
+
   const navSections = [
     { id: 'basic', label: '基本情報' },
     { id: 'job', label: '職務情報' },
-    ...categories.map(c => ({ id: `cat-${c.id}`, label: c.category_label })),
+    { id: 'emergency', label: '緊急連絡先' },
+    ...categoriesWithFields.map(c => ({ id: `cat-${c.id}`, label: c.category_label })),
   ]
 
   if (loading) return <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center' }}><div style={{ fontSize: '2rem', color: '#666' }}>読み込み中...</div></div>
@@ -570,6 +588,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     <ImeInput type="text" value={ff('social_insurance_reason')} onChange={v => setFF('social_insurance_reason', v)} placeholder="例: 就職、婚姻、出生、離職、収入減少など" style={inputStyle} />
                   </FamField>
                 </div>
+                <FamField label="社会保険の扶養から外れた日">
+                  <input type="date" value={ff('social_insurance_end_date')} onChange={e => setFF('social_insurance_end_date', e.target.value)} style={inputStyle} />
+                </FamField>
               </div>
             )}
           </div>
@@ -608,6 +629,9 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     <ImeInput type="text" value={ff('tax_reason')} onChange={v => setFF('tax_reason', v)} placeholder="例: 就職、婚姻、出生、離職、収入減少など" style={inputStyle} />
                   </FamField>
                 </div>
+                <FamField label="税法上の扶養から外れた日">
+                  <input type="date" value={ff('tax_end_date')} onChange={e => setFF('tax_end_date', e.target.value)} style={inputStyle} />
+                </FamField>
               </div>
             )}
           </div>
@@ -671,7 +695,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
           </>
         )}
         {activeTab === 'family' && (
-          <p style={{ fontSize: '1.3rem', color: 'rgba(255,255,255,0.8)', padding: '1rem 1.5rem', fontWeight: 700 }}>👨‍👩‍👧 家族情報</p>
+          <p style={{ fontSize: '1.3rem', color: 'rgba(255,255,255,0.8)', padding: '1rem 1.5rem', fontWeight: 700 }}>家族情報</p>
         )}
       </div>
 
@@ -692,8 +716,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         {/* タブ切替 */}
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem', background: 'white', padding: '0.8rem', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', width: 'fit-content' }}>
           {[
-            { key: 'info', label: '👤 基本情報' },
-            { key: 'family', label: `👨‍👩‍👧 家族情報 ${familyMembers.length > 0 ? `(${familyMembers.length})` : ''}` },
+            { key: 'info', label: '基本情報' },
+            { key: 'family', label: `家族情報 ${familyMembers.length > 0 ? `(${familyMembers.length})` : ''}` },
           ].map(tab => (
             <button key={tab.key} onClick={() => setActiveTab(tab.key as any)}
               style={{ padding: '1rem 2.5rem', background: activeTab === tab.key ? 'linear-gradient(135deg, #374151 0%, #1f2937 100%)' : 'transparent', color: activeTab === tab.key ? 'white' : '#666', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>
@@ -799,7 +823,46 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               )}
             </section>
 
-            {categories.map(category => {
+            {/* 緊急連絡先セクション */}
+            <section id="emergency" style={sectionStyle}>
+              <h2 style={sectionTitleStyle}>緊急連絡先</h2>
+              <p style={{ fontSize: '1.3rem', color: '#666', marginBottom: '1.5rem' }}>住所変更申請や緊急時の連絡先情報です。</p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+                <FieldWrapper label="姓">
+                  <ImeInput value={formValues.emergency_last_name || ''} onChange={v => handleChange('emergency_last_name', v)} style={inputStyle} placeholder="山田" />
+                </FieldWrapper>
+                <FieldWrapper label="名">
+                  <ImeInput value={formValues.emergency_first_name || ''} onChange={v => handleChange('emergency_first_name', v)} style={inputStyle} placeholder="花子" />
+                </FieldWrapper>
+                <FieldWrapper label="続柄">
+                  <ImeInput value={formValues.emergency_relationship || ''} onChange={v => handleChange('emergency_relationship', v)} style={inputStyle} placeholder="母" />
+                </FieldWrapper>
+                <FieldWrapper label="電話番号">
+                  <input type="tel" inputMode="numeric" value={formValues.emergency_phone || ''} onChange={e => handleChange('emergency_phone', e.target.value)} style={inputStyle} placeholder="09012345678" />
+                </FieldWrapper>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+                <FieldWrapper label="郵便番号">
+                  <input type="tel" inputMode="numeric" value={formValues.emergency_postal_code || ''} onChange={e => handleChange('emergency_postal_code', e.target.value)} style={inputStyle} placeholder="1234567" />
+                </FieldWrapper>
+                <FieldWrapper label="都道府県">
+                  <ImeInput value={formValues.emergency_prefecture || ''} onChange={v => handleChange('emergency_prefecture', v)} style={inputStyle} placeholder="東京都" />
+                </FieldWrapper>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                <FieldWrapper label="市区町村">
+                  <ImeInput value={formValues.emergency_city || ''} onChange={v => handleChange('emergency_city', v)} style={inputStyle} placeholder="渋谷区" />
+                </FieldWrapper>
+                <FieldWrapper label="番地">
+                  <ImeInput value={formValues.emergency_street || ''} onChange={v => handleChange('emergency_street', v)} style={inputStyle} placeholder="1-1-1" />
+                </FieldWrapper>
+                <FieldWrapper label="建物名・部屋番号">
+                  <ImeInput value={formValues.emergency_building || ''} onChange={v => handleChange('emergency_building', v)} style={inputStyle} placeholder="○○マンション101" />
+                </FieldWrapper>
+              </div>
+            </section>
+
+            {categoriesWithFields.map(category => {
               const catFields = fields.filter(f => f.category_id === category.id && !FIXED_FIELDS.includes(f.field_name))
               if (!catFields.length) return null
               const grouped = catFields.reduce((acc, f) => { const g = f.field_group || ''; if (!acc[g]) acc[g] = []; acc[g].push(f); return acc }, {} as Record<string, FormField[]>)
@@ -810,7 +873,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                   {category.description && <p style={{ fontSize: '1.4rem', color: '#666', marginBottom: '1.5rem' }}>{category.description}</p>}
                   {Object.entries(grouped).map(([group, groupFields]) => (
                     <div key={group} style={{ marginBottom: '2rem' }}>
-                      {group && <h3 style={{ fontSize: '1.6rem', fontWeight: 'bold', color: '#667eea', marginBottom: '1.2rem', paddingBottom: '0.5rem', borderBottom: '2px solid #e5e7eb' }}>📁 {group}</h3>}
+                      {group && <h3 style={{ fontSize: '1.6rem', fontWeight: 'bold', color: '#667eea', marginBottom: '1.2rem', paddingBottom: '0.5rem', borderBottom: '2px solid #e5e7eb' }}>{group}</h3>}
                       <div style={{ display: 'grid', gridTemplateColumns: groupFields.some(f => f.field_type === 'textarea' || f.field_type === 'file') ? '1fr' : '1fr 1fr', gap: '1.5rem' }}>
                         {groupFields.map(field => { const input = renderFieldInput(field); if (!input) return null; return <FieldWrapper key={field.id} label={field.field_label} required={field.required}>{input}</FieldWrapper> })}
                       </div>
@@ -833,7 +896,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         {activeTab === 'family' && (
           <div style={{ background: 'white', padding: '3rem', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
-              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', color: '#333' }}>👨‍👩‍👧 家族情報</h2>
+              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', color: '#333' }}>家族情報</h2>
               <button onClick={openAddFamily}
                 style={{ padding: '1rem 2rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>
                 ＋ 家族を追加
@@ -910,6 +973,7 @@ function FieldWrapper({ label, required, children }: { label: string; required?:
 function MaternalHandbookUploader({ value, onChange, employeeId }: { value: string; onChange: (url: string) => void; employeeId: string }) {
   const [uploading, setUploading] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const handleFile = async (file: File) => {
     setUploading(true)
@@ -928,28 +992,41 @@ function MaternalHandbookUploader({ value, onChange, employeeId }: { value: stri
   }
 
   const displayUrl = preview || value
+  const isImage = displayUrl && (displayUrl.match(/\.(jpg|jpeg|png|gif|webp)(\?|$)/i) || preview)
+
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.8rem', border: '2px dashed #d1d5db', borderRadius: '1rem', padding: '2rem', cursor: 'pointer', background: displayUrl ? '#f0fdf4' : '#fafafa' }}>
-      <input type="file" accept="image/*,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }} style={{ display: 'none' }} />
-      {uploading ? <span style={{ fontSize: '1.4rem', color: '#667eea' }}>アップロード中...</span>
-        : displayUrl ? (
-          <div style={{ textAlign: 'center' }}>
-            {displayUrl.match(/\.(jpg|jpeg|png|gif|webp)$/i) || preview
-              ? <img src={displayUrl} alt="母子手帳" style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '0.8rem', marginBottom: '0.5rem' }} />
-              : <div style={{ fontSize: '3rem' }}>📄</div>}
-            <p style={{ fontSize: '1.3rem', color: '#10b981', fontWeight: 'bold' }}>✓ アップロード済み</p>
-            <p style={{ fontSize: '1.2rem', color: '#6b7280' }}>クリックして変更</p>
-          </div>
-        ) : (
-          <><span style={{ fontSize: '2.5rem' }}>📎</span><span style={{ fontSize: '1.4rem', color: '#6b7280', fontWeight: 'bold' }}>クリックしてファイルを選択</span><span style={{ fontSize: '1.2rem', color: '#9ca3af' }}>画像・PDF対応</span></>
-        )}
-    </label>
+    <div>
+      <input ref={fileRef} type="file" accept="image/*,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }} style={{ display: 'none' }} />
+      {displayUrl && (
+        <div style={{ position: 'relative', display: 'inline-block', marginBottom: '1rem', maxWidth: '100%' }}>
+          {isImage
+            ? <img src={displayUrl} alt="母子手帳" style={{ maxWidth: '100%', maxHeight: '250px', borderRadius: '0.8rem', border: '1px solid #e5e7eb', display: 'block', objectFit: 'contain' }} />
+            : <div style={{ padding: '2rem', background: '#f3f4f6', borderRadius: '0.8rem', fontSize: '3rem', textAlign: 'center' }}>📄<p style={{ fontSize: '1.2rem', color: '#6b7280', marginTop: '0.5rem' }}>PDFファイル</p></div>}
+          <button
+            type="button"
+            onClick={e => { e.stopPropagation(); setPreview(null); onChange('') }}
+            style={{ position: 'absolute', top: '-0.8rem', right: '-0.8rem', background: '#ef4444', color: 'white', border: '2px solid white', borderRadius: '50%', width: '2.6rem', height: '2.6rem', fontSize: '1.4rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', boxShadow: '0 2px 6px rgba(0,0,0,0.2)', lineHeight: 1 }}
+          >×</button>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => fileRef.current?.click()}
+        disabled={uploading}
+        style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', padding: '1rem 1.5rem', border: '2px dashed #d1d5db', borderRadius: '1rem', cursor: 'pointer', background: '#fafafa', fontSize: '1.4rem', color: '#6b7280', fontWeight: 600 }}
+      >
+        <span>📎</span>
+        <span>{uploading ? 'アップロード中...' : displayUrl ? 'クリックして差し替え' : 'クリックしてファイルを選択'}</span>
+      </button>
+      <p style={{ fontSize: '1.2rem', color: '#9ca3af', marginTop: '0.4rem' }}>画像・PDF対応</p>
+    </div>
   )
 }
 
 function DisabilityCertUploader({ value, onChange, employeeId }: { value: string; onChange: (url: string) => void; employeeId: string }) {
   const [uploading, setUploading] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const handleFile = async (file: File) => {
     setUploading(true)
@@ -968,22 +1045,34 @@ function DisabilityCertUploader({ value, onChange, employeeId }: { value: string
   }
 
   const displayUrl = preview || value
+  const isImage = displayUrl && (displayUrl.match(/\.(jpg|jpeg|png|gif|webp)(\?|$)/i) || preview)
+
   return (
-    <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.8rem', border: '2px dashed #d1d5db', borderRadius: '1rem', padding: '2rem', cursor: 'pointer', background: displayUrl ? '#f0fdf4' : '#fafafa' }}>
-      <input type="file" accept="image/*,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }} style={{ display: 'none' }} />
-      {uploading ? <span style={{ fontSize: '1.4rem', color: '#667eea' }}>アップロード中...</span>
-        : displayUrl ? (
-          <div style={{ textAlign: 'center' }}>
-            {displayUrl.match(/\.(jpg|jpeg|png|gif|webp)$/i) || preview
-              ? <img src={displayUrl} alt="障害者手帳" style={{ maxWidth: '100%', maxHeight: '150px', borderRadius: '0.8rem', marginBottom: '0.5rem' }} />
-              : <div style={{ fontSize: '3rem' }}>📄</div>}
-            <p style={{ fontSize: '1.3rem', color: '#10b981', fontWeight: 'bold' }}>✓ アップロード済み</p>
-            <p style={{ fontSize: '1.2rem', color: '#6b7280' }}>クリックして変更</p>
-          </div>
-        ) : (
-          <><span style={{ fontSize: '2.5rem' }}>📎</span><span style={{ fontSize: '1.4rem', color: '#6b7280', fontWeight: 'bold' }}>クリックしてファイルを選択</span><span style={{ fontSize: '1.2rem', color: '#9ca3af' }}>画像・PDF対応</span></>
-        )}
-    </label>
+    <div>
+      <input ref={fileRef} type="file" accept="image/*,.pdf" onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }} style={{ display: 'none' }} />
+      {displayUrl && (
+        <div style={{ position: 'relative', display: 'inline-block', marginBottom: '1rem', maxWidth: '100%' }}>
+          {isImage
+            ? <img src={displayUrl} alt="障害者手帳" style={{ maxWidth: '100%', maxHeight: '250px', borderRadius: '0.8rem', border: '1px solid #e5e7eb', display: 'block', objectFit: 'contain' }} />
+            : <div style={{ padding: '2rem', background: '#f3f4f6', borderRadius: '0.8rem', fontSize: '3rem', textAlign: 'center' }}>📄<p style={{ fontSize: '1.2rem', color: '#6b7280', marginTop: '0.5rem' }}>PDFファイル</p></div>}
+          <button
+            type="button"
+            onClick={e => { e.stopPropagation(); setPreview(null); onChange('') }}
+            style={{ position: 'absolute', top: '-0.8rem', right: '-0.8rem', background: '#ef4444', color: 'white', border: '2px solid white', borderRadius: '50%', width: '2.6rem', height: '2.6rem', fontSize: '1.4rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', boxShadow: '0 2px 6px rgba(0,0,0,0.2)', lineHeight: 1 }}
+          >×</button>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => fileRef.current?.click()}
+        disabled={uploading}
+        style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', padding: '1rem 1.5rem', border: '2px dashed #d1d5db', borderRadius: '1rem', cursor: 'pointer', background: '#fafafa', fontSize: '1.4rem', color: '#6b7280', fontWeight: 600 }}
+      >
+        <span>📎</span>
+        <span>{uploading ? 'アップロード中...' : displayUrl ? 'クリックして差し替え' : 'クリックしてファイルを選択'}</span>
+      </button>
+      <p style={{ fontSize: '1.2rem', color: '#9ca3af', marginTop: '0.4rem' }}>画像・PDF対応</p>
+    </div>
   )
 }
 

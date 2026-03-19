@@ -78,7 +78,9 @@ interface FamilyMember {
   occupation?: string
   residence?: string
   social_insurance_status?: string
+  social_insurance_end_date?: string
   tax_status?: string
+  tax_end_date?: string
   my_number_status: string
 }
 
@@ -214,11 +216,19 @@ export default function EmployeeDetailPage() {
   const getFamilyName = (fam: FamilyMember) =>
     fam.last_name && fam.first_name ? `${fam.last_name} ${fam.first_name}` : fam.name || ''
 
+  // 緊急連絡先データの有無確認
+  const EMERGENCY_FIELDS = ['emergency_last_name', 'emergency_first_name', 'emergency_phone', 'emergency_relationship', 'emergency_postal_code', 'emergency_prefecture', 'emergency_city', 'emergency_street', 'emergency_building']
+  const hasEmergencyContact = EMERGENCY_FIELDS.some(fn => customData.find(d => d.field_name === fn)?.field_value)
+
+  // 編集ページと同じ基準：アクティブなフィールドがあるカテゴリを表示
+  const categoriesWithFields = categories.filter(cat => fields.some(f => f.category_id === cat.id))
+
   const navItems = [
-    { key: 'status', label: '📊 ステータス' },
-    { key: 'basic', label: '👤 基本情報' },
-    { key: 'job', label: '💼 職務情報' },
-    ...categories.map(c => ({ key: `cat-${c.id}`, label: c.category_label })),
+    { key: 'status', label: 'ステータス' },
+    { key: 'basic', label: '基本情報' },
+    { key: 'job', label: '職務情報' },
+    ...(hasEmergencyContact ? [{ key: 'emergency', label: '緊急連絡先' }] : []),
+    ...categoriesWithFields.map(c => ({ key: `cat-${c.id}`, label: c.category_label })),
   ]
 
   if (loading) return (
@@ -259,8 +269,8 @@ export default function EmployeeDetailPage() {
         {/* タブ切替 */}
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem', background: 'white', padding: '0.8rem', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', width: 'fit-content' }}>
           {[
-            { key: 'info', label: '👤 従業員情報' },
-            { key: 'family', label: `👨‍👩‍👧 家族情報 ${familyMembers.length > 0 ? `(${familyMembers.length})` : ''}` },
+            { key: 'info', label: '従業員情報' },
+            { key: 'family', label: `家族情報 ${familyMembers.length > 0 ? `(${familyMembers.length})` : ''}` },
           ].map(tab => (
             <button key={tab.key} onClick={() => setActiveTab(tab.key as any)}
               style={{ padding: '1rem 2.5rem', background: activeTab === tab.key ? 'linear-gradient(135deg, #374151 0%, #1f2937 100%)' : 'transparent', color: activeTab === tab.key ? 'white' : '#666', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>
@@ -284,7 +294,7 @@ export default function EmployeeDetailPage() {
             {/* 基本情報セクション */}
             <div ref={el => { sectionRefs.current['basic'] = el }}
               style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
-              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '2rem', color: '#333', paddingBottom: '1rem', borderBottom: '2px solid #f3f4f6' }}>👤 基本情報</h2>
+              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '2rem', color: '#333', paddingBottom: '1rem', borderBottom: '2px solid #f3f4f6' }}>基本情報</h2>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                 <InfoItem label="姓" value={employee.last_name || '-'} fieldName="last_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="名" value={employee.first_name || '-'} fieldName="first_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
@@ -297,7 +307,7 @@ export default function EmployeeDetailPage() {
             {/* 職務情報セクション */}
             <div ref={el => { sectionRefs.current['job'] = el }}
               style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
-              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '2rem', color: '#333', paddingBottom: '1rem', borderBottom: '2px solid #f3f4f6' }}>💼 職務情報</h2>
+              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '2rem', color: '#333', paddingBottom: '1rem', borderBottom: '2px solid #f3f4f6' }}>職務情報</h2>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                 <InfoItem label="部署" value={employee.department || '-'} fieldName="department" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="役職" value={employee.position || '-'} fieldName="position" changeLogs={changeLogs} employeeId={String(employee.id)} />
@@ -308,7 +318,26 @@ export default function EmployeeDetailPage() {
               </div>
             </div>
 
-            {categories.map(category => {
+            {/* 緊急連絡先セクション */}
+            {hasEmergencyContact && (
+              <div ref={el => { sectionRefs.current['emergency'] = el }}
+                style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
+                <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '2rem', color: '#333', paddingBottom: '1rem', borderBottom: '2px solid #f3f4f6' }}>緊急連絡先</h2>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                  <InfoItem label="姓" value={getFieldValue('emergency_last_name')} fieldName="emergency_last_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                  <InfoItem label="名" value={getFieldValue('emergency_first_name')} fieldName="emergency_first_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                  <InfoItem label="続柄" value={getFieldValue('emergency_relationship')} fieldName="emergency_relationship" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                  <InfoItem label="電話番号" value={getFieldValue('emergency_phone')} fieldName="emergency_phone" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                  <InfoItem label="郵便番号" value={getFieldValue('emergency_postal_code')} fieldName="emergency_postal_code" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                  <InfoItem label="都道府県" value={getFieldValue('emergency_prefecture')} fieldName="emergency_prefecture" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                  <InfoItem label="市区町村" value={getFieldValue('emergency_city')} fieldName="emergency_city" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                  <InfoItem label="番地" value={getFieldValue('emergency_street')} fieldName="emergency_street" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                  <InfoItem label="建物名" value={getFieldValue('emergency_building')} fieldName="emergency_building" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                </div>
+              </div>
+            )}
+
+            {categoriesWithFields.map(category => {
               const catFields = fields.filter(f => f.category_id === category.id)
               if (catFields.length === 0) return null
               const grouped = catFields.reduce((acc, f) => {
@@ -326,7 +355,7 @@ export default function EmployeeDetailPage() {
                   {Object.entries(grouped).map(([group, groupFields]) => (
                     <div key={group} style={{ marginBottom: '2.5rem' }}>
                       {group !== '未分類' && (
-                        <h3 style={{ fontSize: '1.8rem', fontWeight: 'bold', color: '#667eea', marginBottom: '1.5rem', paddingBottom: '0.5rem', borderBottom: '2px solid #e5e7eb' }}>📁 {group}</h3>
+                        <h3 style={{ fontSize: '1.8rem', fontWeight: 'bold', color: '#667eea', marginBottom: '1.5rem', paddingBottom: '0.5rem', borderBottom: '2px solid #e5e7eb' }}>{group}</h3>
                       )}
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                         {groupFields.map(field => {
@@ -358,7 +387,7 @@ export default function EmployeeDetailPage() {
         {activeTab === 'family' && (
           <div style={{ background: 'white', padding: '3rem', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
-              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', color: '#333' }}>👨‍👩‍👧 家族情報</h2>
+              <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', color: '#333' }}>家族情報</h2>
               <button onClick={() => router.push(`/dashboard/employees/${employee.id}/edit?tab=family`)}
                 style={{ padding: '1rem 2rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>
                 ＋ 家族を追加・編集
@@ -398,10 +427,16 @@ export default function EmployeeDetailPage() {
                                 社保: {fam.social_insurance_status}
                               </span>
                             )}
+                            {fam.social_insurance_end_date && (
+                              <span style={{ fontSize: '1.2rem', color: '#666' }}>社保脱退日: <strong>{fam.social_insurance_end_date}</strong></span>
+                            )}
                             {fam.tax_status && (
                               <span style={{ padding: '0.3rem 1rem', background: fam.tax_status.includes('扶養する') ? '#fef3c7' : '#f3f4f6', color: fam.tax_status.includes('扶養する') ? '#92400e' : '#6b7280', borderRadius: '2rem', fontSize: '1.2rem', fontWeight: 700 }}>
                                 税法: {fam.tax_status}
                               </span>
+                            )}
+                            {fam.tax_end_date && (
+                              <span style={{ fontSize: '1.2rem', color: '#666' }}>税法脱退日: <strong>{fam.tax_end_date}</strong></span>
                             )}
                           </div>
                         </div>
