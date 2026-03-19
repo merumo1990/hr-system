@@ -35,8 +35,15 @@ const fetchAddressAPI = async (code: string) => {
     const d = await r.json()
     if (!d.response?.location?.length) return null
     const loc = d.response.location[0]
-    return { prefecture: loc.prefecture || '', city: loc.city || '', street: loc.town || '' }
+    return {
+      prefecture: loc.prefecture || '', city: loc.city || '', street: loc.town || '',
+      prefectureKana: loc.prefecture_kana || '', cityKana: loc.city_kana || '', streetKana: loc.town_kana || '',
+    }
   } catch { return null }
+}
+
+function toKatakana(str: string): string {
+  return str.replace(/[ぁ-ん]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0x60))
 }
 
 const smInp: React.CSSProperties = { width: '100%', padding: '7px 10px', fontSize: '14px', border: '1px solid #d1d5db', borderRadius: '4px', outline: 'none', boxSizing: 'border-box', background: 'white', lineHeight: '1.5' }
@@ -62,11 +69,11 @@ function Grid3({ children }: { children: React.ReactNode }) {
 type AddrHelperProps = {
   form: Record<string, string>
   setF: (key: string, val: string) => void
-  autoFill: (p1Key: string, p2Key: string, prefKey: string, cityKey: string, streetKey: string) => void
+  autoFill: (p1Key: string, p2Key: string, prefKey: string, cityKey: string, streetKey: string, yomiganaKey?: string) => void
 }
 
-function PostalRow({ p1Key, p2Key, prefKey, cityKey, streetKey, required, form, setF, autoFill }: AddrHelperProps & {
-  p1Key: string; p2Key: string; prefKey: string; cityKey: string; streetKey: string; required?: boolean
+function PostalRow({ p1Key, p2Key, prefKey, cityKey, streetKey, yomiganaKey, required, form, setF, autoFill }: AddrHelperProps & {
+  p1Key: string; p2Key: string; prefKey: string; cityKey: string; streetKey: string; yomiganaKey?: string; required?: boolean
 }) {
   return (
     <Field>
@@ -78,7 +85,7 @@ function PostalRow({ p1Key, p2Key, prefKey, cityKey, streetKey, required, form, 
         <span style={{ color: '#6b7280' }}>－</span>
         <input type="text" id={p2Key} inputMode="numeric" maxLength={4} value={form[p2Key] || ''}
           onChange={e => setF(p2Key, normalizeNumeric(e.target.value))}
-          onBlur={() => autoFill(p1Key, p2Key, prefKey, cityKey, streetKey)}
+          onBlur={() => autoFill(p1Key, p2Key, prefKey, cityKey, streetKey, yomiganaKey)}
           style={{ ...smInp, width: '90px' }} />
       </div>
       <Hint>例：106-0041</Hint>
@@ -101,7 +108,7 @@ function PrefRow({ prefKey, required, form, setF, autoFill }: AddrHelperProps & 
 function AddressFields({ prefix, cityReq, streetReq, form, setF, autoFill }: AddrHelperProps & { prefix: string; cityReq?: boolean; streetReq?: boolean }) {
   return (
     <>
-      <PostalRow p1Key={`${prefix}p1`} p2Key={`${prefix}p2`} prefKey={`${prefix}prefecture`} cityKey={`${prefix}city`} streetKey={`${prefix}street`} required={cityReq} form={form} setF={setF} autoFill={autoFill} />
+      <PostalRow p1Key={`${prefix}p1`} p2Key={`${prefix}p2`} prefKey={`${prefix}prefecture`} cityKey={`${prefix}city`} streetKey={`${prefix}street`} yomiganaKey={`${prefix}address_yomigana`} required={cityReq} form={form} setF={setF} autoFill={autoFill} />
       <PrefRow prefKey={`${prefix}prefecture`} required={cityReq} form={form} setF={setF} autoFill={autoFill} />
       <Field>
         <Lbl required={cityReq}>住所（市区町村）</Lbl>
@@ -239,7 +246,7 @@ export default function EmployeeWorkflowNewPage() {
     setForm(p => ({ ...p, [key]: val }))
   }
 
-  async function autoFill(p1Key: string, p2Key: string, prefKey: string, cityKey: string, streetKey: string) {
+  async function autoFill(p1Key: string, p2Key: string, prefKey: string, cityKey: string, streetKey: string, yomiganaKey?: string) {
     // formRefを使うことでcompositionEnd直後のstale closure問題を回避
     const p1 = formRef.current[p1Key] || ''
     const p2 = formRef.current[p2Key] || ''
@@ -249,6 +256,10 @@ export default function EmployeeWorkflowNewPage() {
       setF(prefKey, addr.prefecture)
       setF(cityKey, addr.city)
       if (!formRef.current[streetKey]) setF(streetKey, addr.street)
+      if (yomiganaKey && !formRef.current[yomiganaKey]) {
+        const kana = [addr.prefectureKana, addr.cityKana, addr.streetKana].filter(Boolean).map(toKatakana).join(' ')
+        if (kana) setF(yomiganaKey, kana)
+      }
     }
     setF(p1Key.replace('_p1', '_postal_code'), combined)
   }
@@ -481,7 +492,7 @@ export default function EmployeeWorkflowNewPage() {
                           </button>
                           <button type="button" onClick={() => setShowJumin(false)} style={{ color: '#6b7280', background: 'none', border: 'none', fontSize: '13px', cursor: 'pointer' }}>× 閉じる</button>
                         </div>
-                        <PostalRow p1Key="jum_p1" p2Key="jum_p2" prefKey="jumin_prefecture" cityKey="jumin_city" streetKey="jumin_street" form={form} setF={setF} autoFill={autoFill} />
+                        <PostalRow p1Key="jum_p1" p2Key="jum_p2" prefKey="jumin_prefecture" cityKey="jumin_city" streetKey="jumin_street" yomiganaKey="jumin_address_yomigana" form={form} setF={setF} autoFill={autoFill} />
                         <PrefRow prefKey="jumin_prefecture" form={form} setF={setF} autoFill={autoFill} />
                         <Field><Lbl>住所（市区町村）</Lbl><ImeInput value={form.jumin_city || ''} onChange={val => setF('jumin_city', val)} style={smInp} /></Field>
                         <Field><Lbl>住所（丁目・番地）</Lbl><ImeInput value={form.jumin_street || ''} onChange={val => setF('jumin_street', val)} style={smInp} /></Field>
@@ -550,7 +561,7 @@ export default function EmployeeWorkflowNewPage() {
                           ⊕ 現住所をコピーする
                         </button>
                       </div>
-                      <PostalRow p1Key="eme_p1" p2Key="eme_p2" prefKey="emergency_prefecture" cityKey="emergency_city" streetKey="emergency_street" form={form} setF={setF} autoFill={autoFill} />
+                      <PostalRow p1Key="eme_p1" p2Key="eme_p2" prefKey="emergency_prefecture" cityKey="emergency_city" streetKey="emergency_street" yomiganaKey="emergency_address_yomigana" form={form} setF={setF} autoFill={autoFill} />
                       <PrefRow prefKey="emergency_prefecture" form={form} setF={setF} autoFill={autoFill} />
                       <Field><Lbl>住所（市区町村）</Lbl><ImeInput value={form.emergency_city || ''} onChange={val => setF('emergency_city', val)} style={smInp} /></Field>
                       <Field><Lbl>住所（丁目・番地）</Lbl><ImeInput value={form.emergency_street || ''} onChange={val => setF('emergency_street', val)} style={smInp} /></Field>
