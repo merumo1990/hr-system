@@ -445,7 +445,15 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     { id: 'basic', label: '基本情報' },
     { id: 'job', label: '職務情報' },
     { id: 'emergency', label: '緊急連絡先' },
-    ...categoriesWithFields.map(c => ({ id: `cat-${c.id}`, label: c.category_label })),
+    ...categoriesWithFields.flatMap(c => {
+      const catFields = fields.filter(f => f.category_id === c.id)
+      const hasCommute = catFields.some(f => (f.field_group || '').includes('通勤'))
+      const hasNonCommute = catFields.some(f => !(f.field_group || '').includes('通勤'))
+      const result: { id: string; label: string }[] = []
+      if (hasNonCommute || !hasCommute) result.push({ id: `cat-${c.id}`, label: c.category_label })
+      if (hasCommute) result.push({ id: `commute-${c.id}`, label: '通勤情報' })
+      return result
+    }),
   ]
 
   if (loading) return <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center' }}><div style={{ fontSize: '2rem', color: '#666' }}>読み込み中...</div></div>
@@ -900,25 +908,47 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               </div>
             </section>
 
-            {categoriesWithFields.map(category => {
+            {categoriesWithFields.flatMap(category => {
               const catFields = fields.filter(f => f.category_id === category.id && !FIXED_FIELDS.includes(f.field_name))
-              if (!catFields.length) return null
+              if (!catFields.length) return []
               const grouped = catFields.reduce((acc, f) => { const g = f.field_group || ''; if (!acc[g]) acc[g] = []; acc[g].push(f); return acc }, {} as Record<string, FormField[]>)
               Object.keys(grouped).forEach(g => grouped[g].sort((a, b) => a.order_index - b.order_index))
-              return (
-                <section key={category.id} id={`cat-${category.id}`} style={sectionStyle}>
-                  <h2 style={sectionTitleStyle}>{category.category_label}</h2>
-                  {category.description && <p style={{ fontSize: '1.4rem', color: '#666', marginBottom: '1.5rem' }}>{category.description}</p>}
-                  {Object.entries(grouped).map(([group, groupFields]) => (
-                    <div key={group} style={{ marginBottom: '2rem' }}>
-                      {group && <h3 style={{ fontSize: '1.6rem', fontWeight: 'bold', color: '#667eea', marginBottom: '1.2rem', paddingBottom: '0.5rem', borderBottom: '2px solid #e5e7eb' }}>{group}</h3>}
-                      <div style={{ display: 'grid', gridTemplateColumns: groupFields.some(f => f.field_type === 'textarea' || f.field_type === 'file') ? '1fr' : '1fr 1fr', gap: '1.5rem' }}>
-                        {groupFields.map(field => { const input = renderFieldInput(field); if (!input) return null; return <FieldWrapper key={field.id} label={field.field_label} required={field.required}>{input}</FieldWrapper> })}
-                      </div>
-                    </div>
-                  ))}
-                </section>
+              const regularEntries = Object.entries(grouped).filter(([g]) => !g.includes('通勤'))
+              const commuteEntries = Object.entries(grouped).filter(([g]) => g.includes('通勤'))
+              const renderGroupFields = (groupFields: FormField[]) => (
+                <div style={{ display: 'grid', gridTemplateColumns: groupFields.some(f => f.field_type === 'textarea' || f.field_type === 'file') ? '1fr' : '1fr 1fr', gap: '1.5rem' }}>
+                  {groupFields.map(field => { const input = renderFieldInput(field); if (!input) return null; return <FieldWrapper key={field.id} label={field.field_label} required={field.required}>{input}</FieldWrapper> })}
+                </div>
               )
+              const sections = []
+              if (regularEntries.length > 0 || commuteEntries.length === 0) {
+                sections.push(
+                  <section key={`cat-${category.id}`} id={`cat-${category.id}`} style={sectionStyle}>
+                    <h2 style={sectionTitleStyle}>{category.category_label}</h2>
+                    {category.description && <p style={{ fontSize: '1.4rem', color: '#666', marginBottom: '1.5rem' }}>{category.description}</p>}
+                    {regularEntries.map(([group, groupFields]) => (
+                      <div key={group} style={{ marginBottom: '2rem' }}>
+                        {group && <h3 style={{ fontSize: '1.6rem', fontWeight: 'bold', color: '#667eea', marginBottom: '1.2rem', paddingBottom: '0.5rem', borderBottom: '2px solid #e5e7eb' }}>{group}</h3>}
+                        {renderGroupFields(groupFields)}
+                      </div>
+                    ))}
+                  </section>
+                )
+              }
+              if (commuteEntries.length > 0) {
+                sections.push(
+                  <section key={`commute-${category.id}`} id={`commute-${category.id}`} style={sectionStyle}>
+                    <h2 style={sectionTitleStyle}>通勤情報</h2>
+                    {commuteEntries.map(([group, groupFields]) => (
+                      <div key={group} style={{ marginBottom: '2rem' }}>
+                        {group && commuteEntries.length > 1 && <h3 style={{ fontSize: '1.6rem', fontWeight: 'bold', color: '#667eea', marginBottom: '1.2rem', paddingBottom: '0.5rem', borderBottom: '2px solid #e5e7eb' }}>{group}</h3>}
+                        {renderGroupFields(groupFields)}
+                      </div>
+                    ))}
+                  </section>
+                )
+              }
+              return sections
             })}
 
             <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem', paddingBottom: '4rem' }}>
