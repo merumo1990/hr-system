@@ -230,7 +230,15 @@ export default function EmployeeDetailPage() {
     { key: 'basic', label: '基本情報' },
     { key: 'job', label: '職務情報' },
     ...(hasEmergencyContact ? [{ key: 'emergency', label: '緊急連絡先' }] : []),
-    ...categoriesWithFields.map(c => ({ key: `cat-${c.id}`, label: c.category_label })),
+    ...categoriesWithFields.flatMap(c => {
+      const catFields = fields.filter(f => f.category_id === c.id)
+      const hasCommute = catFields.some(f => (f.field_group || '').includes('通勤'))
+      const hasNonCommute = catFields.some(f => !(f.field_group || '').includes('通勤'))
+      const result: { key: string; label: string }[] = []
+      if (hasNonCommute || !hasCommute) result.push({ key: `cat-${c.id}`, label: c.category_label })
+      if (hasCommute) result.push({ key: `commute-${c.id}`, label: '通勤情報' })
+      return result
+    }),
   ]
 
   if (loading) return (
@@ -345,48 +353,63 @@ export default function EmployeeDetailPage() {
               </div>
             )}
 
-            {categoriesWithFields.map(category => {
+            {categoriesWithFields.flatMap(category => {
               const catFields = fields.filter(f => f.category_id === category.id)
-              if (catFields.length === 0) return null
+              if (catFields.length === 0) return []
               const grouped = catFields.reduce((acc, f) => {
                 const g = f.field_group || '未分類'
                 if (!acc[g]) acc[g] = []
                 acc[g].push(f)
                 return acc
               }, {} as Record<string, FormField[]>)
-
-              return (
-                <div key={category.id} ref={el => { sectionRefs.current[`cat-${category.id}`] = el }}
-                  style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
-                  <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '0.8rem', color: '#333' }}>{category.category_label}</h2>
-                  {category.description && <p style={{ fontSize: '1.4rem', color: '#666', marginBottom: '2rem' }}>{category.description}</p>}
-                  {Object.entries(grouped).map(([group, groupFields]) => (
-                    <div key={group} style={{ marginBottom: '2.5rem' }}>
-                      {group !== '未分類' && (
-                        <h3 style={{ fontSize: '1.8rem', fontWeight: 'bold', color: '#667eea', marginBottom: '1.5rem', paddingBottom: '0.5rem', borderBottom: '2px solid #e5e7eb' }}>{group}</h3>
-                      )}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                        {groupFields.map(field => {
-                          if (field.field_type === 'file') {
-                            const file = getFile(field.field_name)
-                            return (
-                              <div key={field.id} style={{ padding: '1.5rem', background: '#f9fafb', borderRadius: '1rem', border: '1px solid #e5e7eb' }}>
-                                <div style={{ fontSize: '1.3rem', color: '#666', marginBottom: '0.5rem', fontWeight: 600 }}>{field.field_label}{field.required && <span style={{ color: '#ef4444' }}> *</span>}</div>
-                                {file ? (
-                                  <a href={file.file_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.5rem', background: '#667eea', color: 'white', borderRadius: '0.8rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 'bold' }}>📎 {file.file_name}</a>
-                                ) : (
-                                  <div style={{ fontSize: '1.6rem', color: '#999' }}>未登録</div>
-                                )}
-                              </div>
-                            )
-                          }
-                          return <InfoItem key={field.id} label={field.field_label} value={getFieldValue(field.field_name)} fieldName={field.field_name} changeLogs={changeLogs} employeeId={String(employee.id)} />
-                        })}
-                      </div>
-                    </div>
-                  ))}
+              const regularEntries = Object.entries(grouped).filter(([g]) => !g.includes('通勤'))
+              const commuteEntries = Object.entries(grouped).filter(([g]) => g.includes('通勤'))
+              const renderGroupContent = (entries: [string, FormField[]][]) => entries.map(([group, groupFields]) => (
+                <div key={group} style={{ marginBottom: '2.5rem' }}>
+                  {group !== '未分類' && !group.includes('通勤') && (
+                    <h3 style={{ fontSize: '1.8rem', fontWeight: 'bold', color: '#667eea', marginBottom: '1.5rem', paddingBottom: '0.5rem', borderBottom: '2px solid #e5e7eb' }}>{group}</h3>
+                  )}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                    {groupFields.map(field => {
+                      if (field.field_type === 'file') {
+                        const file = getFile(field.field_name)
+                        return (
+                          <div key={field.id} style={{ padding: '1.5rem', background: '#f9fafb', borderRadius: '1rem', border: '1px solid #e5e7eb' }}>
+                            <div style={{ fontSize: '1.3rem', color: '#666', marginBottom: '0.5rem', fontWeight: 600 }}>{field.field_label}{field.required && <span style={{ color: '#ef4444' }}> *</span>}</div>
+                            {file ? (
+                              <a href={file.file_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.8rem 1.5rem', background: '#667eea', color: 'white', borderRadius: '0.8rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 'bold' }}>📎 {file.file_name}</a>
+                            ) : (
+                              <div style={{ fontSize: '1.6rem', color: '#999' }}>未登録</div>
+                            )}
+                          </div>
+                        )
+                      }
+                      return <InfoItem key={field.id} label={field.field_label} value={getFieldValue(field.field_name)} fieldName={field.field_name} changeLogs={changeLogs} employeeId={String(employee.id)} />
+                    })}
+                  </div>
                 </div>
-              )
+              ))
+              const sections = []
+              if (regularEntries.length > 0 || commuteEntries.length === 0) {
+                sections.push(
+                  <div key={`cat-${category.id}`} ref={el => { sectionRefs.current[`cat-${category.id}`] = el }}
+                    style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
+                    <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '0.8rem', color: '#333' }}>{category.category_label}</h2>
+                    {category.description && <p style={{ fontSize: '1.4rem', color: '#666', marginBottom: '2rem' }}>{category.description}</p>}
+                    {renderGroupContent(regularEntries)}
+                  </div>
+                )
+              }
+              if (commuteEntries.length > 0) {
+                sections.push(
+                  <div key={`commute-${category.id}`} ref={el => { sectionRefs.current[`commute-${category.id}`] = el }}
+                    style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
+                    <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '0.8rem', color: '#333' }}>通勤情報</h2>
+                    {renderGroupContent(commuteEntries)}
+                  </div>
+                )
+              }
+              return sections
             })}
           </>
         )}
