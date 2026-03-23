@@ -32,6 +32,8 @@ interface FamilyMember {
   tax_status?: string; annual_estimated_income?: number;
   tax_start_date?: string; tax_reason?: string;
   tax_end_date?: string;
+  social_insurance_deletion_reason?: string;
+  deletion_reason?: string;
   my_number_status: string;
 }
 
@@ -122,7 +124,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     maternal_handbook_image_url: '',
     social_insurance_status: '扶養しない', annual_income: 0, monthly_income: 0,
     social_insurance_start_date: '', social_insurance_reason: '', social_insurance_end_date: '',
-    tax_status: '扶養しない', annual_estimated_income: 0, tax_start_date: '', tax_reason: '', tax_end_date: '',
+    tax_status: '扶養しない', annual_estimated_income: 0, tax_start_date: '', tax_reason: '', tax_end_date: '', social_insurance_deletion_reason: '', deletion_reason: '',
   })
   const [savingFamily, setSavingFamily] = useState(false)
   const [showFamilyDeleteConfirm, setShowFamilyDeleteConfirm] = useState<number | null>(null)
@@ -244,6 +246,16 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         const rows = customFields.filter(f => formValues[f.field_name] !== undefined && formValues[f.field_name] !== '').map(f => ({ employee_id: parseInt(id), field_name: f.field_name, field_value: String(formValues[f.field_name]) }))
         if (rows.length > 0) { const { error } = await supabase.from('employee_custom_data').upsert(rows, { onConflict: 'employee_id,field_name' }); if (error) throw error }
       }
+      // ビジネスネームを保存（姓・名別々）
+      const businessNameRows = [
+        { employee_id: parseInt(id), field_name: 'business_last_name',  field_value: String(formValues['business_last_name']  || '') },
+        { employee_id: parseInt(id), field_name: 'business_first_name', field_value: String(formValues['business_first_name'] || '') },
+        { employee_id: parseInt(id), field_name: 'last_name_kana',  field_value: String(formValues['last_name_kana']  || '') },
+        { employee_id: parseInt(id), field_name: 'first_name_kana', field_value: String(formValues['first_name_kana'] || '') },
+        { employee_id: parseInt(id), field_name: 'business_last_name_kana',  field_value: String(formValues['business_last_name_kana']  || '') },
+        { employee_id: parseInt(id), field_name: 'business_first_name_kana', field_value: String(formValues['business_first_name_kana'] || '') },
+      ]
+      await supabase.from('employee_custom_data').upsert(businessNameRows, { onConflict: 'employee_id,field_name' })
       // 緊急連絡先フィールドを保存（form_fieldsにないため個別に保存）
       const emergencyFieldNames = ['emergency_last_name', 'emergency_first_name', 'emergency_relationship', 'emergency_phone', 'emergency_postal_code', 'emergency_prefecture', 'emergency_city', 'emergency_street', 'emergency_building']
       const emergencyRows = emergencyFieldNames
@@ -289,7 +301,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       maternal_handbook_image_url: '',
       social_insurance_status: '扶養しない', annual_income: 0, monthly_income: 0,
       social_insurance_start_date: '', social_insurance_reason: '', social_insurance_end_date: '',
-      tax_status: '扶養しない', annual_estimated_income: 0, tax_start_date: '', tax_reason: '', tax_end_date: '',
+      tax_status: '扶養しない', annual_estimated_income: 0, tax_start_date: '', tax_reason: '', tax_end_date: '', social_insurance_deletion_reason: '', deletion_reason: '',
     })
     setShowFamilyForm(true)
   }
@@ -314,6 +326,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       annual_estimated_income: fam.annual_estimated_income ?? 0,
       tax_start_date: fam.tax_start_date || '', tax_reason: fam.tax_reason || '',
       tax_end_date: fam.tax_end_date || '',
+      social_insurance_deletion_reason: fam.social_insurance_deletion_reason || '',
+      deletion_reason: fam.deletion_reason || '',
     })
     setShowFamilyForm(true)
   }
@@ -349,6 +363,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         tax_start_date: familyForm.tax_start_date || null,
         tax_reason: familyForm.tax_reason || null,
         tax_end_date: familyForm.tax_end_date || null,
+        social_insurance_deletion_reason: familyForm.social_insurance_deletion_reason || null,
+        deletion_reason: familyForm.deletion_reason || null,
         my_number_status: editingFamily?.my_number_status || 'pending',
       }
       if (editingFamily) { await supabase.from('family_members').update(payload).eq('id', editingFamily.id) }
@@ -588,11 +604,16 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     <ImeInput type="text" value={ff('social_insurance_reason')} onChange={v => setFF('social_insurance_reason', v)} placeholder="例: 就職、婚姻、出生、離職、収入減少など" style={inputStyle} />
                   </FamField>
                 </div>
-                <FamField label="社会保険の扶養から外れた日">
-                  <input type="date" value={ff('social_insurance_end_date')} onChange={e => setFF('social_insurance_end_date', e.target.value)} style={inputStyle} />
-                </FamField>
               </div>
             )}
+            <div style={{ marginTop: '1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+              <FamField label="社会保険の扶養から外れた日">
+                <input type="date" value={ff('social_insurance_end_date')} onChange={e => setFF('social_insurance_end_date', e.target.value)} style={inputStyle} />
+              </FamField>
+              <FamField label="社会保険の扶養を外れた理由">
+                <input type="text" value={ff('social_insurance_deletion_reason')} onChange={e => setFF('social_insurance_deletion_reason', e.target.value)} placeholder="例：就職により扶養対象外となった" style={inputStyle} />
+              </FamField>
+            </div>
           </div>
 
           {/* 税法上の扶養状況 */}
@@ -629,11 +650,16 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                     <ImeInput type="text" value={ff('tax_reason')} onChange={v => setFF('tax_reason', v)} placeholder="例: 就職、婚姻、出生、離職、収入減少など" style={inputStyle} />
                   </FamField>
                 </div>
-                <FamField label="税法上の扶養から外れた日">
-                  <input type="date" value={ff('tax_end_date')} onChange={e => setFF('tax_end_date', e.target.value)} style={inputStyle} />
-                </FamField>
               </div>
             )}
+            <div style={{ marginTop: '1.5rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+              <FamField label="税法上の扶養から外れた日">
+                <input type="date" value={ff('tax_end_date')} onChange={e => setFF('tax_end_date', e.target.value)} style={inputStyle} />
+              </FamField>
+              <FamField label="税法上の扶養を外れた理由">
+                <input type="text" value={ff('deletion_reason')} onChange={e => setFF('deletion_reason', e.target.value)} placeholder="例：就職により扶養対象外となった" style={inputStyle} />
+              </FamField>
+            </div>
           </div>
 
           {/* 障害者控除 */}
@@ -734,6 +760,18 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '1.5rem' }}>
                 <div style={{ flex: 1 }}><FieldWrapper label="姓" required><ImeInput type="text" value={formValues.last_name} onChange={v => handleChange('last_name', v)} style={inputStyle} placeholder="山田" /></FieldWrapper></div>
                 <div style={{ flex: 1 }}><FieldWrapper label="名" required><ImeInput type="text" value={formValues.first_name} onChange={v => handleChange('first_name', v)} style={inputStyle} placeholder="太郎" /></FieldWrapper></div>
+              </div>
+              <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '1.5rem' }}>
+                <div style={{ flex: 1 }}><FieldWrapper label="姓（ヨミガナ）"><ImeInput type="text" value={formValues['last_name_kana'] || ''} onChange={v => handleChange('last_name_kana', v)} style={inputStyle} placeholder="ヤマダ" /></FieldWrapper></div>
+                <div style={{ flex: 1 }}><FieldWrapper label="名（ヨミガナ）"><ImeInput type="text" value={formValues['first_name_kana'] || ''} onChange={v => handleChange('first_name_kana', v)} style={inputStyle} placeholder="タロウ" /></FieldWrapper></div>
+              </div>
+              <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '1.5rem' }}>
+                <div style={{ flex: 1 }}><FieldWrapper label="ビジネスネーム（姓）"><ImeInput type="text" value={formValues['business_last_name'] || ''} onChange={v => handleChange('business_last_name', v)} style={inputStyle} placeholder="例：鈴木" /></FieldWrapper></div>
+                <div style={{ flex: 1 }}><FieldWrapper label="ビジネスネーム（名）"><ImeInput type="text" value={formValues['business_first_name'] || ''} onChange={v => handleChange('business_first_name', v)} style={inputStyle} placeholder="例：花子" /></FieldWrapper></div>
+              </div>
+              <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '1.5rem' }}>
+                <div style={{ flex: 1 }}><FieldWrapper label="ビジネスネーム（姓）ヨミガナ"><ImeInput type="text" value={formValues['business_last_name_kana'] || ''} onChange={v => handleChange('business_last_name_kana', v)} style={inputStyle} placeholder="例：スズキ" /></FieldWrapper></div>
+                <div style={{ flex: 1 }}><FieldWrapper label="ビジネスネーム（名）ヨミガナ"><ImeInput type="text" value={formValues['business_first_name_kana'] || ''} onChange={v => handleChange('business_first_name_kana', v)} style={inputStyle} placeholder="例：ハナコ" /></FieldWrapper></div>
               </div>
               <FieldWrapper label="メールアドレス" required>
                 <input type="email" value={formValues.email} onChange={e => handleChange('email', e.target.value)} style={inputStyle} placeholder="yamada@example.com" />

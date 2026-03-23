@@ -7,7 +7,16 @@ import EmployeeHeader from '@/app/components/EmployeeHeader'
 import { ImeInput, ImeTextarea, NativeInput, MoneyInput } from '@/app/components/ImeInput'
 
 type Employee = { id: number; last_name?: string | null; first_name?: string | null; name?: string | null; email?: string | null; department?: string | null }
-type FamilyMember = { id: number; relationship: string; last_name?: string | null; first_name?: string | null; name?: string | null }
+type FamilyMember = {
+  id: number; relationship: string;
+  last_name?: string | null; first_name?: string | null; name?: string | null;
+  last_name_kana?: string | null; first_name_kana?: string | null;
+  birth_date?: string | null; gender?: string | null;
+  phone?: string | null; occupation?: string | null; residence?: string | null;
+  annual_estimated_income?: number | null;
+  social_insurance_status?: string | null; social_insurance_start_date?: string | null; social_insurance_reason?: string | null;
+  tax_status?: string | null; tax_start_date?: string | null; tax_reason?: string | null;
+}
 
 const PREF_LIST = ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県']
 const RELATIONSHIPS = ['配偶者', '長男', '長女', '次男', '次女', '三男', '三女', '父', '母', '祖父', '祖母', '義父', '義母', '兄', '弟', '姉', '妹', 'その他']
@@ -242,8 +251,8 @@ export default function EmployeeWorkflowNewPage() {
 
   useEffect(() => {
     if (!employee) return
-    if (selectedType === '扶養削除') {
-      supabase.from('family_members').select('id, relationship, last_name, first_name, name').eq('employee_id', employee.id)
+    if (selectedType === '扶養削除' || selectedType === '扶養追加') {
+      supabase.from('family_members').select('id, relationship, last_name, first_name, name, last_name_kana, first_name_kana, birth_date, gender, phone, occupation, residence, annual_estimated_income, social_insurance_status, social_insurance_start_date, social_insurance_reason, tax_status, tax_start_date, tax_reason').eq('employee_id', employee.id)
         .then(({ data }) => setFamilyMembers(data || []))
     }
     if (selectedType === '住所変更') {
@@ -280,8 +289,33 @@ export default function EmployeeWorkflowNewPage() {
     setF(p1Key.replace('_p1', '_postal_code'), combined)
   }
 
+  function prefillFromFamily(f: FamilyMember) {
+    setF('existing_family_member_id', String(f.id))
+    setF('relationship', f.relationship || '')
+    setF('last_name', f.last_name || '')
+    setF('first_name', f.first_name || '')
+    setF('last_name_kana', f.last_name_kana || '')
+    setF('first_name_kana', f.first_name_kana || '')
+    setF('birth_date', f.birth_date || '')
+    setF('gender', f.gender || '')
+    setF('phone', f.phone || '')
+    setF('occupation', f.occupation || '')
+    setF('residence', f.residence || '同居')
+    setF('annual_estimated_income', f.annual_estimated_income ? String(f.annual_estimated_income) : '')
+    setF('social_insurance_status', f.social_insurance_status || '不明')
+    setF('social_insurance_start_date', f.social_insurance_start_date || '')
+    setF('social_insurance_reason', f.social_insurance_reason || '')
+    setF('tax_status', f.tax_status || '扶養しない')
+    setF('tax_start_date', f.tax_start_date || '')
+    setF('tax_reason', f.tax_reason || '')
+  }
+
   async function handleSubmit() {
     if (!employee) return
+    if (selectedType === '扶養追加' && !form.existing_family_member_id) {
+      const dup = familyMembers.find(f => f.relationship === form.relationship)
+      if (dup) { alert(`同じ続柄（${form.relationship}）の家族が既に登録されています。\n既存の家族から選択するか、別の続柄を入力してください。`); return }
+    }
     if (selectedType === '住所変更') {
       if (!form.changed_date) { alert('変更日を入力してください'); return }
       if (!form.current_postal_code && !(form.cur_p1 && form.cur_p2)) { alert('郵便番号を入力してください'); return }
@@ -290,6 +324,11 @@ export default function EmployeeWorkflowNewPage() {
       if (!file) { alert('現住所を確認できる書類を添付してください'); return }
     }
     if (selectedType === '通勤経路変更' && !form.changed_date) { alert('変更日を入力してください'); return }
+    if (selectedType === '氏名変更') {
+      if (!form.new_last_name || !form.new_first_name) { alert('新しい氏名（姓・名）を入力してください'); return }
+      if (!form.new_last_name_kana || !form.new_first_name_kana) { alert('氏名のヨミガナを入力してください'); return }
+      if (!file) { alert('氏名変更が確認できる書類を添付してください'); return }
+    }
 
     setSaving(true)
     try {
@@ -591,6 +630,27 @@ export default function EmployeeWorkflowNewPage() {
               {/* ══ 扶養追加 ══ */}
               {selectedType === '扶養追加' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                  {/* 既存の家族から選択 */}
+                  {familyMembers.length > 0 && (
+                    <SectionCard title="既存の家族から選択（任意）">
+                      <p style={{ fontSize: '13px', color: '#6b7280', marginBottom: '12px' }}>登録済みの家族を選択すると情報が自動入力されます。新規の方は選択不要です。</p>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', background: !form.existing_family_member_id ? '#f0f0ff' : '#f9fafb', border: `2px solid ${!form.existing_family_member_id ? '#667eea' : '#e5e7eb'}`, borderRadius: '8px', cursor: 'pointer' }}>
+                          <input type="radio" name="existingFam" checked={!form.existing_family_member_id} onChange={() => { setF('existing_family_member_id', ''); setF('relationship', ''); setF('last_name', ''); setF('first_name', '') }} style={{ accentColor: '#667eea' }} />
+                          <span style={{ fontSize: '14px', fontWeight: 600, color: '#333' }}>新規入力</span>
+                        </label>
+                        {familyMembers.map(f => (
+                          <label key={f.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', background: form.existing_family_member_id === String(f.id) ? '#f0f0ff' : '#f9fafb', border: `2px solid ${form.existing_family_member_id === String(f.id) ? '#667eea' : '#e5e7eb'}`, borderRadius: '8px', cursor: 'pointer' }}>
+                            <input type="radio" name="existingFam" checked={form.existing_family_member_id === String(f.id)} onChange={() => prefillFromFamily(f)} style={{ accentColor: '#667eea' }} />
+                            <div>
+                              <div style={{ fontSize: '14px', fontWeight: 600, color: '#333' }}>{familyName(f)}</div>
+                              <div style={{ fontSize: '12px', color: '#666' }}>{f.relationship}</div>
+                            </div>
+                          </label>
+                        ))}
+                      </div>
+                    </SectionCard>
+                  )}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                     <div style={{ gridColumn: '1 / -1' }}>
                       <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>続柄 <span style={{ color: '#ef4444' }}>*</span></label>
@@ -699,22 +759,32 @@ export default function EmployeeWorkflowNewPage() {
                       </div>
                     </div>
                   )}
-                  <div>
-                    <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>削除理由</label>
-                    <ImeInput value={form.reason || ''} onChange={val => setF('reason', val)} placeholder="例: 就職により扶養対象外となった" style={smInp} />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>社会保険の扶養から外れた日</label>
-                      <input type="date" value={form.social_insurance_end_date || ''} onChange={e => setF('social_insurance_end_date', e.target.value)}
-                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                  {/* 社会保険 */}
+                  <SectionCard title="社会保険の扶養">
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                      <Field>
+                        <Lbl>社会保険の扶養から外れた日</Lbl>
+                        <input type="date" value={form.social_insurance_end_date || ''} onChange={e => setF('social_insurance_end_date', e.target.value)} style={smInp} />
+                      </Field>
+                      <Field>
+                        <Lbl>社会保険の扶養を外れた理由</Lbl>
+                        <ImeInput value={form.social_insurance_deletion_reason || ''} onChange={val => setF('social_insurance_deletion_reason', val)} placeholder="例：就職により扶養対象外となった" style={smInp} />
+                      </Field>
                     </div>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>税法上の扶養から外れた日</label>
-                      <input type="date" value={form.tax_end_date || ''} onChange={e => setF('tax_end_date', e.target.value)}
-                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                  </SectionCard>
+                  {/* 税法上 */}
+                  <SectionCard title="税法上の扶養">
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                      <Field>
+                        <Lbl>税法上の扶養から外れた日</Lbl>
+                        <input type="date" value={form.tax_end_date || ''} onChange={e => setF('tax_end_date', e.target.value)} style={smInp} />
+                      </Field>
+                      <Field>
+                        <Lbl>税法上の扶養を外れた理由</Lbl>
+                        <ImeInput value={form.tax_deletion_reason || ''} onChange={val => setF('tax_deletion_reason', val)} placeholder="例：就職により扶養対象外となった" style={smInp} />
+                      </Field>
                     </div>
-                  </div>
+                  </SectionCard>
                 </div>
               )}
 
@@ -726,43 +796,86 @@ export default function EmployeeWorkflowNewPage() {
                       現在の氏名: <strong>{empName(employee)}</strong>
                     </div>
                   )}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                    {[['新しい姓', 'new_last_name', true], ['新しい名', 'new_first_name', true], ['姓ヨミガナ（新）', 'new_last_name_kana', false], ['名ヨミガナ（新）', 'new_first_name_kana', false]].map(([lbl, key, req]) => (
-                      <div key={String(key)}>
-                        <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>{String(lbl)}{req && <span style={{ color: '#ef4444' }}> *</span>}</label>
-                        <ImeInput value={form[String(key)] || ''} onChange={val => setF(String(key), val)}
-                          style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
+                  <SectionCard title="新しい氏名">
+                    <Grid2>
+                      {([['新しい姓', 'new_last_name', true], ['新しい名', 'new_first_name', true], ['姓ヨミガナ（新）', 'new_last_name_kana', true], ['名ヨミガナ（新）', 'new_first_name_kana', true]] as [string,string,boolean][]).map(([lbl, key, req]) => (
+                        <Field key={key}>
+                          <Lbl required={req}>{lbl}</Lbl>
+                          <ImeInput value={form[key] || ''} onChange={val => setF(key, val)} style={smInp} />
+                        </Field>
+                      ))}
+                    </Grid2>
+                    <Field>
+                      <Lbl required>変更日</Lbl>
+                      <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)} style={{ ...smInp, width: '200px' }} />
+                    </Field>
+                    <Field>
+                      <Lbl required>変更理由</Lbl>
+                      <ImeInput value={form.name_change_reason || ''} onChange={val => setF('name_change_reason', val)} placeholder="例：婚姻のため" style={smInp} />
+                    </Field>
+                  </SectionCard>
+                  <SectionCard title="ビジネスネーム">
+                    <Field>
+                      <Lbl required>ビジネスネームの使用</Lbl>
+                      <div style={{ display: 'flex', gap: '2rem', marginTop: '4px' }}>
+                        {['使用する', '使用しない'].map(v => (
+                          <label key={v} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', cursor: 'pointer' }}>
+                            <input type="radio" name="businessNameEnabled" checked={(form.business_name_enabled || '使用しない') === v} onChange={() => setF('business_name_enabled', v)} style={{ accentColor: '#667eea' }} />
+                            {v}
+                          </label>
+                        ))}
                       </div>
-                    ))}
-                    <div>
-                      <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>変更日 <span style={{ color: '#ef4444' }}>*</span></label>
-                      <input type="date" value={form.changed_date || ''} onChange={e => setF('changed_date', e.target.value)}
-                        style={{ width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }} />
-                    </div>
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600, color: '#555', marginBottom: '0.6rem' }}>戸籍謄本等の書類（任意）</label>
-                    <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => {
-                      const f = e.target.files?.[0] || null
-                      setFile(f)
-                      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl)
-                      setFilePreviewUrl(f ? URL.createObjectURL(f) : null)
-                    }} style={{ display: 'none' }} />
-                    <button type="button" onClick={() => fileRef.current?.click()}
-                      style={{ padding: '7px 16px', border: '1px solid #d1d5db', borderRadius: '4px', background: 'white', fontSize: '13px', cursor: 'pointer' }}>
-                      📁 {file ? file.name : 'ファイルを選択...'}
-                    </button>
-                    {file && filePreviewUrl && (
-                      <div style={{ marginTop: '8px' }}>
-                        {file.type.startsWith('image/') ? (
-                          <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '300px', maxHeight: '200px', borderRadius: '6px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
-                        ) : (
-                          <embed src={filePreviewUrl} type="application/pdf" style={{ width: '100%', maxWidth: '500px', height: '360px', border: '1px solid #e5e7eb', borderRadius: '6px', display: 'block' }} />
-                        )}
-                        <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>削除</button>
-                      </div>
+                    </Field>
+                    {form.business_name_enabled === '使用する' && (
+                      <>
+                        <Grid2>
+                          <Field>
+                            <Lbl>ビジネスネーム（姓）</Lbl>
+                            <ImeInput value={form.business_last_name || ''} onChange={val => setF('business_last_name', val)} placeholder="例：鈴木" style={smInp} />
+                          </Field>
+                          <Field>
+                            <Lbl>ビジネスネーム（名）</Lbl>
+                            <ImeInput value={form.business_first_name || ''} onChange={val => setF('business_first_name', val)} placeholder="例：花子" style={smInp} />
+                          </Field>
+                        </Grid2>
+                        <Grid2>
+                          <Field>
+                            <Lbl>ビジネスネーム（姓）ヨミガナ</Lbl>
+                            <ImeInput value={form.business_last_name_kana || ''} onChange={val => setF('business_last_name_kana', val)} placeholder="例：スズキ" style={smInp} />
+                          </Field>
+                          <Field>
+                            <Lbl>ビジネスネーム（名）ヨミガナ</Lbl>
+                            <ImeInput value={form.business_first_name_kana || ''} onChange={val => setF('business_first_name_kana', val)} placeholder="例：ハナコ" style={smInp} />
+                          </Field>
+                        </Grid2>
+                      </>
                     )}
-                  </div>
+                  </SectionCard>
+                  <SectionCard title="氏名変更確認書類（必須）">
+                    <Field>
+                      <Lbl required>戸籍謄本・婚姻届受理証明書など</Lbl>
+                      <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => {
+                        const f = e.target.files?.[0] || null
+                        setFile(f)
+                        if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl)
+                        setFilePreviewUrl(f ? URL.createObjectURL(f) : null)
+                      }} style={{ display: 'none' }} />
+                      <button type="button" onClick={() => fileRef.current?.click()}
+                        style={{ padding: '8px 18px', border: `2px solid ${file ? '#10b981' : '#667eea'}`, borderRadius: '6px', background: file ? '#f0fdf4' : '#f8f9ff', fontSize: '13px', cursor: 'pointer', color: file ? '#065f46' : '#667eea', fontWeight: 600 }}>
+                        📁 {file ? file.name : 'ファイルを選択（必須）'}
+                      </button>
+                      {file && filePreviewUrl && (
+                        <div style={{ marginTop: '12px' }}>
+                          {file.type.startsWith('image/') ? (
+                            <img src={filePreviewUrl} alt="プレビュー" style={{ maxWidth: '400px', maxHeight: '300px', borderRadius: '8px', border: '1px solid #e5e7eb', objectFit: 'contain', display: 'block' }} />
+                          ) : (
+                            <embed src={filePreviewUrl} type="application/pdf" style={{ width: '100%', maxWidth: '600px', height: '420px', border: '1px solid #e5e7eb', borderRadius: '8px', display: 'block' }} />
+                          )}
+                          <button type="button" onClick={() => { setFile(null); if (filePreviewUrl) { URL.revokeObjectURL(filePreviewUrl); setFilePreviewUrl(null) } }} style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>× 削除</button>
+                        </div>
+                      )}
+                    </Field>
+                  </SectionCard>
                 </div>
               )}
 

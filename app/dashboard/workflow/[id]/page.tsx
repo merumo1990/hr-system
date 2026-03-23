@@ -58,11 +58,13 @@ export default function WorkflowDetailPage() {
   const [loading, setLoading] = useState(true)
   const [processing, setProcessing] = useState(false)
   const [showRejectModal, setShowRejectModal] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null)
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false)
 
-  useEffect(() => { fetchDetail() }, [id])
+  useEffect(() => { fetchDetail(); checkSuperAdmin() }, [id])
 
   async function fetchDetail() {
     setLoading(true)
@@ -81,6 +83,33 @@ export default function WorkflowDetailPage() {
       }
     }
     setLoading(false)
+  }
+
+  async function checkSuperAdmin() {
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const { data: emp } = await supabase.from('employees').select('role_id').eq('email', user.email).single()
+      if (!emp?.role_id) return
+      const { data: role } = await supabase.from('roles').select('name').eq('id', emp.role_id).single()
+      setIsSuperAdmin(role?.name === '全権管理者')
+    } catch { /* ignore */ }
+  }
+
+  async function handleDelete() {
+    if (!wf) return
+    setProcessing(true)
+    try {
+      const { error } = await supabase.from('workflow_requests').delete().eq('id', wf.id)
+      if (error) throw error
+      showToast('申請を削除しました', 'success')
+      setTimeout(() => router.push('/dashboard/workflow'), 1500)
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : '削除に失敗しました', 'error')
+    } finally {
+      setProcessing(false)
+      setShowDeleteConfirm(false)
+    }
   }
 
   function showToast(msg: string, type: 'success' | 'error') {
@@ -258,9 +287,14 @@ export default function WorkflowDetailPage() {
         <>
           <Section title="削除対象">
             <Field label="扶養者名" value={rd.family_member_name} />
-            <Field label="削除理由" value={rd.reason} />
+          </Section>
+          <Section title="社会保険の扶養">
             <Field label="社会保険の扶養から外れた日" value={rd.social_insurance_end_date} />
+            <Field label="社会保険の扶養を外れた理由" value={rd.social_insurance_deletion_reason} />
+          </Section>
+          <Section title="税法上の扶養">
             <Field label="税法上の扶養から外れた日" value={rd.tax_end_date} />
+            <Field label="税法上の扶養を外れた理由" value={rd.tax_deletion_reason} />
           </Section>
           {attachmentUrl && (
             <Section title="添付書類">
@@ -287,7 +321,25 @@ export default function WorkflowDetailPage() {
             <Field label="新しい姓（ヨミガナ）" value={rd.new_last_name_kana} />
             <Field label="新しい名（ヨミガナ）" value={rd.new_first_name_kana} />
             <Field label="変更日" value={rd.changed_date} />
+            <Field label="変更理由" value={rd.name_change_reason} />
           </Section>
+          {(rd.business_name_enabled) && (
+            <Section title="ビジネスネーム">
+              <Field label="使用可否" value={rd.business_name_enabled} />
+              {rd.business_name_enabled === '使用する' && (
+                <>
+                  <Field label="ビジネスネーム（姓）" value={rd.business_last_name} />
+                  <Field label="ビジネスネーム（名）" value={rd.business_first_name} />
+                  {(rd.business_last_name_kana || rd.business_first_name_kana) && (
+                    <>
+                      <Field label="ビジネスネーム（姓）ヨミガナ" value={rd.business_last_name_kana} />
+                      <Field label="ビジネスネーム（名）ヨミガナ" value={rd.business_first_name_kana} />
+                    </>
+                  )}
+                </>
+              )}
+            </Section>
+          )}
           {attachmentUrl && (
             <Section title="添付書類">
               {/\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(attachmentUrl) ? (
@@ -358,6 +410,22 @@ export default function WorkflowDetailPage() {
             boxShadow: '0 4px 20px rgba(0,0,0,0.2)',
           }}>
             {toast.type === 'success' ? '✅' : '❌'} {toast.msg}
+          </div>
+        )}
+
+        {/* 削除確認モーダル */}
+        {showDeleteConfirm && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ background: 'white', borderRadius: '2rem', padding: '3rem', width: '45rem', maxWidth: '90vw', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+              <h2 style={{ fontSize: '2.2rem', fontWeight: 900, color: '#333', margin: '0 0 1rem' }}>申請を削除しますか？</h2>
+              <p style={{ fontSize: '1.4rem', color: '#666', marginBottom: '2rem' }}>この操作は取り消せません。申請データが完全に削除されます。</p>
+              <div style={{ display: 'flex', gap: '1.5rem', justifyContent: 'flex-end' }}>
+                <button onClick={() => setShowDeleteConfirm(false)} style={{ padding: '1rem 2.5rem', background: '#f3f4f6', color: '#333', border: 'none', borderRadius: '0.8rem', fontSize: '1.5rem', fontWeight: 600, cursor: 'pointer' }}>キャンセル</button>
+                <button onClick={handleDelete} disabled={processing} style={{ padding: '1rem 2.5rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.5rem', fontWeight: 600, cursor: 'pointer', opacity: processing ? 0.7 : 1 }}>
+                  {processing ? '削除中...' : '削除する'}
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -528,6 +596,20 @@ export default function WorkflowDetailPage() {
                   <div style={{ fontSize: '3rem', marginBottom: '0.5rem' }}>✅</div>
                   <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#065f46' }}>承認済み</div>
                   <div style={{ fontSize: '1.3rem', color: '#666', marginTop: '0.5rem' }}>従業員情報に反映済みです</div>
+                </div>
+              )}
+
+              {/* 全権管理者：削除ボタン（全ステータス対応） */}
+              {isSuperAdmin && (
+                <div style={{ background: 'white', padding: '2rem 2.5rem', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', marginBottom: '2rem' }}>
+                  <div style={{ fontSize: '1.3rem', color: '#999', marginBottom: '1rem' }}>全権管理者操作</div>
+                  <button
+                    onClick={() => setShowDeleteConfirm(true)}
+                    disabled={processing}
+                    style={{ width: '100%', padding: '1.2rem', background: 'white', color: '#ef4444', border: '2px solid #ef4444', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer', opacity: processing ? 0.7 : 1 }}
+                  >
+                    🗑 申請を削除する
+                  </button>
                 </div>
               )}
 
