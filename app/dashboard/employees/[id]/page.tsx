@@ -81,6 +81,8 @@ interface FamilyMember {
   social_insurance_end_date?: string
   tax_status?: string
   tax_end_date?: string
+  social_insurance_deletion_reason?: string
+  deletion_reason?: string
   my_number_status: string
 }
 
@@ -298,6 +300,12 @@ export default function EmployeeDetailPage() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                 <InfoItem label="姓" value={employee.last_name || '-'} fieldName="last_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="名" value={employee.first_name || '-'} fieldName="first_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="姓（ヨミガナ）" value={customData.find(d => d.field_name === 'last_name_kana')?.field_value || '-'} fieldName="last_name_kana" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="名（ヨミガナ）" value={customData.find(d => d.field_name === 'first_name_kana')?.field_value || '-'} fieldName="first_name_kana" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="ビジネスネーム（姓）" value={customData.find(d => d.field_name === 'business_last_name')?.field_value || '-'} fieldName="business_last_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="ビジネスネーム（名）" value={customData.find(d => d.field_name === 'business_first_name')?.field_value || '-'} fieldName="business_first_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="ビジネスネーム（姓）ヨミガナ" value={customData.find(d => d.field_name === 'business_last_name_kana')?.field_value || '-'} fieldName="business_last_name_kana" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="ビジネスネーム（名）ヨミガナ" value={customData.find(d => d.field_name === 'business_first_name_kana')?.field_value || '-'} fieldName="business_first_name_kana" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="メールアドレス" value={employee.email || '-'} fieldName="email" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="年齢" value={employee.age ? `${employee.age}歳` : '-'} fieldName="age" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="性別" value={employee.gender || '-'} fieldName="gender" changeLogs={changeLogs} employeeId={String(employee.id)} />
@@ -437,6 +445,12 @@ export default function EmployeeDetailPage() {
                             )}
                             {fam.tax_end_date && (
                               <span style={{ fontSize: '1.2rem', color: '#666' }}>税法脱退日: <strong>{fam.tax_end_date}</strong></span>
+                            )}
+                            {fam.social_insurance_deletion_reason && (
+                              <span style={{ fontSize: '1.2rem', color: '#666' }}>社保脱退理由: <strong>{fam.social_insurance_deletion_reason}</strong></span>
+                            )}
+                            {fam.deletion_reason && (
+                              <span style={{ fontSize: '1.2rem', color: '#666' }}>税法脱退理由: <strong>{fam.deletion_reason}</strong></span>
                             )}
                           </div>
                         </div>

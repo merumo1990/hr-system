@@ -156,7 +156,7 @@ export default function EmployeesPage() {
       const depts = [...new Set(empData.map(e => e.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'))
       setColumns(prev => prev.map(c => c.key === 'department' ? { ...c, filterable: true, filterValues: depts } : c))
 
-      if (customFields.length > 0 && empData.length > 0) {
+      if (empData.length > 0) {
         const { data: customData } = await supabase
           .from('employee_custom_data')
           .select('employee_id, field_name, field_value')
@@ -375,7 +375,8 @@ export default function EmployeesPage() {
 
   const filteredEmployees = employees
     .filter(emp => {
-      const matchSearch = emp.name.includes(searchTerm) || emp.email.includes(searchTerm) || emp.department.includes(searchTerm)
+      const bizName = `${emp.business_last_name || ''} ${emp.business_first_name || ''}`.trim()
+      const matchSearch = emp.name.includes(searchTerm) || bizName.includes(searchTerm) || emp.email.includes(searchTerm) || emp.department.includes(searchTerm)
       const matchFilters = Object.entries(activeFilters).every(([key, vals]) => vals.includes(emp[key]))
       return matchSearch && matchFilters
     })
@@ -499,12 +500,23 @@ export default function EmployeesPage() {
                   {visibleColumns.map(col => (
                     <td key={col.key} style={tdStyle}>
                       {col.key === 'name' ? (
-                        <Link href={`/dashboard/employees/${emp.id}`} style={{ display: 'flex', alignItems: 'center', gap: '1rem', textDecoration: 'none' }}>
-                          <div style={{ width: '3.2rem', height: '3.2rem', borderRadius: '50%', background: 'linear-gradient(135deg, #667eea, #764ba2)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.3rem', fontWeight: 900, flexShrink: 0 }}>
-                            {(emp.last_name || emp.name || '?').charAt(0)}
-                          </div>
-                          <span style={{ fontWeight: 700, color: '#667eea' }}>{emp[col.key]}</span>
-                        </Link>
+                        (() => {
+                          const bizLast = emp.business_last_name || ''
+                          const bizFirst = emp.business_first_name || ''
+                          const bizFullName = (bizLast || bizFirst) ? `${bizLast} ${bizFirst}`.trim() : ''
+                          const displayName = bizFullName || emp.name || ''
+                          return (
+                            <Link href={`/dashboard/employees/${emp.id}`} style={{ display: 'flex', alignItems: 'center', gap: '1rem', textDecoration: 'none' }}>
+                              <div style={{ width: '3.2rem', height: '3.2rem', borderRadius: '50%', background: 'linear-gradient(135deg, #667eea, #764ba2)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.3rem', fontWeight: 900, flexShrink: 0 }}>
+                                {(emp.last_name || emp.name || '?').charAt(0)}
+                              </div>
+                              <div>
+                                <div style={{ fontWeight: 700, color: '#667eea' }}>{displayName}</div>
+                                {bizFullName && <div style={{ fontSize: '1.1rem', color: '#aaa', marginTop: '1px' }}>{emp.name}</div>}
+                              </div>
+                            </Link>
+                          )
+                        })()
                       ) : col.key === 'status' ? (
                         (() => {
                           const s = emp.status === 'active' || emp.status === '在職' ? '在籍' : emp.status

@@ -97,47 +97,74 @@ export async function POST(
       if (Object.keys(empUpdate).length > 0) {
         await supabase.from('employees').update(empUpdate).eq('id', empId)
       }
-      const kanaRows = [
-        rd.new_last_name_kana  && { employee_id: empId, field_name: 'last_name_kana',  field_value: rd.new_last_name_kana  },
-        rd.new_first_name_kana && { employee_id: empId, field_name: 'first_name_kana', field_value: rd.new_first_name_kana },
-      ].filter(Boolean) as { employee_id: number; field_name: string; field_value: string }[]
-      if (kanaRows.length > 0) await supabase.from('employee_custom_data').upsert(kanaRows, { onConflict: 'employee_id,field_name' })
+      const customRows: { employee_id: number; field_name: string; field_value: string }[] = []
+      if (rd.new_last_name_kana)  customRows.push({ employee_id: empId, field_name: 'last_name_kana',  field_value: rd.new_last_name_kana })
+      if (rd.new_first_name_kana) customRows.push({ employee_id: empId, field_name: 'first_name_kana', field_value: rd.new_first_name_kana })
+      if (rd.name_change_reason)  customRows.push({ employee_id: empId, field_name: 'name_change_reason', field_value: rd.name_change_reason })
+      if (rd.business_name_enabled === '使用する') {
+        if (rd.business_last_name)       customRows.push({ employee_id: empId, field_name: 'business_last_name',       field_value: rd.business_last_name })
+        if (rd.business_first_name)      customRows.push({ employee_id: empId, field_name: 'business_first_name',      field_value: rd.business_first_name })
+        if (rd.business_last_name_kana)  customRows.push({ employee_id: empId, field_name: 'business_last_name_kana',  field_value: rd.business_last_name_kana })
+        if (rd.business_first_name_kana) customRows.push({ employee_id: empId, field_name: 'business_first_name_kana', field_value: rd.business_first_name_kana })
+      } else if (rd.business_name_enabled === '使用しない') {
+        customRows.push({ employee_id: empId, field_name: 'business_last_name',       field_value: '' })
+        customRows.push({ employee_id: empId, field_name: 'business_first_name',      field_value: '' })
+        customRows.push({ employee_id: empId, field_name: 'business_last_name_kana',  field_value: '' })
+        customRows.push({ employee_id: empId, field_name: 'business_first_name_kana', field_value: '' })
+      }
+      if (customRows.length > 0) await supabase.from('employee_custom_data').upsert(customRows, { onConflict: 'employee_id,field_name' })
 
     } else if (wf.type === '扶養追加') {
       const incomeRaw = rd.annual_estimated_income ? rd.annual_estimated_income.replace(/,/g, '') : ''
-      const { error: famErr } = await supabase.from('family_members').insert({
-        employee_id:                    empId,
-        relationship:                   rd.relationship                   || '',
-        last_name:                      rd.last_name                      || '',
-        first_name:                     rd.first_name                     || '',
-        last_name_kana:                 rd.last_name_kana                 || '',
-        first_name_kana:                rd.first_name_kana                || '',
-        birth_date:                     rd.birth_date                     || null,
-        gender:                         rd.gender                         || '',
-        phone:                          rd.phone                          || '',
-        occupation:                     rd.occupation                     || '',
-        residence:                      rd.residence                      || '同居',
-        social_insurance_status:        rd.social_insurance_status        || '不明',
-        social_insurance_start_date:    rd.social_insurance_start_date    || null,
-        social_insurance_reason:        rd.social_insurance_reason        || '',
-        tax_status:                     rd.tax_status                     || '扶養しない',
-        tax_start_date:                 rd.tax_start_date                 || null,
-        tax_reason:                     rd.tax_reason                     || '',
-        annual_estimated_income:        incomeRaw ? parseInt(incomeRaw, 10) : null,
-        my_number_status:               '未提出',
-      })
-      if (famErr) console.error('[扶養追加 insert error]', famErr.message)
+      if (rd.existing_family_member_id) {
+        // 既存メンバーの扶養ステータスを更新
+        const updatePayload: Record<string, string | number | null> = {}
+        if (rd.social_insurance_status) updatePayload.social_insurance_status = rd.social_insurance_status
+        if (rd.social_insurance_start_date) updatePayload.social_insurance_start_date = rd.social_insurance_start_date
+        if (rd.social_insurance_reason) updatePayload.social_insurance_reason = rd.social_insurance_reason
+        if (rd.tax_status) updatePayload.tax_status = rd.tax_status
+        if (rd.tax_start_date) updatePayload.tax_start_date = rd.tax_start_date
+        if (rd.tax_reason) updatePayload.tax_reason = rd.tax_reason
+        if (incomeRaw) updatePayload.annual_estimated_income = parseInt(incomeRaw, 10)
+        const { error: famErr } = await supabase.from('family_members').update(updatePayload).eq('id', rd.existing_family_member_id)
+        if (famErr) console.error('[扶養追加 update error]', famErr.message)
+      } else {
+        // 新規メンバーを追加
+        const { error: famErr } = await supabase.from('family_members').insert({
+          employee_id:                    empId,
+          relationship:                   rd.relationship                   || '',
+          last_name:                      rd.last_name                      || '',
+          first_name:                     rd.first_name                     || '',
+          last_name_kana:                 rd.last_name_kana                 || '',
+          first_name_kana:                rd.first_name_kana                || '',
+          birth_date:                     rd.birth_date                     || null,
+          gender:                         rd.gender                         || '',
+          phone:                          rd.phone                          || '',
+          occupation:                     rd.occupation                     || '',
+          residence:                      rd.residence                      || '同居',
+          social_insurance_status:        rd.social_insurance_status        || '不明',
+          social_insurance_start_date:    rd.social_insurance_start_date    || null,
+          social_insurance_reason:        rd.social_insurance_reason        || '',
+          tax_status:                     rd.tax_status                     || '扶養しない',
+          tax_start_date:                 rd.tax_start_date                 || null,
+          tax_reason:                     rd.tax_reason                     || '',
+          annual_estimated_income:        incomeRaw ? parseInt(incomeRaw, 10) : null,
+          my_number_status:               '未提出',
+        })
+        if (famErr) console.error('[扶養追加 insert error]', famErr.message)
+      }
 
     } else if (wf.type === '扶養削除' && rd.family_member_id) {
-      // 社会保険・税扶養を「扶養しない」に切り替え、外れた日を記録してから削除
+      // 社会保険・税扶養を「扶養しない」に切り替え、外れた日・削除理由を記録（レコードは残す）
       const endUpdate: Record<string, string | null> = {
         social_insurance_status: '扶養しない',
         tax_status: '扶養しない',
       }
       if (rd.social_insurance_end_date) endUpdate.social_insurance_end_date = rd.social_insurance_end_date
+      if (rd.social_insurance_deletion_reason) endUpdate.social_insurance_deletion_reason = rd.social_insurance_deletion_reason
       if (rd.tax_end_date) endUpdate.tax_end_date = rd.tax_end_date
+      if (rd.tax_deletion_reason) endUpdate.deletion_reason = rd.tax_deletion_reason
       await supabase.from('family_members').update(endUpdate).eq('id', rd.family_member_id)
-      await supabase.from('family_members').delete().eq('id', rd.family_member_id)
     }
 
     // データ処理完了後にステータスを承認済みに更新
