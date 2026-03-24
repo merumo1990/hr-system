@@ -146,7 +146,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
         last_name: emp.last_name || '', first_name: emp.first_name || '', email: emp.email || '',
         department: emp.department || '', department_code: emp.department_code || '',
         position: emp.position || '一般', employment_type: emp.employment_type || '正社員',
-        location: emp.location || '東京', status: (emp.status === 'active' || emp.status === '在職') ? '在籍' : (emp.status || '在籍'),
+        location: emp.location || '東京', status: emp.status || '在籍',
         join_date: emp.join_date || '', age: emp.age || '', gender: emp.gender || '',
       }
       const { data: customData } = await supabase.from('employee_custom_data').select('field_name, field_value').eq('employee_id', id)
@@ -865,7 +865,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 {isFieldActive('status') && (
                   <FieldWrapper label={getFieldLabel('status', 'ステータス')} required={getFieldRequired('status', true)}>
                     <select value={formValues.status} onChange={e => handleChange('status', e.target.value)} style={inputStyle}>
-                      {getFieldOptions('status', ['在籍', '休職', '退職', '入社前']).map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                      {getFieldOptions('status', ['在籍', '休職', '退職']).map(opt => <option key={opt} value={opt}>{opt}</option>)}
                     </select>
                   </FieldWrapper>
                 )}

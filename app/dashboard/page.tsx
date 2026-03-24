@@ -47,13 +47,12 @@ export default function DashboardPage() {
       const now = new Date()
       const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
 
-      const ACTIVE_STATUSES = ['在籍', 'active', '在職']
       const [activeRes, leaveRes, newRes, invRes, allEmpsRes, logsRes] = await Promise.all([
-        supabase.from('employees').select('id').in('status', ACTIVE_STATUSES),
+        supabase.from('employees').select('id').eq('status', '在籍'),
         supabase.from('employees').select('id').eq('status', '休職'),
-        supabase.from('employees').select('id').in('status', ACTIVE_STATUSES).gte('join_date', firstOfMonth),
+        supabase.from('employees').select('id').eq('status', '在籍').gte('join_date', firstOfMonth),
         supabase.from('employee_invitations').select('id').eq('status', 'pending'),
-        supabase.from('employees').select('department, status'),
+        supabase.from('employees').select('department').eq('status', '在籍'),
         supabase.from('employee_change_logs').select('*').order('changed_at', { ascending: false }).limit(8),
       ])
 
@@ -64,9 +63,9 @@ export default function DashboardPage() {
         invited: invRes.data?.length || 0,
       })
 
-      // 部署別集計（在籍系のみ）
+      // 部署別集計（在籍のみ）
       const deptMap: Record<string, number> = {}
-      for (const e of (allEmpsRes.data || []).filter((e: any) => ACTIVE_STATUSES.includes(e.status))) {
+      for (const e of allEmpsRes.data || []) {
         const dept = e.department || '未設定'
         deptMap[dept] = (deptMap[dept] || 0) + 1
       }
@@ -123,11 +122,11 @@ export default function DashboardPage() {
 
         {/* サマリーカード */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '2rem', marginBottom: '3rem' }}>
-          <Link href="/dashboard/employees?status=在職" style={{ textDecoration: 'none' }}>
+          <Link href="/dashboard/employees?status=在籍" style={{ textDecoration: 'none' }}>
             <div style={{ background: 'white', padding: '2.5rem', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', borderLeft: '5px solid #667eea', cursor: 'pointer', transition: 'transform 0.15s' }}>
-              <div style={{ fontSize: '1.3rem', color: '#6b7280', fontWeight: 600, marginBottom: '0.8rem' }}>👥 在職従業員数</div>
+              <div style={{ fontSize: '1.3rem', color: '#6b7280', fontWeight: 600, marginBottom: '0.8rem' }}>👥 在籍従業員数</div>
               <div style={{ fontSize: '3.6rem', fontWeight: 900, color: '#667eea' }}>{loading ? '...' : stats.active}<span style={{ fontSize: '1.6rem', fontWeight: 600, color: '#6b7280' }}>名</span></div>
-              <div style={{ fontSize: '1.2rem', color: '#9ca3af', marginTop: '0.5rem' }}>現在の在職者</div>
+              <div style={{ fontSize: '1.2rem', color: '#9ca3af', marginTop: '0.5rem' }}>現在の在籍者</div>
             </div>
           </Link>
           <Link href="/dashboard/employees?status=休職" style={{ textDecoration: 'none' }}>
