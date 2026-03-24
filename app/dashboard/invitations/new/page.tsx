@@ -236,7 +236,7 @@ export default function NewInvitationPage() {
       const selectedRole = roles.find(r => r.id === formValues.role_id)
       const isAdmin = selectedRole ? selectedRole.is_admin_role : false
 
-      // DB保存（role_idなしで挿入後、role_idをUPDATEで追加する2段階方式）
+      // DB保存（role_idをINSERTに含める）
       const invPayload: any = {
         last_name: formValues.last_name, first_name: formValues.first_name,
         email: formValues.email, department: formValues.department || '未設定',
@@ -245,20 +245,14 @@ export default function NewInvitationPage() {
         location: '', invited_by: formValues.invited_by,
         is_admin: isAdmin, token,
         expires_at: expiresAt.toISOString(), status: 'pending',
+        role_id: formValues.role_id || null,
       }
 
-      const { data: insertedInv, error: dbError } = await supabase
-        .from('employee_invitations').insert([invPayload]).select('id').single()
+      const { error: dbError } = await supabase
+        .from('employee_invitations').insert([invPayload])
       if (dbError) {
         console.error('DB挿入エラー:', dbError)
         throw new Error(`DB保存エラー: ${dbError.message}`)
-      }
-
-      // role_idを別途UPDATE（FK制約回避のため分離）
-      if (formValues.role_id && insertedInv?.id) {
-        const { error: roleUpdateErr } = await supabase
-          .from('employee_invitations').update({ role_id: formValues.role_id }).eq('id', insertedInv.id)
-        if (roleUpdateErr) console.warn('role_id保存失敗:', roleUpdateErr.message)
       }
 
       const invitationUrl = `${window.location.origin}/invite/${token}`
