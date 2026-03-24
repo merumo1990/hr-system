@@ -361,8 +361,19 @@ export default function EmployeesPage() {
 
   const handleConfirmDelete = async () => {
     if (!selectedEmployee) return
+    const eid = selectedEmployee.id
     try {
-      const { error } = await supabase.from('employees').delete().eq('id', selectedEmployee.id)
+      // 関連テーブルを先に削除（外部キー制約対策）
+      await Promise.all([
+        supabase.from('employee_change_logs').delete().eq('employee_id', eid),
+        supabase.from('employee_custom_data').delete().eq('employee_id', eid),
+        supabase.from('workflow_requests').delete().eq('employee_id', eid),
+        supabase.from('documents').delete().eq('employee_id', eid),
+        supabase.from('my_numbers').delete().eq('employee_id', eid),
+        supabase.from('family_members').delete().eq('employee_id', eid),
+        supabase.from('employee_invitations').delete().eq('email', selectedEmployee.email || ''),
+      ])
+      const { error } = await supabase.from('employees').delete().eq('id', eid)
       if (error) throw error
       alert('従業員を削除しました')
       setShowDeleteConfirm(false)
