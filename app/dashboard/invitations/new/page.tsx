@@ -374,9 +374,11 @@ export default function NewInvitationPage() {
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
-      <div style={{ width: '240px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 1rem', position: 'sticky', top: 0, height: '100vh', overflowY: 'auto', flexShrink: 0 }}>
-        <div style={{ marginBottom: '2.5rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)' }}>
-          <h2 style={{ fontSize: '1.8rem', fontWeight: 900, textAlign: 'center' }}>HR System</h2>
+      <div style={{ width: '300px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 1rem', position: 'sticky', top: 0, height: '100vh', overflowY: 'auto', flexShrink: 0 }}>
+        <div style={{ marginBottom: '2.5rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+          <img src="/ignis-logo.svg" alt="IGNIS" style={{ width: '44px', height: '55px', filter: 'drop-shadow(0 0 8px rgba(249,115,22,0.6))' }} />
+          <div style={{ fontSize: '1.8rem', fontWeight: 900, letterSpacing: '0.2em' }}>IGNIS</div>
+          <div style={{ fontSize: '0.9rem', letterSpacing: '0.4em', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>HR SYSTEM</div>
         </div>
         <p style={{ fontSize: '1.2rem', color: 'rgba(255,255,255,0.6)', marginBottom: '0.8rem', paddingLeft: '0.5rem' }}>セクション</p>
         {navSections.map(s => (
