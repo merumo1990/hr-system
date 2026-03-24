@@ -82,8 +82,8 @@ export default function RolePermissionsPage() {
       setFields(fieldRes.data || [])
       setCategories(catRes.data || [])
 
-      // 管理画面権限を初期化
-      const rawAdminPerms = roleRes.data.admin_permissions || {}
+      // 管理画面権限を初期化（admin_permissionsがnullの場合はis_admin_roleで判断、設定済みの場合は未設定キーはhidden）
+      const rawAdminPerms = roleRes.data.admin_permissions  // nullのままにする
       const initialAdminPerms: Record<string, Permission> = {}
       ADMIN_FEATURES.forEach(f => {
         initialAdminPerms[f.key] = getAdminPermission(rawAdminPerms, f.key, roleRes.data.is_admin_role) as Permission
@@ -257,7 +257,7 @@ export default function RolePermissionsPage() {
               </thead>
               <tbody>
                 {ADMIN_FEATURES.map((feature, idx) => {
-                  const current = adminPerms[feature.key] || 'edit'
+                  const current = adminPerms[feature.key] ?? 'hidden'
                   return (
                     <tr key={feature.key} style={{ borderBottom: idx < ADMIN_FEATURES.length - 1 ? '1px solid #f3f4f6' : 'none', background: idx % 2 === 0 ? 'white' : '#fafafa' }}>
                       <td style={{ padding: '1.4rem 2rem' }}>

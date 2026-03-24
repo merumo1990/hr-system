@@ -29,16 +29,22 @@ export const PERM_OPTIONS: { value: AdminPermission; label: string; icon: string
 
 /**
  * ロールのadmin_permissionsからfeatureKeyの権限を取得
- * - JSONに存在すればその値
- * - 存在しない場合: is_admin_role=trueなら 'edit'、そうでなければ 'hidden'
+ * - admin_permissions が null（未設定）→ is_admin_role=trueなら 'edit'（全権管理者等）
+ * - admin_permissions が object（明示設定済み）→ キーが存在すればその値、なければ 'hidden'
  */
 export function getAdminPermission(
-  adminPermissions: Record<string, string>,
+  adminPermissions: Record<string, string> | null | undefined,
   featureKey: string,
   isAdminRole: boolean,
 ): AdminPermission {
-  if (featureKey in adminPermissions) {
-    return adminPermissions[featureKey] as AdminPermission
+  // admin_permissionsが明示設定されている場合
+  if (adminPermissions != null) {
+    if (featureKey in adminPermissions) {
+      return adminPermissions[featureKey] as AdminPermission
+    }
+    // 設定オブジェクトはあるがこのキーは未設定 → hidden
+    return 'hidden'
   }
+  // admin_permissionsが未設定(null)の場合 → is_admin_roleで判断（後方互換・全権管理者用）
   return isAdminRole ? 'edit' : 'hidden'
 }
