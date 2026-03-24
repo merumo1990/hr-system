@@ -6,6 +6,14 @@ import { useParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import Sidebar from '@/app/components/Sidebar'
 
+// ステータス正規化: 在籍・休職・退職 の3値に統一
+const normalizeStatus = (s: string | null | undefined): string => {
+  if (!s) return '在籍'
+  if (['active', '在職', '在職中'].includes(s)) return '在籍'
+  if (['在籍', '休職', '退職'].includes(s)) return s
+  return '在籍'
+}
+
 interface Employee {
   id: number
   name: string
@@ -298,9 +306,9 @@ export default function EmployeeDetailPage() {
         {activeTab === 'info' && (
           <>
             <div ref={el => { sectionRefs.current['status'] = el }}
-              style={{ background: (employee.status === '在職' || employee.status === '在籍' || employee.status === 'active') ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : employee.status === '休職' ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : employee.status === '入社前' ? 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', color: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}>
+              style={{ background: normalizeStatus(employee.status) === '在籍' ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : normalizeStatus(employee.status) === '休職' ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', color: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }}>
               <div style={{ fontSize: '1.4rem', opacity: 0.9, marginBottom: '0.3rem' }}>現在のステータス</div>
-              <div style={{ fontSize: '2.8rem', fontWeight: 'bold' }}>{(employee.status === 'active' || employee.status === '在職') ? '在籍' : employee.status}</div>
+              <div style={{ fontSize: '2.8rem', fontWeight: 'bold' }}>{normalizeStatus(employee.status)}</div>
               <div style={{ fontSize: '1.4rem', opacity: 0.85, marginTop: '0.5rem' }}>
                 {employee.department} ／ {employee.position} ／ 入社日: {formatDate(employee.join_date, dateMode)}
               </div>
@@ -335,7 +343,7 @@ export default function EmployeeDetailPage() {
                 <InfoItem label="役職" value={employee.position || '-'} fieldName="position" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="雇用形態" value={employee.employment_type || '-'} fieldName="employment_type" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="勤務地" value={employee.location || '-'} fieldName="location" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                <InfoItem label="在籍状況" value={employee.status === 'active' || employee.status === '在職' ? '在籍' : (employee.status || '-')} fieldName="status" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="在籍状況" value={normalizeStatus(employee.status)} fieldName="status" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="入社日" value={formatDate(employee.join_date, dateMode)} fieldName="join_date" changeLogs={changeLogs} employeeId={String(employee.id)} />
               </div>
             </div>
