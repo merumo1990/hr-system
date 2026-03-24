@@ -47,12 +47,13 @@ export default function DashboardPage() {
       const now = new Date()
       const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
 
+      const ACTIVE_STATUSES = ['在籍', 'active', '在職']
       const [activeRes, leaveRes, newRes, invRes, allEmpsRes, logsRes] = await Promise.all([
-        supabase.from('employees').select('id').eq('status', '在籍'),
+        supabase.from('employees').select('id').in('status', ACTIVE_STATUSES),
         supabase.from('employees').select('id').eq('status', '休職'),
-        supabase.from('employees').select('id').eq('status', '在籍').gte('join_date', firstOfMonth),
+        supabase.from('employees').select('id').in('status', ACTIVE_STATUSES).gte('join_date', firstOfMonth),
         supabase.from('employee_invitations').select('id').eq('status', 'pending'),
-        supabase.from('employees').select('department').eq('status', '在籍'),
+        supabase.from('employees').select('department, status'),
         supabase.from('employee_change_logs').select('*').order('changed_at', { ascending: false }).limit(8),
       ])
 
@@ -63,9 +64,9 @@ export default function DashboardPage() {
         invited: invRes.data?.length || 0,
       })
 
-      // 部署別集計
+      // 部署別集計（在籍系のみ）
       const deptMap: Record<string, number> = {}
-      for (const e of allEmpsRes.data || []) {
+      for (const e of (allEmpsRes.data || []).filter((e: any) => ACTIVE_STATUSES.includes(e.status))) {
         const dept = e.department || '未設定'
         deptMap[dept] = (deptMap[dept] || 0) + 1
       }
