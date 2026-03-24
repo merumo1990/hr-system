@@ -120,7 +120,7 @@ export default function NewInvitationPage() {
     last_name: '', first_name: '', email: '',
     department: '', department_code: '',
     position: '一般', employment_type: '正社員',
-    invited_by: '管理者', is_admin: false,
+    invited_by: '管理者', is_admin: false, role_level: 'employee',
   })
 
   useEffect(() => { fetchSchema() }, [])
@@ -221,13 +221,14 @@ export default function NewInvitationPage() {
       const expiresAt = new Date()
       expiresAt.setDate(expiresAt.getDate() + 7)
 
+      const isAdmin = formValues.role_level === 'admin' || formValues.role_level === 'super_admin'
       const { error: dbError } = await supabase.from('employee_invitations').insert([{
         last_name: formValues.last_name, first_name: formValues.first_name,
         email: formValues.email, department: formValues.department || '未設定',
         department_code: formValues.department_code || '',
         position: formValues.position, employment_type: formValues.employment_type,
         location: '', invited_by: formValues.invited_by,
-        is_admin: formValues.is_admin, token,
+        is_admin: isAdmin, token,
         expires_at: expiresAt.toISOString(), status: 'pending',
       }])
       if (dbError) throw dbError
@@ -444,14 +445,23 @@ export default function NewInvitationPage() {
 
         <section id="permission" style={sectionStyle}>
           <h2 style={sectionTitleStyle}>権限設定</h2>
-          <div style={{ background: '#fef3c7', border: '2px solid #f59e0b', padding: '2rem', borderRadius: '1rem' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', cursor: 'pointer' }}>
-              <input type="checkbox" checked={formValues.is_admin} onChange={e => handleChange('is_admin', e.target.checked)} style={{ width: '24px', height: '24px', cursor: 'pointer' }} />
-              <div>
-                <div style={{ fontSize: '1.8rem', fontWeight: 'bold', color: '#92400e' }}>🔑 管理者権限を付与</div>
-                <div style={{ fontSize: '1.4rem', color: '#78350f', marginTop: '0.5rem' }}>管理者として招待します（従業員管理・招待管理が可能）</div>
-              </div>
-            </label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem' }}>
+            {[
+              { value: 'employee', icon: '👤', label: '従業員', desc: '自分の情報閲覧・申請のみ可能', color: '#10b981', bg: '#f0fdf4', border: '#6ee7b7' },
+              { value: 'admin', icon: '🔑', label: '管理者', desc: '従業員管理・招待管理が可能', color: '#667eea', bg: '#f0f0ff', border: '#a5b4fc' },
+              { value: 'super_admin', icon: '👑', label: '全権管理者', desc: 'すべての設定・権限管理が可能', color: '#f59e0b', bg: '#fffbeb', border: '#fcd34d' },
+            ].map(role => {
+              const selected = formValues.role_level === role.value
+              return (
+                <button key={role.value} type="button" onClick={() => handleChange('role_level', role.value)}
+                  style={{ padding: '2rem', borderRadius: '1.2rem', border: `2px solid ${selected ? role.color : '#e5e7eb'}`, background: selected ? role.bg : 'white', cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s', boxShadow: selected ? `0 0 0 3px ${role.border}` : 'none' }}>
+                  <div style={{ fontSize: '2.4rem', marginBottom: '0.8rem' }}>{role.icon}</div>
+                  <div style={{ fontSize: '1.7rem', fontWeight: 700, color: selected ? role.color : '#374151', marginBottom: '0.5rem' }}>{role.label}</div>
+                  <div style={{ fontSize: '1.3rem', color: '#6b7280', lineHeight: 1.5 }}>{role.desc}</div>
+                  {selected && <div style={{ marginTop: '1rem', fontSize: '1.2rem', fontWeight: 700, color: role.color }}>✓ 選択中</div>}
+                </button>
+              )
+            })}
           </div>
         </section>
 

@@ -164,7 +164,21 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     setFamilyMembers(data || [])
   }
 
-  const handleChange = (fieldName: string, value: any) => setFormValues(prev => ({ ...prev, [fieldName]: value }))
+  const handleChange = (fieldName: string, value: any) => {
+    setFormValues(prev => {
+      const updated = { ...prev, [fieldName]: value }
+      // 生年月日→年齢 自動計算
+      if (fieldName === 'birth_date' && value) {
+        const birth = new Date(value)
+        const today = new Date()
+        let age = today.getFullYear() - birth.getFullYear()
+        const m = today.getMonth() - birth.getMonth()
+        if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
+        if (age >= 0) updated['age'] = String(age)
+      }
+      return updated
+    })
+  }
 
   const handleFileChange = (field: FormField, file: File | null) => {
     if (!file) return
@@ -388,6 +402,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
 
   const renderFieldInput = (field: FormField) => {
     if (FIXED_FIELDS.includes(field.field_name)) return null
+    // 生年月日は基本情報セクションにハードコード表示するためスキップ
+    if (field.field_name === 'birth_date') return null
     const val = formValues[field.field_name] ?? ''
     const bankStatus = bankLookupStatus[field.field_name]
     const postalStatus = postalLookupStatus[field.field_name]
@@ -462,9 +478,13 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   if (showFamilyForm) {
     return (
       <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
-        <div style={{ width: '240px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 1rem', flexShrink: 0, position: 'sticky', top: 0, height: '100vh', overflowY: 'auto' }}>
-          <div style={{ marginBottom: '2.5rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)' }}>
-            <h2 style={{ fontSize: '1.8rem', fontWeight: 900, textAlign: 'center' }}>HR System</h2>
+        <div style={{ width: '300px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 1rem', flexShrink: 0, position: 'sticky', top: 0, height: '100vh', overflowY: 'auto' }}>
+          <div style={{ marginBottom: '2.5rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.8rem' }}>
+            <img src="/ignis-logo.svg" alt="IGNIS" style={{ width: '44px', height: '55px', filter: 'drop-shadow(0 0 8px rgba(249,115,22,0.6))' }} />
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 900, letterSpacing: '0.2em' }}>IGNIS</div>
+              <div style={{ fontSize: '0.9rem', letterSpacing: '0.4em', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>HR SYSTEM</div>
+            </div>
           </div>
           {['基本情報', '住所関連情報', '社会保険の扶養状況', '税法上の扶養状況', '障害者控除'].map(s => (
             <button key={s} onClick={() => document.getElementById(`fam-${s}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
@@ -711,9 +731,13 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f7fa' }}>
       {/* 左サイドバー（基本情報タブのみナビ表示） */}
-      <div style={{ width: '240px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 1rem', position: 'sticky', top: 0, height: '100vh', overflowY: 'auto', flexShrink: 0 }}>
-        <div style={{ marginBottom: '2.5rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)' }}>
-          <h2 style={{ fontSize: '1.8rem', fontWeight: 900, textAlign: 'center' }}>HR System</h2>
+      <div style={{ width: '300px', background: 'linear-gradient(180deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2rem 1rem', position: 'sticky', top: 0, height: '100vh', overflowY: 'auto', flexShrink: 0 }}>
+        <div style={{ marginBottom: '2.5rem', paddingBottom: '2rem', borderBottom: '2px solid rgba(255,255,255,0.2)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.8rem' }}>
+          <img src="/ignis-logo.svg" alt="IGNIS" style={{ width: '44px', height: '55px', filter: 'drop-shadow(0 0 8px rgba(249,115,22,0.6))' }} />
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '1.8rem', fontWeight: 900, letterSpacing: '0.2em' }}>IGNIS</div>
+            <div style={{ fontSize: '0.9rem', letterSpacing: '0.4em', color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>HR SYSTEM</div>
+          </div>
         </div>
         {activeTab === 'info' && (
           <>
@@ -781,10 +805,19 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               <FieldWrapper label="メールアドレス" required>
                 <input type="email" value={formValues.email} onChange={e => handleChange('email', e.target.value)} style={inputStyle} placeholder="yamada@example.com" />
               </FieldWrapper>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginTop: '1.5rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem', marginTop: '1.5rem' }}>
+                <FieldWrapper label="生年月日">
+                  <input type="date" value={formValues.birth_date || ''} onChange={e => handleChange('birth_date', e.target.value)} style={inputStyle} />
+                </FieldWrapper>
                 {isFieldActive('age') && (
-                  <FieldWrapper label={getFieldLabel('age', '年齢')} required={getFieldRequired('age', false)}>
-                    <input type="number" value={formValues.age || ''} onChange={e => handleChange('age', e.target.value)} style={inputStyle} min="18" max="100" />
+                  <FieldWrapper label={getFieldLabel('age', '年齢')}>
+                    <div style={{ position: 'relative' }}>
+                      <input type="number" value={formValues.age || ''}
+                        readOnly={!!formValues.birth_date}
+                        onChange={e => !formValues.birth_date && handleChange('age', e.target.value)}
+                        style={{ ...inputStyle, background: formValues.birth_date ? '#f3f4f6' : 'white', paddingRight: formValues.birth_date ? '6rem' : undefined }} min="0" max="120" />
+                      {formValues.birth_date && <span style={{ position: 'absolute', right: '1rem', top: '50%', transform: 'translateY(-50%)', fontSize: '1.1rem', color: '#10b981', fontWeight: 700 }}>自動計算</span>}
+                    </div>
                   </FieldWrapper>
                 )}
                 {isFieldActive('gender') && (

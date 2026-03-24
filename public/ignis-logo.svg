@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120">
+  <defs>
+    <linearGradient id="g-outer" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="35%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#b91c1c"/>
+    </linearGradient>
+    <linearGradient id="g-inner" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#fed7aa" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- シンプルな炎 -->
+  <path d="M50 5
+    C53 15 65 28 69 46
+    C73 62 67 82 58 93
+    C55 98 50 104 50 104
+    C50 104 45 98 42 93
+    C33 82 27 62 31 46
+    C35 28 47 15 50 5Z"
+    fill="url(#g-outer)"/>
+  <!-- 内側ハイライト -->
+  <path d="M50 28
+    C52 38 57 52 56 64
+    C55 74 52 84 50 90
+    C48 84 45 74 44 64
+    C43 52 48 38 50 28Z"
+    fill="url(#g-inner)"/>
+</svg>

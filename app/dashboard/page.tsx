@@ -48,19 +48,19 @@ export default function DashboardPage() {
       const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
 
       const [activeRes, leaveRes, newRes, invRes, allEmpsRes, logsRes] = await Promise.all([
-        supabase.from('employees').select('*', { count: 'exact', head: true }).eq('status', '在職'),
-        supabase.from('employees').select('*', { count: 'exact', head: true }).eq('status', '休職'),
-        supabase.from('employees').select('*', { count: 'exact', head: true }).eq('status', '在職').gte('join_date', firstOfMonth),
-        supabase.from('employee_invitations').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-        supabase.from('employees').select('department').eq('status', '在職'),
+        supabase.from('employees').select('id').eq('status', '在籍'),
+        supabase.from('employees').select('id').eq('status', '休職'),
+        supabase.from('employees').select('id').eq('status', '在籍').gte('join_date', firstOfMonth),
+        supabase.from('employee_invitations').select('id').eq('status', 'pending'),
+        supabase.from('employees').select('department').eq('status', '在籍'),
         supabase.from('employee_change_logs').select('*').order('changed_at', { ascending: false }).limit(8),
       ])
 
       setStats({
-        active: activeRes.count || 0,
-        leave: leaveRes.count || 0,
-        newThisMonth: newRes.count || 0,
-        invited: invRes.count || 0,
+        active: activeRes.data?.length || 0,
+        leave: leaveRes.data?.length || 0,
+        newThisMonth: newRes.data?.length || 0,
+        invited: invRes.data?.length || 0,
       })
 
       // 部署別集計

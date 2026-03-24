@@ -257,7 +257,7 @@ export default function EmployeeDashboard() {
           </h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '2rem' }}>
             <ActionCard icon="📝" title="各種申請" description="住所変更・扶養・氏名変更など" color="#667eea" onClick={() => router.push('/employee/workflow')} />
-            <ActionCard icon="📄" title="書類管理" description="契約書・書類の確認と署名" color="#3b82f6" />
+            <ActionCard icon="📄" title="書類管理" description="契約書・書類の確認と署名" color="#3b82f6" onClick={() => router.push('/employee/documents')} />
           </div>
         </div>
 

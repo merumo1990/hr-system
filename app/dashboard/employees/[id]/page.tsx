@@ -320,6 +320,7 @@ export default function EmployeeDetailPage() {
                 <InfoItem label="ビジネスネーム（姓）ヨミガナ" value={customData.find(d => d.field_name === 'business_last_name_kana')?.field_value || '-'} fieldName="business_last_name_kana" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="ビジネスネーム（名）ヨミガナ" value={customData.find(d => d.field_name === 'business_first_name_kana')?.field_value || '-'} fieldName="business_first_name_kana" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="メールアドレス" value={employee.email || '-'} fieldName="email" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="生年月日" value={customData.find(d => d.field_name === 'birth_date')?.field_value || '-'} fieldName="birth_date" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="年齢" value={employee.age ? `${employee.age}歳` : '-'} fieldName="age" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="性別" value={employee.gender || '-'} fieldName="gender" changeLogs={changeLogs} employeeId={String(employee.id)} />
               </div>

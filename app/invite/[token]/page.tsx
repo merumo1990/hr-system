@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import VideoBackground from '@/app/components/VideoBackground'
 
 interface FormField {
   id: number
@@ -13,6 +14,7 @@ interface FormField {
   required: boolean
   order_index: number
   employee_editable: boolean
+  employee_permission: string
   helper_text?: string
   category_id?: number
 }
@@ -24,11 +26,19 @@ interface FormCategory {
   order_index: number
 }
 
-const parseOptions = (options?: string): string[] => {
+const parseOptions = (options?: string | string[]): string[] => {
   if (!options) return []
-  try { return JSON.parse(options) } catch { return options.split(',').map(s => s.trim()).filter(Boolean) }
+  if (Array.isArray(options)) return options
+  try {
+    const parsed = JSON.parse(options)
+    return Array.isArray(parsed) ? parsed : options.split(',').map(s => s.trim()).filter(Boolean)
+  } catch {
+    return options.split(',').map(s => s.trim()).filter(Boolean)
+  }
 }
 
+// 招待フォームでは employees テーブルに保存するカラムのみ除外
+// age・gender は employees テーブルに insert しないので除外しない（employee_custom_data 経由で保存）
 const FIXED_FIELDS = ['last_name', 'first_name', 'name', 'email', 'department', 'department_code', 'position', 'employment_type', 'location', 'status', 'join_date']
 
 // ===== 郵便番号API =====
@@ -105,19 +115,21 @@ export default function InvitePage() {
   const router = useRouter()
   const token = params.token as string
 
+  const [step, setStep] = useState<'password' | 'form'>('password')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [invitation, setInvitation] = useState<any>(null)
   const [error, setError] = useState('')
+  const [passwordError, setPasswordError] = useState('')
   const [categories, setCategories] = useState<FormCategory[]>([])
   const [editableFields, setEditableFields] = useState<FormField[]>([])
   const [bankLookupStatus, setBankLookupStatus] = useState<Record<string, 'loading' | 'ok' | 'error'>>({})
   const [postalLookupStatus, setPostalLookupStatus] = useState<Record<string, 'loading' | 'ok' | 'error'>>({})
   const [fileObjects, setFileObjects] = useState<Record<string, File>>({})
   const [filePreviews, setFilePreviews] = useState<Record<string, string>>({})
+  const [insuranceModes, setInsuranceModes] = useState<Record<string, 'known' | 'new' | 'unknown'>>({})
   const [formData, setFormData] = useState<Record<string, any>>({
-    last_name: '', first_name: '', employee_id: '',
-    birth_date: '', phone: '', address: '',
+    last_name: '', first_name: '',
     password: '', password_confirm: '',
   })
 
@@ -127,21 +139,44 @@ export default function InvitePage() {
     try {
       const [invRes, fieldRes, catRes] = await Promise.all([
         supabase.from('employee_invitations').select('*').eq('token', token).eq('status', 'pending').single(),
-        supabase.from('form_fields').select('*').eq('is_active', true).eq('employee_editable', true).order('order_index'),
+        supabase.from('form_fields').select('*').eq('is_active', true).order('order_index'),
         supabase.from('form_categories').select('*').eq('is_active', true).order('order_index'),
       ])
       if (invRes.error || !invRes.data) { setError('招待が見つからないか、既に使用されています'); setLoading(false); return }
       if (new Date(invRes.data.expires_at) < new Date()) { setError('この招待リンクは有効期限切れです'); setLoading(false); return }
       setInvitation(invRes.data)
+      // 管理者が入力した情報をフォームに事前反映
+      setFormData(prev => ({
+        ...prev,
+        last_name: invRes.data.last_name || '',
+        first_name: invRes.data.first_name || '',
+      }))
       setCategories(catRes.data || [])
-      setEditableFields((fieldRes.data || []).filter(f => !FIXED_FIELDS.includes(f.field_name)))
+      // 招待フォーム設定で「入力可能（edit）」に設定されたフィールドのみ表示
+      setEditableFields((fieldRes.data || []).filter(f =>
+        f.employee_permission === 'edit' && !FIXED_FIELDS.includes(f.field_name)
+      ))
     } catch (e) {
       console.error('取得エラー:', e)
       setError('招待情報の取得に失敗しました')
     } finally { setLoading(false) }
   }
 
-  const handleChange = (name: string, value: any) => setFormData(p => ({ ...p, [name]: value }))
+  const handleChange = (name: string, value: any) => {
+    setFormData(p => {
+      const updated = { ...p, [name]: value }
+      // 生年月日→年齢 自動計算
+      if (name === 'birth_date' && value) {
+        const birth = new Date(value)
+        const today = new Date()
+        let age = today.getFullYear() - birth.getFullYear()
+        const m = today.getMonth() - birth.getMonth()
+        if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
+        if (age >= 0) updated['age'] = String(age)
+      }
+      return updated
+    })
+  }
 
   // ===== ファイルアップロード =====
   const handleFileChange = (field: FormField, file: File | null) => {
@@ -224,24 +259,25 @@ export default function InvitePage() {
       setSubmitting(true)
       const { data: authData, error: authError } = await supabase.auth.signUp({ email: invitation.email, password: formData.password })
       if (authError) throw authError
+      const lastName = formData.last_name || invitation.last_name || ''
+      const firstName = formData.first_name || invitation.first_name || ''
+      // employees テーブルには固定カラムのみ保存（age・gender も employees に保存）
       const { data: newEmp, error: empError } = await supabase.from('employees').insert([{
-        name: `${invitation.last_name || formData.last_name} ${invitation.first_name || formData.first_name}`,
-        last_name: invitation.last_name || formData.last_name,
-        first_name: invitation.first_name || formData.first_name,
-        employee_id: formData.employee_id || '',
+        name: `${lastName} ${firstName}`,
+        last_name: lastName,
+        first_name: firstName,
         email: invitation.email,
-        birth_date: formData.birth_date || null,
-        phone: formData.phone || '',
-        address: formData.address || '',
-        department: invitation.department,
-        department_code: invitation.department_code,
-        position: invitation.position,
-        employment_type: invitation.employment_type,
+        department: invitation.department || '未設定',
+        department_code: invitation.department_code || '',
+        position: invitation.position || '',
+        employment_type: invitation.employment_type || '',
         location: invitation.location || '',
-        hire_date: new Date().toISOString().split('T')[0],
+        join_date: new Date().toISOString().split('T')[0],
         status: 'active',
         auth_user_id: authData.user?.id,
         is_admin: invitation.is_admin || false,
+        age: formData.age ? parseInt(formData.age) : null,
+        gender: formData.gender || null,
       }]).select('id').single()
       if (empError) throw empError
 
@@ -252,9 +288,16 @@ export default function InvitePage() {
         if (url) formData[f.field_name] = url
       }
 
+      // editableFields の値を employee_custom_data に保存
       const customRows = editableFields
+        .filter(f => !['age', 'gender'].includes(f.field_name)) // age・gender は employees テーブルに保存済み
         .filter(f => formData[f.field_name] !== undefined && formData[f.field_name] !== '')
         .map(f => ({ employee_id: newEmp.id, field_name: f.field_name, field_value: String(formData[f.field_name]) }))
+
+      // birth_date は editableFields に含まれていない場合も保存
+      if (formData.birth_date && !customRows.find(r => r.field_name === 'birth_date')) {
+        customRows.push({ employee_id: newEmp.id, field_name: 'birth_date', field_value: String(formData.birth_date) })
+      }
       if (customRows.length > 0) await supabase.from('employee_custom_data').insert(customRows)
       await supabase.from('employee_invitations').update({ status: 'accepted', accepted_at: new Date().toISOString() }).eq('id', invitation.id)
       alert('登録が完了しました！ログインページに移動します。')
@@ -265,12 +308,73 @@ export default function InvitePage() {
     } finally { setSubmitting(false) }
   }
 
+  // 雇用保険番号フィールドかどうかを判定
+  const isInsuranceNumberField = (field: FormField) => {
+    const n = field.field_name.toLowerCase()
+    const l = field.field_label
+    return (n.includes('employment_insurance') || n.includes('hoken') || l.includes('雇用保険')) &&
+      (n.includes('number') || n.includes('num') || n.includes('no') || l.includes('番号'))
+  }
+
   const renderInput = (field: FormField) => {
     const val = formData[field.field_name] ?? ''
     const bankStatus = bankLookupStatus[field.field_name]
     const postalStatus = postalLookupStatus[field.field_name]
     const preview = filePreviews[field.field_name]
     const fileObj = fileObjects[field.field_name]
+
+    // 年齢フィールド: 生年月日があれば自動計算・読み取り専用
+    if (field.field_name === 'age') {
+      const hasBirthDate = !!formData['birth_date']
+      return (
+        <div style={{ position: 'relative' }}>
+          <input type="number" value={val}
+            readOnly={hasBirthDate}
+            onChange={e => !hasBirthDate && handleChange(field.field_name, e.target.value)}
+            style={{ ...inputStyle, background: hasBirthDate ? '#f3f4f6' : 'white', paddingRight: hasBirthDate ? '6rem' : undefined }} />
+          {hasBirthDate && <span style={{ position: 'absolute', right: '1rem', top: '50%', transform: 'translateY(-50%)', fontSize: '1.1rem', color: '#10b981', fontWeight: 700 }}>自動計算</span>}
+        </div>
+      )
+    }
+
+    // 雇用保険番号フィールド専用UI
+    if (isInsuranceNumberField(field)) {
+      const mode = insuranceModes[field.field_name] || 'known'
+      const setMode = (m: 'known' | 'new' | 'unknown') => {
+        setInsuranceModes(prev => ({ ...prev, [field.field_name]: m }))
+        if (m === 'new' || m === 'unknown') {
+          handleChange(field.field_name, '0000-000000-0')
+        } else {
+          handleChange(field.field_name, '')
+        }
+      }
+      return (
+        <div>
+          <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.2rem' }}>
+            {[
+              { value: 'known' as const, label: '番号がわかる', icon: '✅' },
+              { value: 'new' as const, label: '新規加入', icon: '🆕' },
+              { value: 'unknown' as const, label: 'わからない', icon: '❓' },
+            ].map(opt => (
+              <button key={opt.value} type="button" onClick={() => setMode(opt.value)}
+                style={{ flex: 1, padding: '0.8rem 0.5rem', borderRadius: '0.8rem', border: `2px solid ${mode === opt.value ? '#667eea' : '#e5e7eb'}`, background: mode === opt.value ? '#f0f0ff' : 'white', color: mode === opt.value ? '#667eea' : '#6b7280', fontSize: '1.3rem', fontWeight: mode === opt.value ? 700 : 400, cursor: 'pointer' }}>
+                {opt.icon} {opt.label}
+              </button>
+            ))}
+          </div>
+          {(mode === 'new' || mode === 'unknown') ? (
+            <div style={{ background: '#fef3c7', border: '1px solid #f59e0b', borderRadius: '0.8rem', padding: '1.2rem 1.5rem', fontSize: '1.4rem', color: '#92400e' }}>
+              ⚠️ {mode === 'new' ? '新規加入のため、' : '番号が不明のため、'}暫定で <strong>0000-000000-0</strong> を登録します。判明次第、管理者へお知らせください。
+              <div style={{ marginTop: '0.6rem', ...inputStyle, background: '#fde68a', color: '#92400e', fontWeight: 700, textAlign: 'center', borderColor: '#f59e0b', padding: '0.8rem' }}>
+                0000-000000-0
+              </div>
+            </div>
+          ) : (
+            <input type="text" value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle} placeholder={field.helper_text || '例）1234-567890-9'} />
+          )}
+        </div>
+      )
+    }
 
     switch (field.field_type) {
       case 'file':
@@ -350,30 +454,117 @@ export default function InvitePage() {
     }
   }
 
-    const fieldsByCategory = categories
+    const handlePasswordNext = (e: React.FormEvent) => {
+    e.preventDefault()
+    setPasswordError('')
+    if (!formData.password || formData.password.length < 8) {
+      setPasswordError('パスワードは8文字以上で設定してください')
+      return
+    }
+    if (formData.password !== formData.password_confirm) {
+      setPasswordError('パスワードが一致しません')
+      return
+    }
+    setStep('form')
+  }
+
+  const fieldsByCategory = categories
     .map(cat => ({ cat, fields: editableFields.filter(f => f.category_id === cat.id).sort((a, b) => a.order_index - b.order_index) }))
     .filter(g => g.fields.length > 0)
   const uncategorizedFields = editableFields.filter(f => !f.category_id)
 
-  if (loading) return <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center' }}><div style={{ fontSize: '2rem', color: '#666' }}>読み込み中...</div></div>
+  if (loading) return (
+    <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', background: '#0f0c29' }}>
+      <div style={{ fontSize: '2rem', color: 'rgba(255,255,255,0.6)' }}>⏳ 読み込み中...</div>
+    </div>
+  )
   if (error) return (
-    <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', background: '#f5f7fa' }}>
-      <div style={{ background: 'white', padding: '3rem', borderRadius: '2rem', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', maxWidth: '500px', textAlign: 'center' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', background: '#0f0c29' }}>
+      <div style={{ background: 'rgba(10,8,30,0.7)', backdropFilter: 'blur(20px)', padding: '4rem', borderRadius: '2rem', border: '1px solid rgba(255,255,255,0.12)', maxWidth: '500px', textAlign: 'center' }}>
         <div style={{ fontSize: '5rem', marginBottom: '2rem' }}>❌</div>
-        <h1 style={{ fontSize: '2.4rem', fontWeight: 'bold', marginBottom: '1rem' }}>エラー</h1>
-        <p style={{ fontSize: '1.6rem', color: '#666' }}>{error}</p>
+        <h1 style={{ fontSize: '2.4rem', fontWeight: 'bold', color: 'white', marginBottom: '1rem' }}>エラー</h1>
+        <p style={{ fontSize: '1.6rem', color: 'rgba(255,255,255,0.5)' }}>{error}</p>
       </div>
     </div>
   )
 
+  // ===== Step 1: パスワード設定（ログインと同じダークUI） =====
+  if (step === 'password') {
+    return (
+      <div style={{
+        display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center',
+        position: 'relative', overflow: 'hidden', background: '#0f0c29',
+      }}>
+        <VideoBackground overlayOpacity={0.45} />
+        <div style={{
+          position: 'relative', zIndex: 10, width: '92%', maxWidth: '780px',
+          background: 'rgba(10,8,30,0.55)', backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)',
+          borderRadius: '2.8rem', border: '1px solid rgba(255,255,255,0.13)',
+          boxShadow: '0 40px 100px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.1)',
+          overflow: 'hidden',
+        }}>
+          <div style={{ padding: '5rem 6rem 3.5rem', textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+            <div style={{ fontSize: '3rem', fontWeight: 900, letterSpacing: '0.22em', color: 'white', textShadow: '0 0 30px rgba(249,115,22,0.4)' }}>IGNIS</div>
+            <div style={{ fontSize: '1.15rem', letterSpacing: '0.4em', color: 'rgba(255,255,255,0.45)', fontWeight: 600, marginTop: '0.3rem' }}>HR SYSTEM</div>
+            <p style={{ fontSize: '1.7rem', fontWeight: 700, color: 'white', marginTop: '2rem' }}>ようこそ！パスワードを設定してください</p>
+            <p style={{ fontSize: '1.3rem', color: 'rgba(255,255,255,0.4)', marginTop: '0.6rem' }}>{invitation?.email}</p>
+          </div>
+          <div style={{ padding: '4rem 6rem 5rem' }}>
+            <form onSubmit={handlePasswordNext}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                <div>
+                  <label style={darkLabelStyle}>パスワード</label>
+                  <input type="password" value={formData.password}
+                    onChange={e => handleChange('password', e.target.value)}
+                    placeholder="8文字以上" required style={darkInputStyle} />
+                </div>
+                <div>
+                  <label style={darkLabelStyle}>パスワード（確認）</label>
+                  <input type="password" value={formData.password_confirm}
+                    onChange={e => handleChange('password_confirm', e.target.value)}
+                    placeholder="もう一度入力してください" required style={darkInputStyle} />
+                </div>
+                {passwordError && (
+                  <div style={{ background: 'rgba(239,68,68,0.13)', border: '1px solid rgba(239,68,68,0.4)', color: '#fca5a5', padding: '1.3rem 1.6rem', borderRadius: '1.1rem', fontSize: '1.4rem', textAlign: 'center' }}>
+                    ⚠️ {passwordError}
+                  </div>
+                )}
+                <button type="submit" style={{
+                  width: '100%', padding: '1.9rem',
+                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  color: 'white', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '1.4rem',
+                  fontSize: '1.8rem', fontWeight: 'bold', cursor: 'pointer',
+                  boxShadow: '0 10px 35px rgba(102,126,234,0.45)', letterSpacing: '0.05em',
+                }}>
+                  次へ →
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ===== Step 2: 登録フォーム（通常の管理画面スタイル・全幅） =====
   return (
     <div style={{ minHeight: '100vh', background: '#f5f7fa', padding: '2rem' }}>
-      <div style={{ maxWidth: '700px', margin: '0 auto' }}>
-        <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2.5rem', borderRadius: '2rem', marginBottom: '2rem', textAlign: 'center' }}>
-          <h1 style={{ fontSize: '2.8rem', fontWeight: 900, margin: 0 }}>🎉 従業員登録</h1>
-          <p style={{ fontSize: '1.5rem', marginTop: '0.8rem', opacity: 0.85 }}>以下のフォームに入力して登録を完了してください</p>
+      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+        {/* ヘッダー */}
+        <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '2.5rem 3rem', borderRadius: '2rem', marginBottom: '2rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: '1.2rem', letterSpacing: '0.3em', opacity: 0.7, fontWeight: 600 }}>IGNIS HR SYSTEM</div>
+            <h1 style={{ fontSize: '2.6rem', fontWeight: 900, margin: '0.4rem 0 0' }}>従業員登録</h1>
+          </div>
+          <div style={{ textAlign: 'right', fontSize: '1.4rem', opacity: 0.85 }}>
+            <div>{invitation.email}</div>
+            <button onClick={() => setStep('password')} style={{ marginTop: '0.5rem', background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.4)', color: 'white', borderRadius: '0.6rem', padding: '0.4rem 1rem', fontSize: '1.2rem', cursor: 'pointer' }}>
+              ← パスワード変更
+            </button>
+          </div>
         </div>
 
+        {/* 登録予定情報 */}
         <div style={{ background: 'white', borderLeft: '4px solid #667eea', padding: '2rem', borderRadius: '1rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
           <h3 style={{ fontSize: '1.8rem', fontWeight: 'bold', marginBottom: '1.5rem', color: '#667eea' }}>📋 登録予定情報</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
@@ -385,56 +576,60 @@ export default function InvitePage() {
           </div>
         </div>
 
-        <div style={sectionStyle}>
-          <h2 style={sectionTitleStyle}>👤 基本情報</h2>
-          <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '1.5rem' }}>
-            <div style={{ flex: 1 }}><FieldWrapper label="姓" required><input type="text" value={formData.last_name} onChange={e => handleChange('last_name', e.target.value)} placeholder="山田" style={inputStyle} /></FieldWrapper></div>
-            <div style={{ flex: 1 }}><FieldWrapper label="名" required><input type="text" value={formData.first_name} onChange={e => handleChange('first_name', e.target.value)} placeholder="太郎" style={inputStyle} /></FieldWrapper></div>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-            <FieldWrapper label="社員番号"><input type="text" value={formData.employee_id} onChange={e => handleChange('employee_id', e.target.value)} placeholder="EMP001" style={inputStyle} /></FieldWrapper>
-            <FieldWrapper label="生年月日"><input type="date" value={formData.birth_date} onChange={e => handleChange('birth_date', e.target.value)} style={inputStyle} /></FieldWrapper>
-          </div>
-          <FieldWrapper label="電話番号"><input type="tel" value={formData.phone} onChange={e => handleChange('phone', e.target.value)} placeholder="090-1234-5678" style={inputStyle} /></FieldWrapper>
-          <div style={{ marginTop: '1.5rem' }}>
-            <FieldWrapper label="住所"><textarea value={formData.address} onChange={e => handleChange('address', e.target.value)} placeholder="東京都渋谷区..." style={{ ...inputStyle, minHeight: '80px', resize: 'vertical' }} /></FieldWrapper>
-          </div>
-        </div>
-
-        {fieldsByCategory.map(({ cat, fields }) => (
-          <div key={cat.id} style={sectionStyle}>
-            <h2 style={sectionTitleStyle}>{cat.category_label}</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              {fields.map(field => (
-                <FieldWrapper key={field.id} label={field.field_label} required={field.required} helperText={field.helper_text}>
-                  {renderInput(field)}
-                </FieldWrapper>
-              ))}
-            </div>
-          </div>
-        ))}
-
-        {uncategorizedFields.length > 0 && (
+        {/* form_fields のカテゴリをそのまま使用。最初の基本情報カテゴリには姓・名を先頭に統合 */}
+        {fieldsByCategory.length === 0 && (
           <div style={sectionStyle}>
-            <h2 style={sectionTitleStyle}>📝 追加情報</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              {uncategorizedFields.map(field => (
-                <FieldWrapper key={field.id} label={field.field_label} required={field.required} helperText={field.helper_text}>
-                  {renderInput(field)}
-                </FieldWrapper>
-              ))}
+            <h2 style={sectionTitleStyle}>👤 基本情報</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+              <FieldWrapper label="姓" required><input type="text" value={formData.last_name} onChange={e => handleChange('last_name', e.target.value)} placeholder="山田" style={inputStyle} /></FieldWrapper>
+              <FieldWrapper label="名" required><input type="text" value={formData.first_name} onChange={e => handleChange('first_name', e.target.value)} placeholder="太郎" style={inputStyle} /></FieldWrapper>
             </div>
           </div>
         )}
 
-        <div style={{ ...sectionStyle, background: '#fffbeb', border: '2px solid #fde68a' }}>
-          <h2 style={{ ...sectionTitleStyle, color: '#92400e' }}>🔒 パスワード設定</h2>
-          <p style={{ fontSize: '1.4rem', color: '#78350f', marginBottom: '1.5rem' }}>ログイン用のパスワードを設定してください（8文字以上）</p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            <FieldWrapper label="パスワード" required><input type="password" value={formData.password} onChange={e => handleChange('password', e.target.value)} placeholder="8文字以上" style={inputStyle} /></FieldWrapper>
-            <FieldWrapper label="パスワード（確認）" required><input type="password" value={formData.password_confirm} onChange={e => handleChange('password_confirm', e.target.value)} placeholder="もう一度入力してください" style={inputStyle} /></FieldWrapper>
+        {fieldsByCategory.map(({ cat, fields }, idx) => {
+          // 「基本情報」カテゴリ（名前に「基本」を含む、またはorder最小）に姓・名を先頭統合
+          const isBasicCat = cat.category_label.includes('基本') || cat.category_name === 'basic_info' || idx === 0
+          return (
+            <div key={cat.id} style={sectionStyle}>
+              <h2 style={sectionTitleStyle}>{cat.category_label}</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                {isBasicCat && (
+                  <>
+                    <FieldWrapper label="姓" required>
+                      <input type="text" value={formData.last_name} onChange={e => handleChange('last_name', e.target.value)} placeholder="山田" style={inputStyle} />
+                    </FieldWrapper>
+                    <FieldWrapper label="名" required>
+                      <input type="text" value={formData.first_name} onChange={e => handleChange('first_name', e.target.value)} placeholder="太郎" style={inputStyle} />
+                    </FieldWrapper>
+                  </>
+                )}
+                {fields.map(field => (
+                  <div key={field.id} style={field.field_type === 'textarea' || field.field_type === 'file' ? { gridColumn: '1 / -1' } : {}}>
+                    <FieldWrapper label={field.field_label} required={field.required} helperText={field.helper_text}>
+                      {renderInput(field)}
+                    </FieldWrapper>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+
+        {uncategorizedFields.length > 0 && (
+          <div style={sectionStyle}>
+            <h2 style={sectionTitleStyle}>📝 追加情報</h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.5rem' }}>
+              {uncategorizedFields.map(field => (
+                <div key={field.id} style={field.field_type === 'textarea' || field.field_type === 'file' ? { gridColumn: '1 / -1' } : {}}>
+                  <FieldWrapper label={field.field_label} required={field.required} helperText={field.helper_text}>
+                    {renderInput(field)}
+                  </FieldWrapper>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <button onClick={handleSubmit} disabled={submitting} style={{ width: '100%', padding: '1.8rem', background: submitting ? '#9ca3af' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '1.5rem', fontSize: '1.8rem', fontWeight: 'bold', cursor: submitting ? 'not-allowed' : 'pointer', boxShadow: '0 4px 15px rgba(16,185,129,0.4)', marginBottom: '3rem' }}>
           {submitting ? '登録中...' : '✅ 登録を完了する'}
@@ -473,3 +668,5 @@ const badgeStyle = (color: string): React.CSSProperties => ({
 const sectionStyle: React.CSSProperties = { background: 'white', padding: '2.5rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }
 const sectionTitleStyle: React.CSSProperties = { fontSize: '2rem', fontWeight: 'bold', color: '#333', marginBottom: '2rem', paddingBottom: '1rem', borderBottom: '2px solid #e5e7eb' }
 const inputStyle: React.CSSProperties = { width: '100%', padding: '1.2rem 1.5rem', fontSize: '1.6rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }
+const darkLabelStyle: React.CSSProperties = { display: 'block', fontSize: '1.45rem', fontWeight: 600, color: 'rgba(255,255,255,0.65)', marginBottom: '0.8rem', letterSpacing: '0.05em' }
+const darkInputStyle: React.CSSProperties = { width: '100%', padding: '1.6rem 1.8rem', fontSize: '1.7rem', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '1.1rem', outline: 'none', color: 'white', transition: 'border-color 0.3s', boxSizing: 'border-box' }
