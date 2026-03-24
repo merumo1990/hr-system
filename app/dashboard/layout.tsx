@@ -57,7 +57,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         return
       }
 
-      const adminPermissions: Record<string, string> = role?.admin_permissions || {}
+      // admin_permissionsはnullのままgetAdminPermissionに渡す（nullと{}で挙動が変わる）
+      const adminPermissions = role?.admin_permissions ?? null
       const isAdminRole = hasAdminRole
 
       const getPermission = (key: string): AdminPermission =>
