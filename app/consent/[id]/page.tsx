@@ -3,11 +3,15 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import { prepareHtmlForPrint } from '@/app/lib/documentUtils'
+import { supabase } from '@/lib/supabase'
+
+const SUPABASE_URL = 'https://hkqdymdvkfxhchvkslyo.supabase.co'
 
 type Doc = {
   id: number
   title: string
   content: string | null
+  file_path: string | null
   status: string
   employee_name: string | null
   agreed_at: string | null
@@ -114,6 +118,21 @@ export default function ConsentPage() {
   const [submitting, setSubmitting] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [homeUrl, setHomeUrl] = useState('/employee/dashboard')
+
+  useEffect(() => {
+    // 認証状態を確認して戻り先URLを決定
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session?.user) {
+        const { data: emp } = await supabase
+          .from('employees')
+          .select('is_admin')
+          .eq('auth_user_id', session.user.id)
+          .single()
+        if (emp?.is_admin) setHomeUrl('/dashboard')
+      }
+    })
+  }, [])
 
   useEffect(() => {
     fetch(`/api/consent?id=${id}`)
@@ -153,14 +172,26 @@ export default function ConsentPage() {
   }
 
   async function handleDownloadPdf() {
-    if (!doc?.content) return
+    if (!doc) return
     setDownloading(true)
-    const currentAgreedAt = agreedAt || doc.agreed_at || null
-    const currentRequestedAt = doc.requested_at || null
-    const stampHtml = buildStampHtml(currentAgreedAt, currentRequestedAt)
-    const processedContent = prepareHtmlForPrint(doc.content)
-    const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES}</style></head><body>${processedContent}${stampHtml}</body></html>`
     try {
+      // アップロードPDFの場合: Storageから直接ダウンロード
+      if (doc.file_path) {
+        const url = `${SUPABASE_URL}/storage/v1/object/public/documents/${doc.file_path}`
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `${doc.title}.pdf`
+        a.target = '_blank'
+        a.click()
+        return
+      }
+      // HTMLテンプレートの場合: Puppeteerで生成
+      if (!doc.content) return
+      const currentAgreedAt = agreedAt || doc.agreed_at || null
+      const currentRequestedAt = doc.requested_at || null
+      const stampHtml = buildStampHtml(currentAgreedAt, currentRequestedAt)
+      const processedContent = prepareHtmlForPrint(doc.content)
+      const fullHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${PDF_STYLES}</style></head><body>${processedContent}${stampHtml}</body></html>`
       const res = await fetch('/api/pdf/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -247,8 +278,38 @@ export default function ConsentPage() {
         )}
       </div>
 
-      {/* 書類内容 */}
-      {doc.content && (
+      {/* 書類内容: アップロードPDF */}
+      {doc.file_path && (
+        <div style={{ background: '#e5e7eb', padding: '2rem' }}>
+          <div style={{ position: 'relative', borderRadius: '0.5rem', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
+            <iframe
+              src={`${SUPABASE_URL}/storage/v1/object/public/documents/${doc.file_path}`}
+              style={{
+                width: '100%',
+                height: '80vh',
+                border: 'none',
+                display: 'block',
+              }}
+              title={doc.title}
+            />
+            {/* スタンプはiframe上に重ねる。PDFビューワーのツールバー（約40px）を避けて配置 */}
+            {agreed && (
+              <div style={{
+                position: 'absolute',
+                top: '3.5rem',
+                right: '1rem',
+                zIndex: 10,
+                pointerEvents: 'none',
+              }}>
+                <ConsentStamp agreedAt={stampAgreedAt} requestedAt={doc.requested_at} />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 書類内容: HTMLテンプレート */}
+      {doc.content && !doc.file_path && (
         <div style={{ background: '#e5e7eb', padding: '2rem' }}>
           <div style={{
             background: 'white',
@@ -322,7 +383,7 @@ export default function ConsentPage() {
                 {downloading ? '生成中...' : '📥 合意済み書類をダウンロード'}
               </button>
               <a
-                href="/dashboard"
+                href={homeUrl}
                 style={{
                   padding: '1.2rem 3rem',
                   background: 'white',

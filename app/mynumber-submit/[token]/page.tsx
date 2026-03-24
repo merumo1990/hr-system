@@ -130,6 +130,23 @@ export default function MyNumberSubmitPage({ params }: { params: Promise<{ token
           マイナンバーの提出ありがとうございました。<br />
           内容を確認次第、担当者よりご連絡いたします。
         </p>
+        <div style={{ textAlign: 'center', marginTop: '2rem' }}>
+          <a
+            href="/employee/dashboard"
+            style={{
+              display: 'inline-block',
+              padding: '1.2rem 3rem',
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              color: 'white',
+              borderRadius: '1.2rem',
+              fontSize: '1.5rem',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            🏠 ポータルへ戻る
+          </a>
+        </div>
       </div>
     </div>
   )

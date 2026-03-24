@@ -38,6 +38,33 @@ interface FormCategory {
   order_index: number
 }
 
+// employeesテーブルに直接保存されているフィールド名と、そのキーのマッピング
+const FIXED_FIELD_MAP: Record<string, string> = {
+  last_name: 'last_name',
+  first_name: 'first_name',
+  name: 'name',
+  email: 'email',
+  department: 'department',
+  department_code: 'department_code',
+  position: 'position',
+  employment_type: 'employment_type',
+  location: 'location',
+  status: 'status',
+  join_date: 'hire_date',  // DBカラム名の差異を吸収
+  age: 'age',
+  gender: 'gender',
+  phone: 'phone',
+  address: 'address',
+  birth_date: 'birth_date',
+  employee_id: 'employee_id',
+  last_name_kana: 'last_name_kana',
+  first_name_kana: 'first_name_kana',
+  business_last_name: 'business_last_name',
+  business_first_name: 'business_first_name',
+  business_last_name_kana: 'business_last_name_kana',
+  business_first_name_kana: 'business_first_name_kana',
+}
+
 export default function EmployeeDashboard() {
   const router = useRouter()
   const [employee, setEmployee] = useState<Employee | null>(null)
@@ -89,10 +116,10 @@ export default function EmployeeDashboard() {
         if (rolePerms && rolePerms.length > 0) {
           const rolePermMap: Record<number, string> = {}
           rolePerms.forEach(p => { rolePermMap[p.field_id] = p.permission })
-          // ロール権限で上書き、未設定のフィールドはhidden扱い
+          // ロール権限で上書き。ロールに未設定のフィールドはform_fieldsのグローバル設定にフォールバック
           resolvedFields = resolvedFields.map(f => ({
             ...f,
-            employee_permission: rolePermMap[f.id] || 'hidden',
+            employee_permission: f.id in rolePermMap ? rolePermMap[f.id] : f.employee_permission,
           }))
         }
       }
@@ -170,7 +197,10 @@ export default function EmployeeDashboard() {
     .filter(({ fields }) => fields.length > 0)
 
   const isEditing = (catId: number) => editingCategory === catId
-  const hasCatEditable = (catId: number) => fields.some(f => f.category_id === catId && f.employee_permission === 'edit')
+  // 編集可能かつ固定フィールドでないフィールドが存在するカテゴリのみ編集ボタンを表示
+  const hasCatEditable = (catId: number) => fields.some(
+    f => f.category_id === catId && f.employee_permission === 'edit' && !FIXED_FIELD_MAP[f.field_name]
+  )
 
   return (
     <div style={{ minHeight: '100vh', background: '#f5f7fa' }}>
@@ -255,14 +285,20 @@ export default function EmployeeDashboard() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
                 {catFields.map(field => {
-                  const value = isEditing(cat.id) ? (editValues[field.field_name] ?? '') : (customData[field.field_name] ?? '')
-                  const canEdit = field.employee_permission === 'edit' && isEditing(cat.id)
+                  // 固定フィールドはemployeesテーブルから、それ以外はcustomDataから値を取得
+                  const empKey = FIXED_FIELD_MAP[field.field_name]
+                  const storedValue = empKey
+                    ? String((employee as any)[empKey] ?? '')
+                    : (customData[field.field_name] ?? '')
+                  const value = isEditing(cat.id) ? (editValues[field.field_name] ?? storedValue) : storedValue
+                  // 固定フィールドは従業員ポータルからの直接編集不可（申請経由で変更）
+                  const canEdit = field.employee_permission === 'edit' && isEditing(cat.id) && !empKey
 
                   return (
                     <div key={field.id}>
                       <div style={{ fontSize: '1.3rem', fontWeight: 600, color: '#666', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         {field.field_label}
-                        {field.employee_permission === 'view' && (
+                        {(field.employee_permission === 'view' || (field.employee_permission === 'edit' && empKey)) && (
                           <span style={{ fontSize: '1.1rem', color: '#9ca3af', fontWeight: 400 }}>（閲覧のみ）</span>
                         )}
                       </div>

@@ -14,7 +14,14 @@
       "Bash(find /c/Users/PL2001A0784/Desktop/hr-system-final/.claude/worktrees/hardcore-hawking -type f \\\\\\(-name *.sql -o -name schema* -o -name *migration* \\\\\\))",
       "Bash(find /c/Users/PL2001A0784/Desktop/hr-system-final -path */.claude/* -prune -o -type f -name *.sql -print)",
       "Bash(ls \"C:\\\\Users\\\\PL2001A0784\\\\Desktop\\\\hr-system-final\\\\.claude\\\\worktrees\\\\hardcore-hawking\\\\docs\\\\sql\"\" 2>/dev/null || echo \"no sql dir \")",
-      "Bash(grep -r \"table\\\\|Column\\\\|interface\" /c/Users/PL2001A0784/Desktop/hr-system-final/.claude/worktrees/hardcore-hawking/app/dashboard/employees/[id]/edit/page.tsx)"
+      "Bash(grep -r \"table\\\\|Column\\\\|interface\" /c/Users/PL2001A0784/Desktop/hr-system-final/.claude/worktrees/hardcore-hawking/app/dashboard/employees/[id]/edit/page.tsx)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill //F //PID 33988)",
+      "Bash(git add:*)",
+      "Bash(git commit -m \"chore: rimrafでキャッシュクリア起動スクリプト追加:*)",
+      "Bash(git push:*)",
+      "Bash(xargs grep:*)",
+      "Bash(tail -3 grep -n \"^}\" \"C:\\\\Users\\\\PL2001A0784\\\\Desktop\\\\hr-system-final\\\\.claude\\\\worktrees\\\\inspiring-easley\\\\app\\\\reset-password\\\\page.tsx\")"
     ]
   }
 }
