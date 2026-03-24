@@ -234,17 +234,33 @@ export default function NewInvitationPage() {
       expiresAt.setDate(expiresAt.getDate() + 7)
 
       const selectedRole = roles.find(r => r.id === formValues.role_id)
-      const isAdmin = selectedRole ? selectedRole.is_admin_role : (formValues.role_level === 'admin' || formValues.role_level === 'super_admin')
-      const { error: dbError } = await supabase.from('employee_invitations').insert([{
+      const isAdmin = selectedRole ? selectedRole.is_admin_role : false
+
+      // DB保存（role_idなしでまず試み、失敗時はrole_idを除いて再試行）
+      let dbError: any = null
+      const invPayload: any = {
         last_name: formValues.last_name, first_name: formValues.first_name,
         email: formValues.email, department: formValues.department || '未設定',
         department_code: formValues.department_code || '',
         position: formValues.position, employment_type: formValues.employment_type,
         location: '', invited_by: formValues.invited_by,
-        is_admin: isAdmin, role_id: formValues.role_id || null, token,
+        is_admin: isAdmin, token,
         expires_at: expiresAt.toISOString(), status: 'pending',
-      }])
-      if (dbError) throw dbError
+      }
+      if (formValues.role_id) invPayload.role_id = formValues.role_id
+
+      const { error: e1 } = await supabase.from('employee_invitations').insert([invPayload])
+      if (e1) {
+        // role_idカラムが存在しない場合は除いて再試行
+        console.warn('role_id付き挿入失敗、role_idなしで再試行:', e1.message)
+        const { role_id: _r, ...payloadWithoutRoleId } = invPayload
+        const { error: e2 } = await supabase.from('employee_invitations').insert([payloadWithoutRoleId])
+        dbError = e2
+      }
+      if (dbError) {
+        console.error('DB挿入エラー:', dbError)
+        throw new Error(`DB保存エラー: ${dbError.message}`)
+      }
 
       const invitationUrl = `${window.location.origin}/invite/${token}`
       const emailResponse = await fetch('/api/send-invitation', {
@@ -259,12 +275,15 @@ export default function NewInvitationPage() {
           location: '', invited_by: formValues.invited_by, invitationUrl,
         }),
       })
-      if (!emailResponse.ok) throw new Error('メール送信に失敗しました')
+      if (!emailResponse.ok) {
+        const errBody = await emailResponse.json().catch(() => ({}))
+        throw new Error(`メール送信エラー: ${errBody.error || emailResponse.statusText}`)
+      }
       alert('招待メールを送信しました')
       router.push('/dashboard/invitations')
-    } catch (e) {
+    } catch (e: any) {
       console.error('招待送信エラー:', e)
-      alert('招待の送信に失敗しました')
+      alert(`招待の送信に失敗しました\n${e?.message || ''}`)
     } finally { setSending(false) }
   }
 
@@ -465,14 +484,11 @@ export default function NewInvitationPage() {
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(roles.length, 3)}, 1fr)`, gap: '1.5rem' }}>
               {roles.map((role, idx) => {
-                const colors = [
-                  { color: '#10b981', bg: '#f0fdf4', border: '#6ee7b7', icon: '👤' },
-                  { color: '#667eea', bg: '#f0f0ff', border: '#a5b4fc', icon: '🔑' },
-                  { color: '#f59e0b', bg: '#fffbeb', border: '#fcd34d', icon: '👑' },
-                ]
-                const c = role.is_admin_role
-                  ? (idx === roles.length - 1 ? colors[2] : colors[1])
-                  : colors[0]
+                const c = !role.is_admin_role
+                  ? { color: '#10b981', bg: '#f0fdf4', border: '#6ee7b7', icon: '👤' }
+                  : role.name.includes('全権')
+                    ? { color: '#f59e0b', bg: '#fffbeb', border: '#fcd34d', icon: '👑' }
+                    : { color: '#667eea', bg: '#f0f0ff', border: '#a5b4fc', icon: '🔑' }
                 const selected = formValues.role_id === role.id
                 return (
                   <button key={role.id} type="button"
