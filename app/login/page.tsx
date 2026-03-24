@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import Link from 'next/link'
-import BackgroundCanvas from '@/app/components/BackgroundCanvas'
+import VideoBackground from '@/app/components/VideoBackground'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -60,38 +60,10 @@ const handleLogin = async (e: React.FormEvent) => {
       justifyContent: 'center',
       position: 'relative',
       overflow: 'hidden',
-      background: 'linear-gradient(135deg, #0f0c29 0%, #302b63 40%, #24243e 70%, #1a1a3e 100%)',
+      background: '#0f0c29',
     }}>
-      {/* Canvas背景アニメーション */}
-      <BackgroundCanvas opacity={0.5} />
-
-      {/* 色オーバーレイ */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.25) 100%)',
-        zIndex: 2,
-      }}></div>
-
-      {/* 光るアクセント */}
-      <div style={{
-        position: 'absolute',
-        top: '-150px',
-        right: '-150px',
-        width: '600px',
-        height: '600px',
-        background: 'radial-gradient(circle, rgba(102, 126, 234, 0.15) 0%, transparent 70%)',
-        zIndex: 2,
-      }}></div>
-      <div style={{
-        position: 'absolute',
-        bottom: '-150px',
-        left: '-150px',
-        width: '600px',
-        height: '600px',
-        background: 'radial-gradient(circle, rgba(118, 75, 162, 0.15) 0%, transparent 70%)',
-        zIndex: 2,
-      }}></div>
+      {/* 動画背景 */}
+      <VideoBackground overlayOpacity={0.55} />
       <div style={{
         position: 'relative',
         zIndex: 10,
