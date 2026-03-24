@@ -164,7 +164,21 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
     setFamilyMembers(data || [])
   }
 
-  const handleChange = (fieldName: string, value: any) => setFormValues(prev => ({ ...prev, [fieldName]: value }))
+  const handleChange = (fieldName: string, value: any) => {
+    setFormValues(prev => {
+      const updated = { ...prev, [fieldName]: value }
+      // 生年月日→年齢 自動計算
+      if (fieldName === 'birth_date' && value) {
+        const birth = new Date(value)
+        const today = new Date()
+        let age = today.getFullYear() - birth.getFullYear()
+        const m = today.getMonth() - birth.getMonth()
+        if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
+        if (age >= 0) updated['age'] = String(age)
+      }
+      return updated
+    })
+  }
 
   const handleFileChange = (field: FormField, file: File | null) => {
     if (!file) return
@@ -388,6 +402,8 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
 
   const renderFieldInput = (field: FormField) => {
     if (FIXED_FIELDS.includes(field.field_name)) return null
+    // 生年月日は基本情報セクションにハードコード表示するためスキップ
+    if (field.field_name === 'birth_date') return null
     const val = formValues[field.field_name] ?? ''
     const bankStatus = bankLookupStatus[field.field_name]
     const postalStatus = postalLookupStatus[field.field_name]
@@ -781,10 +797,19 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               <FieldWrapper label="メールアドレス" required>
                 <input type="email" value={formValues.email} onChange={e => handleChange('email', e.target.value)} style={inputStyle} placeholder="yamada@example.com" />
               </FieldWrapper>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginTop: '1.5rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem', marginTop: '1.5rem' }}>
+                <FieldWrapper label="生年月日">
+                  <input type="date" value={formValues.birth_date || ''} onChange={e => handleChange('birth_date', e.target.value)} style={inputStyle} />
+                </FieldWrapper>
                 {isFieldActive('age') && (
-                  <FieldWrapper label={getFieldLabel('age', '年齢')} required={getFieldRequired('age', false)}>
-                    <input type="number" value={formValues.age || ''} onChange={e => handleChange('age', e.target.value)} style={inputStyle} min="18" max="100" />
+                  <FieldWrapper label={getFieldLabel('age', '年齢')}>
+                    <div style={{ position: 'relative' }}>
+                      <input type="number" value={formValues.age || ''}
+                        readOnly={!!formValues.birth_date}
+                        onChange={e => !formValues.birth_date && handleChange('age', e.target.value)}
+                        style={{ ...inputStyle, background: formValues.birth_date ? '#f3f4f6' : 'white', paddingRight: formValues.birth_date ? '6rem' : undefined }} min="0" max="120" />
+                      {formValues.birth_date && <span style={{ position: 'absolute', right: '1rem', top: '50%', transform: 'translateY(-50%)', fontSize: '1.1rem', color: '#10b981', fontWeight: 700 }}>自動計算</span>}
+                    </div>
                   </FieldWrapper>
                 )}
                 {isFieldActive('gender') && (
