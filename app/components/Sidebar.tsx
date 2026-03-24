@@ -1,20 +1,24 @@
 'use client'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { useAdminContext } from '@/app/dashboard/layout'
 
 const MENU_ITEMS = [
-  { href: '/dashboard',             icon: '🏠', label: 'ダッシュボード' },
-  { href: '/dashboard/employees',   icon: '👥', label: '従業員管理' },
-  { href: '/dashboard/invitations', icon: '📨', label: '招待管理' },
-  { href: '/dashboard/documents',   icon: '📄', label: '書類管理' },
-  { href: '/dashboard/workflow',    icon: '📋', label: 'ワークフロー' },
-  { href: '/dashboard/mynumber',    icon: '🔒', label: 'マイナンバー' },
-  { href: '/dashboard/settings',    icon: '⚙️', label: '設定' },
+  { href: '/dashboard',             icon: '🏠', label: 'ダッシュボード', featureKey: 'dashboard' },
+  { href: '/dashboard/employees',   icon: '👥', label: '従業員管理',     featureKey: 'employees' },
+  { href: '/dashboard/invitations', icon: '📨', label: '招待管理',       featureKey: 'invitations' },
+  { href: '/dashboard/documents',   icon: '📄', label: '書類管理',       featureKey: 'documents' },
+  { href: '/dashboard/workflow',    icon: '📋', label: 'ワークフロー',   featureKey: 'workflow' },
+  { href: '/dashboard/mynumber',    icon: '🔒', label: 'マイナンバー',   featureKey: 'mynumber' },
+  { href: '/dashboard/settings',    icon: '⚙️', label: '設定',           featureKey: 'settings' },
 ]
 
 export default function Sidebar() {
   const pathname = usePathname() ?? ''
   const router = useRouter()
+  const { getPermission } = useAdminContext()
+
+  const visibleItems = MENU_ITEMS.filter(item => getPermission(item.featureKey) !== 'hidden')
 
   return (
     <div style={{
@@ -48,10 +52,11 @@ export default function Sidebar() {
         </Link>
       </div>
       <nav>
-        {MENU_ITEMS.map(item => {
+        {visibleItems.map(item => {
           const active = item.href === '/dashboard'
             ? pathname === '/dashboard'
             : pathname === item.href || pathname.startsWith(item.href + '/')
+          const perm = getPermission(item.featureKey)
           return (
             <Link
               key={item.href}
@@ -70,10 +75,16 @@ export default function Sidebar() {
                 whiteSpace: 'nowrap',
                 background: active ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)',
                 borderLeft: active ? '4px solid white' : '4px solid transparent',
+                opacity: perm === 'view' ? 0.75 : 1,
               }}
             >
               <span style={{ fontSize: '2rem', flexShrink: 0 }}>{item.icon}</span>
-              <span>{item.label}</span>
+              <span style={{ flex: 1 }}>{item.label}</span>
+              {perm === 'view' && (
+                <span style={{ fontSize: '1.1rem', background: 'rgba(255,255,255,0.2)', padding: '0.2rem 0.6rem', borderRadius: '0.5rem', fontWeight: 400 }}>
+                  閲覧
+                </span>
+              )}
             </Link>
           )
         })}

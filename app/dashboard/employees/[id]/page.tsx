@@ -159,7 +159,7 @@ export default function EmployeeDetailPage() {
   }
 
   const fetchEmployee = async () => {
-    const { data, error } = await supabase.from('employees').select('*, roles(name)').eq('id', params.id).single()
+    const { data, error } = await supabase.from('employees').select('*').eq('id', params.id).single()
     if (error) throw error
     if (data) setEmployee({ ...data, name: data.last_name && data.first_name ? `${data.last_name} ${data.first_name}` : data.name || '' })
   }
@@ -336,9 +336,6 @@ export default function EmployeeDetailPage() {
                 <InfoItem label="勤務地" value={employee.location || '-'} fieldName="location" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="在籍状況" value={employee.status || '-'} fieldName="status" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="入社日" value={formatDate(employee.join_date, dateMode)} fieldName="join_date" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                {(employee as any).roles?.name && (
-                  <InfoItem label="ロール" value={(employee as any).roles.name} fieldName="role_id" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                )}
               </div>
             </div>
 

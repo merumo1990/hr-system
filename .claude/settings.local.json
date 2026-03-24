@@ -21,7 +21,13 @@
       "Bash(git commit -m \"chore: rimrafでキャッシュクリア起動スクリプト追加:*)",
       "Bash(git push:*)",
       "Bash(xargs grep:*)",
-      "Bash(tail -3 grep -n \"^}\" \"C:\\\\Users\\\\PL2001A0784\\\\Desktop\\\\hr-system-final\\\\.claude\\\\worktrees\\\\inspiring-easley\\\\app\\\\reset-password\\\\page.tsx\")"
+      "Bash(tail -3 grep -n \"^}\" \"C:\\\\Users\\\\PL2001A0784\\\\Desktop\\\\hr-system-final\\\\.claude\\\\worktrees\\\\inspiring-easley\\\\app\\\\reset-password\\\\page.tsx\")",
+      "Bash(grep -n \"role_id\" app/dashboard/employees/[id]/edit/page.tsx)",
+      "Bash(xargs ls:*)",
+      "Bash(grep -r is_admin /c/Users/PL2001A0784/Desktop/hr-system-final/.claude/worktrees/inspiring-easley --include=*.ts --include=*.tsx)",
+      "Bash(grep -n \"is_admin:\" /c/Users/PL2001A0784/Desktop/hr-system-final/.claude/worktrees/inspiring-easley/app/invite/[token]/page.tsx)",
+      "Bash(grep -n \"insert.*employees\\\\|from.*employees.*insert\" /c/Users/PL2001A0784/Desktop/hr-system-final/.claude/worktrees/inspiring-easley/app/invite/[token]/page.tsx)",
+      "Bash(grep -r \"is_admin\\\\|role_id\" /c/Users/PL2001A0784/Desktop/hr-system-final/.claude/worktrees/inspiring-easley --include=*.sql)"
     ]
   }
 }

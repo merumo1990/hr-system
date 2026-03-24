@@ -5,12 +5,15 @@ import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import Sidebar from '@/app/components/Sidebar'
+import { useAdminContext } from '@/app/dashboard/layout'
+import { ADMIN_FEATURES, getAdminPermission } from '@/app/lib/adminFeatures'
 
 interface Role {
   id: number
   name: string
   description: string
   is_admin_role: boolean
+  admin_permissions: Record<string, string> | null
 }
 
 interface FormField {
@@ -40,17 +43,29 @@ export default function RolePermissionsPage() {
   const router = useRouter()
   const params = useParams()
   const roleId = Number(params.id)
+  const { getPermission: myGetPerm } = useAdminContext()
+
+  // 現在のログインユーザーがロール設定を編集できるか
+  const myRolePerm = myGetPerm('settings_roles')
+  const readOnly = myRolePerm === 'view'
 
   const [role, setRole] = useState<Role | null>(null)
   const [fields, setFields] = useState<FormField[]>([])
   const [categories, setCategories] = useState<FormCategory[]>([])
   const [permissions, setPermissions] = useState<Record<number, Permission>>({})
+  const [adminPerms, setAdminPerms] = useState<Record<string, Permission>>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [editingName, setEditingName] = useState(false)
   const [roleName, setRoleName] = useState('')
   const [roleDesc, setRoleDesc] = useState('')
+  const [assignedCount, setAssignedCount] = useState(0)
+
+  // hidden の場合はリダイレクト
+  useEffect(() => {
+    if (myRolePerm === 'hidden') router.push('/dashboard/settings')
+  }, [myRolePerm])
 
   useEffect(() => {
     Promise.all([
@@ -58,7 +73,8 @@ export default function RolePermissionsPage() {
       supabase.from('form_fields').select('id, field_name, field_label, field_type, category_id, order_index').order('order_index'),
       supabase.from('form_categories').select('id, category_label, order_index').order('order_index'),
       supabase.from('role_field_permissions').select('field_id, permission').eq('role_id', roleId),
-    ]).then(([roleRes, fieldRes, catRes, permRes]) => {
+      supabase.from('employees').select('id, name, department, employee_id, role_id').order('name'),
+    ]).then(([roleRes, fieldRes, catRes, permRes, empRes]) => {
       if (!roleRes.data) { router.push('/dashboard/settings/roles'); return }
       setRole(roleRes.data)
       setRoleName(roleRes.data.name)
@@ -66,18 +82,36 @@ export default function RolePermissionsPage() {
       setFields(fieldRes.data || [])
       setCategories(catRes.data || [])
 
+      // 管理画面権限を初期化
+      const rawAdminPerms = roleRes.data.admin_permissions || {}
+      const initialAdminPerms: Record<string, Permission> = {}
+      ADMIN_FEATURES.forEach(f => {
+        initialAdminPerms[f.key] = getAdminPermission(rawAdminPerms, f.key, roleRes.data.is_admin_role) as Permission
+      })
+      setAdminPerms(initialAdminPerms)
+
       // 既存権限をマップ化、未設定はhidden
       const perms: Record<number, Permission> = {}
       const f = fieldRes.data || []
       f.forEach(field => { perms[field.id] = 'hidden' })
       permRes.data?.forEach(p => { perms[p.field_id] = p.permission as Permission })
       setPermissions(perms)
+
+      // 割り当て済み従業員数
+      const emps = (empRes.data || []) as any[]
+      setAssignedCount(emps.filter(e => e.role_id === roleId).length)
+
       setLoading(false)
     })
   }, [roleId])
 
   const setFieldPerm = (fieldId: number, perm: Permission) => {
     setPermissions(p => ({ ...p, [fieldId]: perm }))
+    setDirty(true)
+  }
+
+  const setAdminPerm = (key: string, perm: Permission) => {
+    setAdminPerms(p => ({ ...p, [key]: perm }))
     setDirty(true)
   }
 
@@ -105,7 +139,13 @@ export default function RolePermissionsPage() {
         setEditingName(false)
       }
 
-      // 権限を一括upsert
+      // 管理画面権限を保存
+      const { error: adminErr } = await supabase.from('roles')
+        .update({ admin_permissions: adminPerms })
+        .eq('id', roleId)
+      if (adminErr) throw adminErr
+
+      // 従業員ポータルフィールド権限を一括upsert
       const upserts = fields.map(f => ({ role_id: roleId, field_id: f.id, permission: permissions[f.id] || 'hidden' }))
       const { error } = await supabase.from('role_field_permissions').upsert(upserts, { onConflict: 'role_id,field_id' })
       if (error) throw error
@@ -165,13 +205,18 @@ export default function RolePermissionsPage() {
               )}
             </div>
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-              {(dirty || editingName) && (
+              {readOnly && (
+                <span style={{ fontSize: '1.3rem', color: '#1d4ed8', fontWeight: 600, background: '#dbeafe', padding: '0.5rem 1rem', borderRadius: '0.6rem' }}>👁️ 閲覧のみ</span>
+              )}
+              {!readOnly && (dirty || editingName) && (
                 <span style={{ fontSize: '1.3rem', color: '#f59e0b', fontWeight: 600 }}>● 未保存の変更あり</span>
               )}
-              <button onClick={handleSave} disabled={saving || (!dirty && !editingName)}
-                style={{ padding: '1.2rem 2.5rem', background: saving || (!dirty && !editingName) ? '#9ca3af' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: saving || (!dirty && !editingName) ? 'not-allowed' : 'pointer', boxShadow: !dirty && !editingName ? 'none' : '0 4px 12px rgba(16,185,129,0.3)' }}>
-                {saving ? '保存中...' : '✅ 保存する'}
-              </button>
+              {!readOnly && (
+                <button onClick={handleSave} disabled={saving || (!dirty && !editingName)}
+                  style={{ padding: '1.2rem 2.5rem', background: saving || (!dirty && !editingName) ? '#9ca3af' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: saving || (!dirty && !editingName) ? 'not-allowed' : 'pointer', boxShadow: !dirty && !editingName ? 'none' : '0 4px 12px rgba(16,185,129,0.3)' }}>
+                  {saving ? '保存中...' : '✅ 保存する'}
+                </button>
+              )}
               <Link href="/dashboard/settings/roles"
                 style={{ padding: '1.2rem 2rem', background: '#e5e7eb', color: '#333', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 'bold', display: 'flex', alignItems: 'center' }}>
                 ← 戻る
@@ -179,6 +224,72 @@ export default function RolePermissionsPage() {
             </div>
           </div>
         </div>
+
+        {/* 従業員割り当てへのリンク */}
+        <div style={{ background: 'white', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', padding: '2rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#374151', marginBottom: '0.4rem' }}>👥 従業員へのロール割り当て</div>
+            <div style={{ fontSize: '1.3rem', color: '#9ca3af' }}>現在このロールには <strong style={{ color: '#374151' }}>{assignedCount}名</strong> が割り当てられています</div>
+          </div>
+          <Link href="/dashboard/settings/roles/assign"
+            style={{ padding: '1rem 2.5rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.6rem', boxShadow: '0 4px 12px rgba(16,185,129,0.25)' }}>
+            👥 ロール割り当て管理ページへ →
+          </Link>
+        </div>
+
+        {/* 管理画面の機能権限 */}
+        {role.is_admin_role && (
+          <div style={{ background: 'white', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+            <div style={{ background: 'linear-gradient(135deg, #f97316 0%, #dc2626 100%)', padding: '1.5rem 2.5rem' }}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'white' }}>🔑 管理者画面の機能権限</div>
+              <div style={{ fontSize: '1.3rem', color: 'rgba(255,255,255,0.85)', marginTop: '0.3rem' }}>
+                このロールが管理者画面のどの機能を利用できるかを設定します
+              </div>
+            </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ background: '#f9fafb', borderBottom: '2px solid #e5e7eb' }}>
+                  <th style={{ padding: '1.2rem 2rem', textAlign: 'left', fontSize: '1.3rem', color: '#6b7280', fontWeight: 600, width: '40%' }}>機能</th>
+                  <th style={{ padding: '1.2rem 1rem', textAlign: 'center', fontSize: '1.3rem', color: '#b91c1c', fontWeight: 600 }}>🔒 閲覧不可</th>
+                  <th style={{ padding: '1.2rem 1rem', textAlign: 'center', fontSize: '1.3rem', color: '#1d4ed8', fontWeight: 600 }}>👁️ 閲覧のみ</th>
+                  <th style={{ padding: '1.2rem 1rem', textAlign: 'center', fontSize: '1.3rem', color: '#065f46', fontWeight: 600 }}>✏️ 編集可</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ADMIN_FEATURES.map((feature, idx) => {
+                  const current = adminPerms[feature.key] || 'edit'
+                  return (
+                    <tr key={feature.key} style={{ borderBottom: idx < ADMIN_FEATURES.length - 1 ? '1px solid #f3f4f6' : 'none', background: idx % 2 === 0 ? 'white' : '#fafafa' }}>
+                      <td style={{ padding: '1.4rem 2rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
+                          <span style={{ fontSize: '1.8rem' }}>{feature.icon}</span>
+                          <div>
+                            <div style={{ fontSize: '1.5rem', fontWeight: 600, color: '#1f2937' }}>{feature.label}</div>
+                            <div style={{ fontSize: '1.2rem', color: '#9ca3af', marginTop: '0.1rem' }}>{feature.description}</div>
+                          </div>
+                        </div>
+                      </td>
+                      {(['hidden', 'view', 'edit'] as Permission[]).map(perm => {
+                        const opt = PERM_OPTIONS.find(o => o.value === perm)!
+                        const active = current === perm
+                        return (
+                          <td key={perm} style={{ padding: '1rem', textAlign: 'center' }}>
+                            <button
+                              onClick={() => !readOnly && setAdminPerm(feature.key, perm)}
+                              disabled={readOnly}
+                              style={{ width: '100%', padding: '0.8rem 0.5rem', background: active ? opt.bg : '#f9fafb', border: `2px solid ${active ? opt.border : '#e5e7eb'}`, color: active ? opt.color : '#9ca3af', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: active ? 700 : 400, cursor: readOnly ? 'default' : 'pointer', transition: 'all 0.15s' }}>
+                              {active ? opt.icon : '○'}
+                            </button>
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {/* 全体一括設定 */}
         <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: '2rem', flexWrap: 'wrap' }}>
@@ -233,8 +344,8 @@ export default function RolePermissionsPage() {
                         const active = current === perm
                         return (
                           <td key={perm} style={{ padding: '1rem', textAlign: 'center' }}>
-                            <button onClick={() => setFieldPerm(field.id, perm)}
-                              style={{ width: '100%', padding: '0.8rem 0.5rem', background: active ? opt.bg : '#f9fafb', border: `2px solid ${active ? opt.border : '#e5e7eb'}`, color: active ? opt.color : '#9ca3af', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.15s' }}>
+                            <button onClick={() => !readOnly && setFieldPerm(field.id, perm)} disabled={readOnly}
+                              style={{ width: '100%', padding: '0.8rem 0.5rem', background: active ? opt.bg : '#f9fafb', border: `2px solid ${active ? opt.border : '#e5e7eb'}`, color: active ? opt.color : '#9ca3af', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: active ? 700 : 400, cursor: readOnly ? 'default' : 'pointer', transition: 'all 0.15s' }}>
                               {active ? opt.icon : '○'}
                             </button>
                           </td>
@@ -249,7 +360,7 @@ export default function RolePermissionsPage() {
         ))}
 
         {/* 下部保存ボタン */}
-        {fieldsByCategory.length > 0 && (
+        {fieldsByCategory.length > 0 && !readOnly && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '1rem' }}>
             {(dirty || editingName) && <span style={{ fontSize: '1.3rem', color: '#f59e0b', fontWeight: 600, alignSelf: 'center' }}>● 未保存の変更あり</span>}
             <button onClick={handleSave} disabled={saving || (!dirty && !editingName)}
