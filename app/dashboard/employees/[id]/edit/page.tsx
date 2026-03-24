@@ -453,20 +453,22 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   // アクティブなフィールドがあるカテゴリのみ表示
   const categoriesWithFields = categories.filter(cat => fields.some(f => f.category_id === cat.id))
 
+  // 固定セクション（基本情報・職務情報）と重複するカテゴリを除外し、全社員で統一
+  const FIXED_SECTION_LABELS = new Set(['基本情報', '職務情報'])
   const navSections = [
     { id: 'basic', label: '基本情報' },
     { id: 'job', label: '職務情報' },
-    ...categories.flatMap(c => {
-      if (c.category_label === '緊急連絡先') return [{ id: 'emergency', label: '緊急連絡先' }]
-      const catFields = fields.filter(f => f.category_id === c.id && !FIXED_FIELDS.includes(f.field_name))
-      if (!catFields.length) return []
-      const hasCommute = catFields.some(f => (f.field_group || '').includes('通勤'))
-      const hasNonCommute = catFields.some(f => !(f.field_group || '').includes('通勤'))
-      const result: { id: string; label: string }[] = []
-      if (hasNonCommute || !hasCommute) result.push({ id: `cat-${c.id}`, label: c.category_label })
-      if (hasCommute) result.push({ id: `commute-${c.id}`, label: '通勤情報' })
-      return result
-    }),
+    ...categories
+      .filter(c => !FIXED_SECTION_LABELS.has(c.category_label))
+      .flatMap(c => {
+        const catFields = fields.filter(f => f.category_id === c.id && !FIXED_FIELDS.includes(f.field_name))
+        const hasCommute = catFields.some(f => (f.field_group || '').includes('通勤'))
+        const hasNonCommute = catFields.some(f => !(f.field_group || '').includes('通勤'))
+        const result: { id: string; label: string }[] = []
+        if (hasNonCommute || !hasCommute) result.push({ id: `cat-${c.id}`, label: c.category_label })
+        if (hasCommute) result.push({ id: `commute-${c.id}`, label: '通勤情報' })
+        return result
+      }),
   ]
 
   if (loading) return <div style={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center' }}><div style={{ fontSize: '2rem', color: '#666' }}>読み込み中...</div></div>
@@ -879,7 +881,7 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               </div>
             </section>
 
-            {categories.flatMap(category => {
+            {categories.filter(c => !FIXED_SECTION_LABELS.has(c.category_label)).flatMap(category => {
               if (category.category_label === '緊急連絡先') {
                 return [
                   <section key="emergency" id="emergency" style={sectionStyle}>
