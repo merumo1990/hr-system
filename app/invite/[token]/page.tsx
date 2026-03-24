@@ -273,9 +273,10 @@ export default function InvitePage() {
         employment_type: invitation.employment_type || '',
         location: invitation.location || '',
         join_date: new Date().toISOString().split('T')[0],
-        status: 'active',
+        status: '在籍',
         auth_user_id: authData.user?.id,
         is_admin: invitation.is_admin || false,
+        role_id: invitation.role_id || null,
         age: formData.age ? parseInt(formData.age) : null,
         gender: formData.gender || null,
       }]).select('id').single()

@@ -105,12 +105,19 @@ const resolveAddressField = (fieldName: string, addr: { pref: string; city: stri
   return null
 }
 
+interface Role {
+  id: number
+  name: string
+  is_admin_role: boolean
+}
+
 export default function NewInvitationPage() {
   const router = useRouter()
   const [sending, setSending] = useState(false)
   const [loading, setLoading] = useState(true)
   const [categories, setCategories] = useState<FormCategory[]>([])
   const [fields, setFields] = useState<FormField[]>([])
+  const [roles, setRoles] = useState<Role[]>([])
   const [activeSection, setActiveSection] = useState('basic')
   const [bankLookupStatus, setBankLookupStatus] = useState<Record<string, 'loading' | 'ok' | 'error'>>({})
   const [postalLookupStatus, setPostalLookupStatus] = useState<Record<string, 'loading' | 'ok' | 'error'>>({})
@@ -127,12 +134,17 @@ export default function NewInvitationPage() {
 
   const fetchSchema = async () => {
     try {
-      const [catRes, fieldRes] = await Promise.all([
+      const [catRes, fieldRes, rolesRes] = await Promise.all([
         supabase.from('form_categories').select('*').eq('is_active', true).order('order_index'),
         supabase.from('form_fields').select('*').eq('is_active', true).order('order_index'),
+        supabase.from('roles').select('id, name, is_admin_role').order('is_admin_role').order('id'),
       ])
       setCategories(catRes.data || [])
       setFields((fieldRes.data || []).sort((a, b) => a.order_index - b.order_index))
+      setRoles(rolesRes.data || [])
+      // デフォルト: 最初の非管理者ロールを選択
+      const defaultRole = (rolesRes.data || []).find((r: Role) => !r.is_admin_role)
+      if (defaultRole) setFormValues(prev => ({ ...prev, role_id: defaultRole.id, role_level: 'employee' }))
     } catch (e) {
       console.error('スキーマ取得エラー:', e)
     } finally { setLoading(false) }
@@ -221,14 +233,15 @@ export default function NewInvitationPage() {
       const expiresAt = new Date()
       expiresAt.setDate(expiresAt.getDate() + 7)
 
-      const isAdmin = formValues.role_level === 'admin' || formValues.role_level === 'super_admin'
+      const selectedRole = roles.find(r => r.id === formValues.role_id)
+      const isAdmin = selectedRole ? selectedRole.is_admin_role : (formValues.role_level === 'admin' || formValues.role_level === 'super_admin')
       const { error: dbError } = await supabase.from('employee_invitations').insert([{
         last_name: formValues.last_name, first_name: formValues.first_name,
         email: formValues.email, department: formValues.department || '未設定',
         department_code: formValues.department_code || '',
         position: formValues.position, employment_type: formValues.employment_type,
         location: '', invited_by: formValues.invited_by,
-        is_admin: isAdmin, token,
+        is_admin: isAdmin, role_id: formValues.role_id || null, token,
         expires_at: expiresAt.toISOString(), status: 'pending',
       }])
       if (dbError) throw dbError
@@ -445,24 +458,35 @@ export default function NewInvitationPage() {
 
         <section id="permission" style={sectionStyle}>
           <h2 style={sectionTitleStyle}>権限設定</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem' }}>
-            {[
-              { value: 'employee', icon: '👤', label: '従業員', desc: '自分の情報閲覧・申請のみ可能', color: '#10b981', bg: '#f0fdf4', border: '#6ee7b7' },
-              { value: 'admin', icon: '🔑', label: '管理者', desc: '従業員管理・招待管理が可能', color: '#667eea', bg: '#f0f0ff', border: '#a5b4fc' },
-              { value: 'super_admin', icon: '👑', label: '全権管理者', desc: 'すべての設定・権限管理が可能', color: '#f59e0b', bg: '#fffbeb', border: '#fcd34d' },
-            ].map(role => {
-              const selected = formValues.role_level === role.value
-              return (
-                <button key={role.value} type="button" onClick={() => handleChange('role_level', role.value)}
-                  style={{ padding: '2rem', borderRadius: '1.2rem', border: `2px solid ${selected ? role.color : '#e5e7eb'}`, background: selected ? role.bg : 'white', cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s', boxShadow: selected ? `0 0 0 3px ${role.border}` : 'none' }}>
-                  <div style={{ fontSize: '2.4rem', marginBottom: '0.8rem' }}>{role.icon}</div>
-                  <div style={{ fontSize: '1.7rem', fontWeight: 700, color: selected ? role.color : '#374151', marginBottom: '0.5rem' }}>{role.label}</div>
-                  <div style={{ fontSize: '1.3rem', color: '#6b7280', lineHeight: 1.5 }}>{role.desc}</div>
-                  {selected && <div style={{ marginTop: '1rem', fontSize: '1.2rem', fontWeight: 700, color: role.color }}>✓ 選択中</div>}
-                </button>
-              )
-            })}
-          </div>
+          {roles.length === 0 ? (
+            <p style={{ fontSize: '1.4rem', color: '#999' }}>ロールを読み込み中...</p>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(roles.length, 3)}, 1fr)`, gap: '1.5rem' }}>
+              {roles.map((role, idx) => {
+                const colors = [
+                  { color: '#10b981', bg: '#f0fdf4', border: '#6ee7b7', icon: '👤' },
+                  { color: '#667eea', bg: '#f0f0ff', border: '#a5b4fc', icon: '🔑' },
+                  { color: '#f59e0b', bg: '#fffbeb', border: '#fcd34d', icon: '👑' },
+                ]
+                const c = role.is_admin_role
+                  ? (idx === roles.length - 1 ? colors[2] : colors[1])
+                  : colors[0]
+                const selected = formValues.role_id === role.id
+                return (
+                  <button key={role.id} type="button"
+                    onClick={() => setFormValues(prev => ({ ...prev, role_id: role.id, role_level: role.is_admin_role ? 'admin' : 'employee' }))}
+                    style={{ padding: '2rem', borderRadius: '1.2rem', border: `2px solid ${selected ? c.color : '#e5e7eb'}`, background: selected ? c.bg : 'white', cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s', boxShadow: selected ? `0 0 0 3px ${c.border}` : 'none' }}>
+                    <div style={{ fontSize: '2.4rem', marginBottom: '0.8rem' }}>{c.icon}</div>
+                    <div style={{ fontSize: '1.7rem', fontWeight: 700, color: selected ? c.color : '#374151', marginBottom: '0.5rem' }}>{role.name}</div>
+                    <div style={{ fontSize: '1.3rem', color: '#6b7280', lineHeight: 1.5 }}>
+                      {role.is_admin_role ? '管理画面へのアクセス可能' : '自分の情報閲覧・申請のみ可能'}
+                    </div>
+                    {selected && <div style={{ marginTop: '1rem', fontSize: '1.2rem', fontWeight: 700, color: c.color }}>✓ 選択中</div>}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </section>
 
         <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem', paddingBottom: '4rem' }}>
