@@ -47,25 +47,24 @@ export default function DashboardPage() {
       const now = new Date()
       const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
 
-      const [activeRes, leaveRes, newRes, invRes, allEmpsRes, logsRes] = await Promise.all([
-        supabase.from('employees').select('id').eq('status', '在籍'),
-        supabase.from('employees').select('id').eq('status', '休職'),
-        supabase.from('employees').select('id').eq('status', '在籍').gte('join_date', firstOfMonth),
+      // 全従業員を取得してクライアント側でカウント（RLSのサーバー側フィルタ問題を回避）
+      const [allEmpsRes, invRes, logsRes] = await Promise.all([
+        supabase.from('employees').select('id, status, department, join_date'),
         supabase.from('employee_invitations').select('id').eq('status', 'pending'),
-        supabase.from('employees').select('department').eq('status', '在籍'),
         supabase.from('employee_change_logs').select('*').order('changed_at', { ascending: false }).limit(8),
       ])
 
+      const allEmps = allEmpsRes.data || []
       setStats({
-        active: activeRes.data?.length || 0,
-        leave: leaveRes.data?.length || 0,
-        newThisMonth: newRes.data?.length || 0,
+        active: allEmps.filter(e => e.status === '在籍').length,
+        leave: allEmps.filter(e => e.status === '休職').length,
+        newThisMonth: allEmps.filter(e => e.status === '在籍' && e.join_date >= firstOfMonth).length,
         invited: invRes.data?.length || 0,
       })
 
       // 部署別集計（在籍のみ）
       const deptMap: Record<string, number> = {}
-      for (const e of allEmpsRes.data || []) {
+      for (const e of allEmps.filter(e => e.status === '在籍')) {
         const dept = e.department || '未設定'
         deptMap[dept] = (deptMap[dept] || 0) + 1
       }
