@@ -785,6 +785,21 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               <FieldWrapper label="メールアドレス" required>
                 <input type="email" value={formValues.email} onChange={e => handleChange('email', e.target.value)} style={inputStyle} placeholder="yamada@example.com" />
               </FieldWrapper>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginTop: '1.5rem' }}>
+                {isFieldActive('age') && (
+                  <FieldWrapper label={getFieldLabel('age', '年齢')} required={getFieldRequired('age', false)}>
+                    <input type="number" value={formValues.age || ''} onChange={e => handleChange('age', e.target.value)} style={inputStyle} min="18" max="100" />
+                  </FieldWrapper>
+                )}
+                {isFieldActive('gender') && (
+                  <FieldWrapper label={getFieldLabel('gender', '性別')} required={getFieldRequired('gender', false)}>
+                    <select value={formValues.gender || ''} onChange={e => handleChange('gender', e.target.value)} style={inputStyle}>
+                      <option value="">選択してください</option>
+                      {getFieldOptions('gender', ['男性', '女性', 'その他']).map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                  </FieldWrapper>
+                )}
+              </div>
             </section>
 
             <section id="job" style={sectionStyle}>
@@ -830,21 +845,6 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 {isFieldActive('join_date') && (
                   <FieldWrapper label={getFieldLabel('join_date', '入社日')} required={getFieldRequired('join_date', true)}>
                     <input type="date" value={formValues.join_date} onChange={e => handleChange('join_date', e.target.value)} style={inputStyle} />
-                  </FieldWrapper>
-                )}
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginTop: '1.5rem' }}>
-                {isFieldActive('age') && (
-                  <FieldWrapper label={getFieldLabel('age', '年齢')} required={getFieldRequired('age', false)}>
-                    <input type="number" value={formValues.age || ''} onChange={e => handleChange('age', e.target.value)} style={inputStyle} min="18" max="100" />
-                  </FieldWrapper>
-                )}
-                {isFieldActive('gender') && (
-                  <FieldWrapper label={getFieldLabel('gender', '性別')} required={getFieldRequired('gender', false)}>
-                    <select value={formValues.gender || ''} onChange={e => handleChange('gender', e.target.value)} style={inputStyle}>
-                      <option value="">選択してください</option>
-                      {getFieldOptions('gender', ['男性', '女性', 'その他']).map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                    </select>
                   </FieldWrapper>
                 )}
               </div>

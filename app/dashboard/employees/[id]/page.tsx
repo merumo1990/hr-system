@@ -159,7 +159,7 @@ export default function EmployeeDetailPage() {
   }
 
   const fetchEmployee = async () => {
-    const { data, error } = await supabase.from('employees').select('*').eq('id', params.id).single()
+    const { data, error } = await supabase.from('employees').select('*, roles(name)').eq('id', params.id).single()
     if (error) throw error
     if (data) setEmployee({ ...data, name: data.last_name && data.first_name ? `${data.last_name} ${data.first_name}` : data.name || '' })
   }
@@ -233,7 +233,7 @@ export default function EmployeeDetailPage() {
     { key: 'job', label: '職務情報' },
     ...categories.flatMap(c => {
       if (c.category_label === '緊急連絡先') {
-        return hasEmergencyContact ? [{ key: 'emergency', label: '緊急連絡先' }] : []
+        return [{ key: 'emergency', label: '緊急連絡先' }]
       }
       const catFields = fields.filter(f => f.category_id === c.id).filter(f => !FIXED_FIELD_NAMES.includes(f.field_name))
       if (!catFields.length) return []
@@ -336,12 +336,14 @@ export default function EmployeeDetailPage() {
                 <InfoItem label="勤務地" value={employee.location || '-'} fieldName="location" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="在籍状況" value={employee.status || '-'} fieldName="status" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="入社日" value={formatDate(employee.join_date, dateMode)} fieldName="join_date" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                {(employee as any).roles?.name && (
+                  <InfoItem label="ロール" value={(employee as any).roles.name} fieldName="role_id" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                )}
               </div>
             </div>
 
             {categories.flatMap(category => {
               if (category.category_label === '緊急連絡先') {
-                if (!hasEmergencyContact) return []
                 return [
                   <div key="emergency" ref={el => { sectionRefs.current['emergency'] = el }}
                     style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
