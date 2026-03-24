@@ -101,7 +101,7 @@ export default function EmployeeDocumentsPage() {
     <div style={{ minHeight: '100vh', background: '#f5f7fa' }}>
       <EmployeeHeader />
 
-      <div style={{ padding: '3rem', maxWidth: '960px', margin: '0 auto' }}>
+      <div style={{ padding: '3rem' }}>
         {/* タイトル */}
         <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
           <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#1f2937', margin: 0 }}>📄 書類管理</h1>
