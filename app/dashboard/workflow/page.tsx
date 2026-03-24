@@ -20,6 +20,14 @@ type WorkflowRequest = {
 }
 
 const WORKFLOW_TYPES = ['住所変更', '扶養追加', '扶養削除', '氏名変更', '通勤経路変更']
+
+const TYPES = [
+  { type: '住所変更',    icon: '🏠', desc: '現住所・住民票住所・通勤経路の変更' },
+  { type: '扶養追加',    icon: '👨‍👩‍👧', desc: '扶養家族の追加登録' },
+  { type: '扶養削除',    icon: '👤', desc: '扶養家族の削除' },
+  { type: '氏名変更',    icon: '✍️', desc: '氏名・ヨミガナの変更' },
+  { type: '通勤経路変更', icon: '🚃', desc: '通勤経路・交通費の変更' },
+]
 const STATUS_OPTIONS = ['すべて', '申請中', '再申請中', '承認済み', '差し戻し']
 
 const typeIcon: Record<string, string> = {
@@ -75,17 +83,27 @@ export default function WorkflowPage() {
       <div style={{ flex: 1, padding: '3rem', minWidth: 0 }}>
 
         {/* ヘッダー */}
-        <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div>
-            <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333', margin: 0 }}>ワークフロー管理</h1>
-            <p style={{ fontSize: '1.4rem', color: '#666', margin: '0.4rem 0 0' }}>従業員からの各種変更申請を管理します</p>
+        <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+          <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333', margin: '0 0 0.4rem' }}>ワークフロー管理</h1>
+          <p style={{ fontSize: '1.4rem', color: '#666', margin: 0 }}>従業員からの各種変更申請を管理します</p>
+        </div>
+
+        {/* 申請窓口 */}
+        <div style={{ background: 'white', borderRadius: '2rem', padding: '2.5rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#333', marginBottom: '1.8rem' }}>申請窓口</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1.5rem' }}>
+            {TYPES.map(t => (
+              <button key={t.type} onClick={() => router.push(`/dashboard/workflow/new?type=${encodeURIComponent(t.type)}`)}
+                style={{ padding: '2rem', background: 'linear-gradient(135deg, #f8f9ff 0%, #f0f0ff 100%)', border: '2px solid #c7d2fe', borderRadius: '1.5rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s' }}
+                onMouseEnter={e => { e.currentTarget.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'; e.currentTarget.style.border = '2px solid #667eea'; Array.from(e.currentTarget.children).forEach((c: Element) => { (c as HTMLElement).style.color = 'white' }) }}
+                onMouseLeave={e => { e.currentTarget.style.background = 'linear-gradient(135deg, #f8f9ff 0%, #f0f0ff 100%)'; e.currentTarget.style.border = '2px solid #c7d2fe'; Array.from(e.currentTarget.children).forEach((c: Element) => { (c as HTMLElement).style.color = '' }) }}
+              >
+                <div style={{ fontSize: '2.5rem', marginBottom: '0.8rem' }}>{t.icon}</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#333', marginBottom: '0.4rem' }}>{t.type}</div>
+                <div style={{ fontSize: '1.2rem', color: '#666' }}>{t.desc}</div>
+              </button>
+            ))}
           </div>
-          <button
-            onClick={() => router.push('/dashboard/workflow/new')}
-            style={{ padding: '1.2rem 2.5rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.6rem', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 15px rgba(102,126,234,0.4)' }}
-          >
-            ＋ 新規申請
-          </button>
         </div>
 
         {/* サマリーカード */}

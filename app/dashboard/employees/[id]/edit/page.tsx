@@ -444,9 +444,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
   const navSections = [
     { id: 'basic', label: '基本情報' },
     { id: 'job', label: '職務情報' },
-    { id: 'emergency', label: '緊急連絡先' },
-    ...categoriesWithFields.flatMap(c => {
-      const catFields = fields.filter(f => f.category_id === c.id)
+    ...categories.flatMap(c => {
+      if (c.category_label === '緊急連絡先') return [{ id: 'emergency', label: '緊急連絡先' }]
+      const catFields = fields.filter(f => f.category_id === c.id && !FIXED_FIELDS.includes(f.field_name))
+      if (!catFields.length) return []
       const hasCommute = catFields.some(f => (f.field_group || '').includes('通勤'))
       const hasNonCommute = catFields.some(f => !(f.field_group || '').includes('通勤'))
       const result: { id: string; label: string }[] = []
@@ -869,46 +870,48 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
               )}
             </section>
 
-            {/* 緊急連絡先セクション */}
-            <section id="emergency" style={sectionStyle}>
-              <h2 style={sectionTitleStyle}>緊急連絡先</h2>
-              <p style={{ fontSize: '1.3rem', color: '#666', marginBottom: '1.5rem' }}>住所変更申請や緊急時の連絡先情報です。</p>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-                <FieldWrapper label="姓">
-                  <ImeInput value={formValues.emergency_last_name || ''} onChange={v => handleChange('emergency_last_name', v)} style={inputStyle} placeholder="山田" />
-                </FieldWrapper>
-                <FieldWrapper label="名">
-                  <ImeInput value={formValues.emergency_first_name || ''} onChange={v => handleChange('emergency_first_name', v)} style={inputStyle} placeholder="花子" />
-                </FieldWrapper>
-                <FieldWrapper label="続柄">
-                  <ImeInput value={formValues.emergency_relationship || ''} onChange={v => handleChange('emergency_relationship', v)} style={inputStyle} placeholder="母" />
-                </FieldWrapper>
-                <FieldWrapper label="電話番号">
-                  <input type="tel" inputMode="numeric" value={formValues.emergency_phone || ''} onChange={e => handleChange('emergency_phone', e.target.value)} style={inputStyle} placeholder="09012345678" />
-                </FieldWrapper>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-                <FieldWrapper label="郵便番号">
-                  <input type="tel" inputMode="numeric" value={formValues.emergency_postal_code || ''} onChange={e => handleChange('emergency_postal_code', e.target.value)} style={inputStyle} placeholder="1234567" />
-                </FieldWrapper>
-                <FieldWrapper label="都道府県">
-                  <ImeInput value={formValues.emergency_prefecture || ''} onChange={v => handleChange('emergency_prefecture', v)} style={inputStyle} placeholder="東京都" />
-                </FieldWrapper>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                <FieldWrapper label="市区町村">
-                  <ImeInput value={formValues.emergency_city || ''} onChange={v => handleChange('emergency_city', v)} style={inputStyle} placeholder="渋谷区" />
-                </FieldWrapper>
-                <FieldWrapper label="番地">
-                  <ImeInput value={formValues.emergency_street || ''} onChange={v => handleChange('emergency_street', v)} style={inputStyle} placeholder="1-1-1" />
-                </FieldWrapper>
-                <FieldWrapper label="建物名・部屋番号">
-                  <ImeInput value={formValues.emergency_building || ''} onChange={v => handleChange('emergency_building', v)} style={inputStyle} placeholder="○○マンション101" />
-                </FieldWrapper>
-              </div>
-            </section>
-
-            {categoriesWithFields.flatMap(category => {
+            {categories.flatMap(category => {
+              if (category.category_label === '緊急連絡先') {
+                return [
+                  <section key="emergency" id="emergency" style={sectionStyle}>
+                    <h2 style={sectionTitleStyle}>緊急連絡先</h2>
+                    <p style={{ fontSize: '1.3rem', color: '#666', marginBottom: '1.5rem' }}>住所変更申請や緊急時の連絡先情報です。</p>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+                      <FieldWrapper label="姓">
+                        <ImeInput value={formValues.emergency_last_name || ''} onChange={v => handleChange('emergency_last_name', v)} style={inputStyle} placeholder="山田" />
+                      </FieldWrapper>
+                      <FieldWrapper label="名">
+                        <ImeInput value={formValues.emergency_first_name || ''} onChange={v => handleChange('emergency_first_name', v)} style={inputStyle} placeholder="花子" />
+                      </FieldWrapper>
+                      <FieldWrapper label="続柄">
+                        <ImeInput value={formValues.emergency_relationship || ''} onChange={v => handleChange('emergency_relationship', v)} style={inputStyle} placeholder="母" />
+                      </FieldWrapper>
+                      <FieldWrapper label="電話番号">
+                        <input type="tel" inputMode="numeric" value={formValues.emergency_phone || ''} onChange={e => handleChange('emergency_phone', e.target.value)} style={inputStyle} placeholder="09012345678" />
+                      </FieldWrapper>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
+                      <FieldWrapper label="郵便番号">
+                        <input type="tel" inputMode="numeric" value={formValues.emergency_postal_code || ''} onChange={e => handleChange('emergency_postal_code', e.target.value)} style={inputStyle} placeholder="1234567" />
+                      </FieldWrapper>
+                      <FieldWrapper label="都道府県">
+                        <ImeInput value={formValues.emergency_prefecture || ''} onChange={v => handleChange('emergency_prefecture', v)} style={inputStyle} placeholder="東京都" />
+                      </FieldWrapper>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                      <FieldWrapper label="市区町村">
+                        <ImeInput value={formValues.emergency_city || ''} onChange={v => handleChange('emergency_city', v)} style={inputStyle} placeholder="渋谷区" />
+                      </FieldWrapper>
+                      <FieldWrapper label="番地">
+                        <ImeInput value={formValues.emergency_street || ''} onChange={v => handleChange('emergency_street', v)} style={inputStyle} placeholder="1-1-1" />
+                      </FieldWrapper>
+                      <FieldWrapper label="建物名・部屋番号">
+                        <ImeInput value={formValues.emergency_building || ''} onChange={v => handleChange('emergency_building', v)} style={inputStyle} placeholder="○○マンション101" />
+                      </FieldWrapper>
+                    </div>
+                  </section>
+                ]
+              }
               const catFields = fields.filter(f => f.category_id === category.id && !FIXED_FIELDS.includes(f.field_name))
               if (!catFields.length) return []
               const grouped = catFields.reduce((acc, f) => { const g = f.field_group || ''; if (!acc[g]) acc[g] = []; acc[g].push(f); return acc }, {} as Record<string, FormField[]>)
