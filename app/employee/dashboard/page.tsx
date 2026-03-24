@@ -84,10 +84,13 @@ export default function EmployeeDashboard() {
       if (authError || !user) { router.push('/login'); return }
 
       const { data: empData, error: empError } = await supabase
-        .from('employees').select('*').eq('auth_user_id', user.id).single()
+        .from('employees').select('*, roles(is_admin_role)').eq('auth_user_id', user.id).single()
       if (empError) throw empError
 
-      setEmployee(empData)
+      // ロールベースの管理者判定: is_admin_role=true ロールを持つか、または legacy is_admin
+      const roleIsAdmin = (empData as any).roles?.is_admin_role === true
+      const empWithAdmin = { ...empData, is_admin: roleIsAdmin || empData.is_admin }
+      setEmployee(empWithAdmin)
 
       // 全フィールドとカテゴリを取得
       const [fieldRes, catRes, customRes] = await Promise.all([

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import Sidebar from '@/app/components/Sidebar'
+import { useAdminContext } from '@/app/dashboard/layout'
 
 interface Role {
   id: number
@@ -35,6 +36,15 @@ function getRoleColor(role: Role): string {
 
 export default function RolesPage() {
   const router = useRouter()
+  const { getPermission } = useAdminContext()
+  const myPerm = getPermission('settings_roles')
+  const readOnly = myPerm === 'view'
+
+  // hidden の場合はリダイレクト
+  useEffect(() => {
+    if (myPerm === 'hidden') router.push('/dashboard/settings')
+  }, [myPerm])
+
   const [roles, setRoles] = useState<Role[]>([])
   const [loading, setLoading] = useState(true)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -145,11 +155,20 @@ export default function RolesPage() {
             <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#333', margin: 0 }}>ロール一覧</h1>
             <div style={{ fontSize: '1.3rem', color: '#9ca3af', marginTop: '0.4rem' }}>ロールごとにフィールドの閲覧・編集権限を管理します</div>
           </div>
-          <div style={{ display: 'flex', gap: '1rem' }}>
-            <button onClick={() => setShowCreateModal(true)}
-              style={{ padding: '1.2rem 2.5rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 12px rgba(102,126,234,0.3)' }}>
-              ＋ 新規ロール作成
-            </button>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            {readOnly && (
+              <span style={{ fontSize: '1.3rem', color: '#1d4ed8', fontWeight: 600, background: '#dbeafe', padding: '0.6rem 1.2rem', borderRadius: '0.8rem' }}>👁️ 閲覧のみ（編集権限がありません）</span>
+            )}
+            <Link href="/dashboard/settings/roles/assign"
+              style={{ padding: '1.2rem 2.5rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.6rem', boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}>
+              👥 ロール割り当て管理
+            </Link>
+            {!readOnly && (
+              <button onClick={() => setShowCreateModal(true)}
+                style={{ padding: '1.2rem 2.5rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 12px rgba(102,126,234,0.3)' }}>
+                ＋ 新規ロール作成
+              </button>
+            )}
             <Link href="/dashboard/settings"
               style={{ padding: '1.2rem 2rem', background: '#e5e7eb', color: '#333', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.4rem', fontWeight: 'bold', display: 'flex', alignItems: 'center' }}>
               ← 戻る
@@ -186,13 +205,15 @@ export default function RolesPage() {
                 <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
                   <button onClick={() => router.push(`/dashboard/settings/roles/${role.id}`)}
                     style={{ flex: 1, padding: '0.9rem 1.2rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer', minWidth: '100px' }}>
-                    ✏️ 権限設定
+                    {readOnly ? '👁️ 権限を見る' : '✏️ 権限設定'}
                   </button>
-                  <button onClick={() => { setDuplicateSource(role); setNewRoleName(role.name + ' のコピー'); setNewRoleDesc(role.description || ''); setShowDuplicateModal(true) }}
-                    style={{ padding: '0.9rem 1.2rem', background: '#f3f4f6', color: '#374151', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
-                    📋 複製
-                  </button>
-                  {deleteConfirm === role.id ? (
+                  {!readOnly && (
+                    <button onClick={() => { setDuplicateSource(role); setNewRoleName(role.name + ' のコピー'); setNewRoleDesc(role.description || ''); setShowDuplicateModal(true) }}
+                      style={{ padding: '0.9rem 1.2rem', background: '#f3f4f6', color: '#374151', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
+                      📋 複製
+                    </button>
+                  )}
+                  {!readOnly && (deleteConfirm === role.id ? (
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                       <button onClick={() => handleDelete(role.id)}
                         style={{ padding: '0.9rem 1rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
@@ -208,7 +229,7 @@ export default function RolesPage() {
                       style={{ padding: '0.9rem 1.2rem', background: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
                       🗑️
                     </button>
-                  )}
+                  ))}
                 </div>
               </div>
             </div>
