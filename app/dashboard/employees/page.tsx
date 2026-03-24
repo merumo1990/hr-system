@@ -414,7 +414,7 @@ export default function EmployeesPage() {
         {!loading && (
           <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '2rem' }}>
             {[
-              { label: '在籍', color: '#10b981', bg: '#d1fae5', value: employees.filter(e => e.status === '在籍' || e.status === 'active' || e.status === '在職').length },
+              { label: '在籍', color: '#10b981', bg: '#d1fae5', value: employees.filter(e => e.status === '在籍').length },
               { label: '休職', color: '#f59e0b', bg: '#fef3c7', value: employees.filter(e => e.status === '休職').length },
               { label: '退職', color: '#ef4444', bg: '#fee2e2', value: employees.filter(e => e.status === '退職').length },
               { label: '合計', color: '#6b7280', bg: '#f3f4f6', value: employees.length },
@@ -519,9 +519,9 @@ export default function EmployeesPage() {
                         })()
                       ) : col.key === 'status' ? (
                         (() => {
-                          const s = emp.status === 'active' || emp.status === '在職' ? '在籍' : emp.status
-                          const bg = s === '在籍' ? '#d1fae5' : s === '休職' ? '#fef3c7' : s === '入社前' ? '#dbeafe' : '#fee2e2'
-                          const color = s === '在籍' ? '#065f46' : s === '休職' ? '#92400e' : s === '入社前' ? '#1e40af' : '#991b1b'
+                          const s = emp.status || '在籍'
+                          const bg = s === '在籍' ? '#d1fae5' : s === '休職' ? '#fef3c7' : '#fee2e2'
+                          const color = s === '在籍' ? '#065f46' : s === '休職' ? '#92400e' : '#991b1b'
                           return <span style={{ padding: '0.4rem 1rem', background: bg, color, borderRadius: '9999px', fontSize: '1.2rem', fontWeight: 'bold' }}>{s}</span>
                         })()
                       ) : col.key === 'join_date' ? (
