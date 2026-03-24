@@ -130,12 +130,10 @@ export default function MyNumberPage() {
 
   const getOverallStatus = (emp: Employee) => {
     const mn = getMyNumber(emp.id)
-    const fams = getFamilies(emp.id)
-    if (!mn || mn.status !== 'registered') return '未登録'
-    if (fams.length === 0) return '登録済み'
-    const allDone = fams.every(f => f.my_number_status === 'registered')
-    if (allDone) return '登録済み'
-    return '登録中'
+    if (!mn) return '未登録'
+    if (mn.status === 'registered') return '登録済'
+    if (mn.status === 'pending') return '依頼中'
+    return '未登録'
   }
 
   const filteredEmployees = employees.filter(emp => {
@@ -340,10 +338,10 @@ export default function MyNumberPage() {
     finally { setRequestSending(false) }
   }
 
-  const registeredCount = employees.filter(e => getMyNumber(e.id)?.status === 'registered').length
-  const inProgressCount = employees.filter(e => getOverallStatus(e) === '登録中').length
+  const registeredCount = employees.filter(e => getOverallStatus(e) === '登録済').length
+  const inProgressCount = employees.filter(e => getOverallStatus(e) === '依頼中').length
   const unregisteredCount = employees.filter(e => getOverallStatus(e) === '未登録').length
-  const sc = (s: string) => s === '登録済み' ? { bg: '#d1fae5', color: '#065f46' } : s === '登録中' ? { bg: '#fef3c7', color: '#92400e' } : { bg: '#fee2e2', color: '#991b1b' }
+  const sc = (s: string) => s === '登録済' ? { bg: '#d1fae5', color: '#065f46' } : s === '依頼中' ? { bg: '#dbeafe', color: '#1e40af' } : { bg: '#fee2e2', color: '#991b1b' }
 
   const DocUploadField = ({ label, desc, file, fileUrl, onFile, onView, onDelete }: { label: string; desc: string; file: File | null; fileUrl: string; onFile: (f: File | null) => void; onView: () => void; onDelete: () => void }) => (
     <div style={{ background: '#f9fafb', borderRadius: '1.5rem', padding: '2rem' }}>
@@ -391,8 +389,8 @@ export default function MyNumberPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '2rem', marginBottom: '3rem' }}>
           {[
             { icon: '👥', label: '総従業員数', value: employees.length, color: '#667eea' },
-            { icon: '✅', label: '登録済み', value: registeredCount, color: '#10b981' },
-            { icon: '🔄', label: '登録中', value: inProgressCount, color: '#f59e0b' },
+            { icon: '✅', label: '登録済', value: registeredCount, color: '#10b981' },
+            { icon: '📨', label: '依頼中', value: inProgressCount, color: '#3b82f6' },
             { icon: '❌', label: '未登録', value: unregisteredCount, color: '#ef4444' },
           ].map(s => (
             <div key={s.label} style={{ background: 'white', padding: '2rem', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', textAlign: 'center' }}>
@@ -408,7 +406,7 @@ export default function MyNumberPage() {
             style={{ flex: 1, padding: '1.2rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none' }} />
           <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
             style={{ padding: '1.2rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', cursor: 'pointer' }}>
-            <option>すべて</option><option>登録済み</option><option>登録中</option><option>未登録</option>
+            <option>すべて</option><option>登録済</option><option>依頼中</option><option>未登録</option>
           </select>
         </div>
 
@@ -471,9 +469,11 @@ export default function MyNumberPage() {
                     : <span style={{ color: '#ccc', fontSize: '1.3rem' }}>なし</span>}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
-                  <span style={{ padding: '0.4rem 1rem', background: isReg ? '#d1fae5' : '#fee2e2', color: isReg ? '#065f46' : '#991b1b', borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 700 }}>
-                    {isReg ? '登録済み' : '未登録'}
-                  </span>
+                  {(() => {
+                    const rowStatus = isReg ? '登録済' : (mn?.status === 'pending' ? '依頼中' : '未登録')
+                    const rowSc = sc(rowStatus)
+                    return <span style={{ padding: '0.4rem 1rem', background: rowSc.bg, color: rowSc.color, borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 700 }}>{rowStatus}</span>
+                  })()}
                   <button onClick={() => openRegisterModal(emp)}
                     style={{ padding: '0.4rem 0.8rem', background: isReg ? '#667eea' : '#10b981', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 700 }}>
                     {isReg ? '✏️ 編集' : '📝 登録'}
@@ -483,7 +483,8 @@ export default function MyNumberPage() {
 
               {fams.map((fam, idx) => {
                 const famReg = fam.my_number_status === 'registered'
-                const fsc = sc(famReg ? '登録済み' : '未登録')
+                const famStatus = famReg ? '登録済' : (fam.my_number_status === 'pending' ? '依頼中' : '未登録')
+                const fsc = sc(famStatus)
                 return (
                   <div key={fam.id} style={{ padding: '1.5rem 2.5rem', borderBottom: idx < fams.length - 1 ? '1px solid #f3f4f6' : 'none', display: 'grid', gridTemplateColumns: '2fr 2fr 1fr 1fr 1fr', gap: '1rem', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
@@ -518,7 +519,7 @@ export default function MyNumberPage() {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
                       <span style={{ padding: '0.4rem 1rem', background: fsc.bg, color: fsc.color, borderRadius: '0.8rem', fontSize: '1.2rem', fontWeight: 700 }}>
-                        {famReg ? '登録済み' : '未登録'}
+                        {famStatus}
                       </span>
                       <button onClick={() => openFamilyModal(fam)}
                         style={{ padding: '0.4rem 0.8rem', background: famReg ? '#667eea' : '#10b981', color: 'white', border: 'none', borderRadius: '0.5rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 700 }}>
