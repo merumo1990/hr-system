@@ -99,6 +99,8 @@ const toWareki = (dateStr: string): string => {
   return `${era}${n === 1 ? '元' : n}年${m}月${day}日`
 }
 
+const FIXED_FIELD_NAMES = ['last_name', 'first_name', 'name', 'email', 'department', 'department_code', 'position', 'employment_type', 'location', 'status', 'join_date', 'age', 'gender']
+
 const formatDate = (dateStr: string, mode: 'seireki' | 'wareki'): string => {
   if (!dateStr || dateStr === '-') return '-'
   if (mode === 'wareki') return toWareki(dateStr)
@@ -229,9 +231,12 @@ export default function EmployeeDetailPage() {
     { key: 'status', label: 'ステータス' },
     { key: 'basic', label: '基本情報' },
     { key: 'job', label: '職務情報' },
-    ...(hasEmergencyContact ? [{ key: 'emergency', label: '緊急連絡先' }] : []),
-    ...categoriesWithFields.flatMap(c => {
-      const catFields = fields.filter(f => f.category_id === c.id)
+    ...categories.flatMap(c => {
+      if (c.category_label === '緊急連絡先') {
+        return hasEmergencyContact ? [{ key: 'emergency', label: '緊急連絡先' }] : []
+      }
+      const catFields = fields.filter(f => f.category_id === c.id).filter(f => !FIXED_FIELD_NAMES.includes(f.field_name))
+      if (!catFields.length) return []
       const hasCommute = catFields.some(f => (f.field_group || '').includes('通勤'))
       const hasNonCommute = catFields.some(f => !(f.field_group || '').includes('通勤'))
       const result: { key: string; label: string }[] = []
@@ -334,27 +339,28 @@ export default function EmployeeDetailPage() {
               </div>
             </div>
 
-            {/* 緊急連絡先セクション */}
-            {hasEmergencyContact && (
-              <div ref={el => { sectionRefs.current['emergency'] = el }}
-                style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
-                <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '2rem', color: '#333', paddingBottom: '1rem', borderBottom: '2px solid #f3f4f6' }}>緊急連絡先</h2>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                  <InfoItem label="姓" value={getFieldValue('emergency_last_name')} fieldName="emergency_last_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                  <InfoItem label="名" value={getFieldValue('emergency_first_name')} fieldName="emergency_first_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                  <InfoItem label="続柄" value={getFieldValue('emergency_relationship')} fieldName="emergency_relationship" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                  <InfoItem label="電話番号" value={getFieldValue('emergency_phone')} fieldName="emergency_phone" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                  <InfoItem label="郵便番号" value={getFieldValue('emergency_postal_code')} fieldName="emergency_postal_code" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                  <InfoItem label="都道府県" value={getFieldValue('emergency_prefecture')} fieldName="emergency_prefecture" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                  <InfoItem label="市区町村" value={getFieldValue('emergency_city')} fieldName="emergency_city" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                  <InfoItem label="番地" value={getFieldValue('emergency_street')} fieldName="emergency_street" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                  <InfoItem label="建物名" value={getFieldValue('emergency_building')} fieldName="emergency_building" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                </div>
-              </div>
-            )}
-
-            {categoriesWithFields.flatMap(category => {
-              const catFields = fields.filter(f => f.category_id === category.id)
+            {categories.flatMap(category => {
+              if (category.category_label === '緊急連絡先') {
+                if (!hasEmergencyContact) return []
+                return [
+                  <div key="emergency" ref={el => { sectionRefs.current['emergency'] = el }}
+                    style={{ background: 'white', padding: '3rem', borderRadius: '2rem', marginBottom: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', scrollMarginTop: '2rem' }}>
+                    <h2 style={{ fontSize: '2.2rem', fontWeight: 'bold', marginBottom: '2rem', color: '#333', paddingBottom: '1rem', borderBottom: '2px solid #f3f4f6' }}>緊急連絡先</h2>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                      <InfoItem label="姓" value={getFieldValue('emergency_last_name')} fieldName="emergency_last_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                      <InfoItem label="名" value={getFieldValue('emergency_first_name')} fieldName="emergency_first_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                      <InfoItem label="続柄" value={getFieldValue('emergency_relationship')} fieldName="emergency_relationship" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                      <InfoItem label="電話番号" value={getFieldValue('emergency_phone')} fieldName="emergency_phone" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                      <InfoItem label="郵便番号" value={getFieldValue('emergency_postal_code')} fieldName="emergency_postal_code" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                      <InfoItem label="都道府県" value={getFieldValue('emergency_prefecture')} fieldName="emergency_prefecture" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                      <InfoItem label="市区町村" value={getFieldValue('emergency_city')} fieldName="emergency_city" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                      <InfoItem label="番地" value={getFieldValue('emergency_street')} fieldName="emergency_street" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                      <InfoItem label="建物名" value={getFieldValue('emergency_building')} fieldName="emergency_building" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                    </div>
+                  </div>
+                ]
+              }
+              const catFields = fields.filter(f => f.category_id === category.id).filter(f => !FIXED_FIELD_NAMES.includes(f.field_name))
               if (catFields.length === 0) return []
               const grouped = catFields.reduce((acc, f) => {
                 const g = f.field_group || '未分類'
