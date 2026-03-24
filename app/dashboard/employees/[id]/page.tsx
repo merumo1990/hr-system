@@ -227,23 +227,23 @@ export default function EmployeeDetailPage() {
   // 編集ページと同じ基準：アクティブなフィールドがあるカテゴリを表示
   const categoriesWithFields = categories.filter(cat => fields.some(f => f.category_id === cat.id))
 
+  const FIXED_SECTION_LABELS = new Set(['基本情報', '職務情報'])
   const navItems = [
     { key: 'status', label: 'ステータス' },
     { key: 'basic', label: '基本情報' },
     { key: 'job', label: '職務情報' },
-    ...categories.flatMap(c => {
-      if (c.category_label === '緊急連絡先') {
-        return [{ key: 'emergency', label: '緊急連絡先' }]
-      }
-      const catFields = fields.filter(f => f.category_id === c.id).filter(f => !FIXED_FIELD_NAMES.includes(f.field_name))
-      if (!catFields.length) return []
-      const hasCommute = catFields.some(f => (f.field_group || '').includes('通勤'))
-      const hasNonCommute = catFields.some(f => !(f.field_group || '').includes('通勤'))
-      const result: { key: string; label: string }[] = []
-      if (hasNonCommute || !hasCommute) result.push({ key: `cat-${c.id}`, label: c.category_label })
-      if (hasCommute) result.push({ key: `commute-${c.id}`, label: '通勤情報' })
-      return result
-    }),
+    ...categories
+      .filter(c => !FIXED_SECTION_LABELS.has(c.category_label))
+      .flatMap(c => {
+        const catFields = fields.filter(f => f.category_id === c.id).filter(f => !FIXED_FIELD_NAMES.includes(f.field_name))
+        if (!catFields.length) return []
+        const hasCommute = catFields.some(f => (f.field_group || '').includes('通勤'))
+        const hasNonCommute = catFields.some(f => !(f.field_group || '').includes('通勤'))
+        const result: { key: string; label: string }[] = []
+        if (hasNonCommute || !hasCommute) result.push({ key: `cat-${c.id}`, label: c.category_label })
+        if (hasCommute) result.push({ key: `commute-${c.id}`, label: '通勤情報' })
+        return result
+      }),
   ]
 
   if (loading) return (
@@ -335,12 +335,12 @@ export default function EmployeeDetailPage() {
                 <InfoItem label="役職" value={employee.position || '-'} fieldName="position" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="雇用形態" value={employee.employment_type || '-'} fieldName="employment_type" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="勤務地" value={employee.location || '-'} fieldName="location" changeLogs={changeLogs} employeeId={String(employee.id)} />
-                <InfoItem label="在籍状況" value={employee.status || '-'} fieldName="status" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="在籍状況" value={employee.status === 'active' || employee.status === '在職' ? '在籍' : (employee.status || '-')} fieldName="status" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="入社日" value={formatDate(employee.join_date, dateMode)} fieldName="join_date" changeLogs={changeLogs} employeeId={String(employee.id)} />
               </div>
             </div>
 
-            {categories.flatMap(category => {
+            {categories.filter(c => !FIXED_SECTION_LABELS.has(c.category_label)).flatMap(category => {
               if (category.category_label === '緊急連絡先') {
                 return [
                   <div key="emergency" ref={el => { sectionRefs.current['emergency'] = el }}
