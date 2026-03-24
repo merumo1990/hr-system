@@ -57,7 +57,7 @@ export default function UpdatePasswordPage() {
       <VideoBackground overlayOpacity={0.45} />
 
       <div style={{
-        position: 'relative', zIndex: 10, width: '92%', maxWidth: '620px',
+        position: 'relative', zIndex: 10, width: '92%', maxWidth: '780px',
         background: 'rgba(10, 8, 30, 0.55)',
         backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)',
         borderRadius: '2.8rem',
@@ -66,7 +66,7 @@ export default function UpdatePasswordPage() {
         overflow: 'hidden',
       }}>
         {/* ヘッダー */}
-        <div style={{ padding: '4.5rem 5rem 3rem', textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+        <div style={{ padding: '5rem 6rem 3.5rem', textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
           <div style={{ fontSize: '3rem', fontWeight: 900, letterSpacing: '0.22em', color: 'white', textShadow: '0 0 30px rgba(249,115,22,0.4)' }}>IGNIS</div>
           <div style={{ fontSize: '1.15rem', letterSpacing: '0.4em', color: 'rgba(255,255,255,0.45)', fontWeight: 600, marginTop: '0.3rem' }}>HR SYSTEM</div>
           <p style={{ fontSize: '1.6rem', fontWeight: 700, color: 'white', marginTop: '2rem', letterSpacing: '0.05em' }}>新しいパスワードの設定</p>
@@ -74,7 +74,7 @@ export default function UpdatePasswordPage() {
         </div>
 
         {/* フォーム */}
-        <div style={{ padding: '3.5rem 5rem 4.5rem' }}>
+        <div style={{ padding: '4rem 6rem 5rem' }}>
           {!ready && !error && (
             <div style={{ textAlign: 'center', fontSize: '1.5rem', color: 'rgba(255,255,255,0.5)', marginBottom: '2rem' }}>
               ⏳ 認証情報を確認中...
@@ -118,11 +118,11 @@ export default function UpdatePasswordPage() {
 }
 
 const labelStyle: React.CSSProperties = {
-  display: 'block', fontSize: '1.4rem', fontWeight: 600,
+  display: 'block', fontSize: '1.45rem', fontWeight: 600,
   color: 'rgba(255,255,255,0.65)', marginBottom: '0.8rem', letterSpacing: '0.05em',
 }
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '1.5rem 1.7rem', fontSize: '1.6rem',
+  width: '100%', padding: '1.6rem 1.8rem', fontSize: '1.7rem',
   background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.14)',
   borderRadius: '1.1rem', outline: 'none', color: 'white',
   transition: 'border-color 0.3s', boxSizing: 'border-box',

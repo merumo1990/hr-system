@@ -25,24 +25,26 @@ export default function Home() {
         maxWidth: '1400px',
       }}>
         <h1 style={{
-          fontSize: '10rem',
+          fontSize: '12rem',
           fontWeight: 900,
           color: 'white',
-          marginBottom: '2rem',
-          lineHeight: 1.1,
+          marginBottom: '1.5rem',
+          lineHeight: 1,
+          letterSpacing: '0.18em',
           textShadow: '0 10px 40px rgba(0, 0, 0, 0.6)',
         }}>
-          HR Management<br />System
+          IGNIS
         </h1>
 
         <p style={{
-          fontSize: '5rem',
-          color: 'rgba(220, 210, 255, 0.95)',
-          fontWeight: 'bold',
+          fontSize: '3rem',
+          color: 'rgba(220, 210, 255, 0.75)',
+          fontWeight: 600,
           marginBottom: '5rem',
+          letterSpacing: '0.5em',
           textShadow: '0 5px 20px rgba(0, 0, 0, 0.5)',
         }}>
-          従業員管理システム
+          HR SYSTEM
         </p>
 
         <a href="/login" style={{
