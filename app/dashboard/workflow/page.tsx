@@ -17,6 +17,7 @@ type WorkflowRequest = {
   approved_at: string | null
   approved_by: string | null
   rejection_reason: string | null
+  is_archived: boolean
 }
 
 const WORKFLOW_TYPES = ['住所変更', '扶養追加', '扶養削除', '氏名変更', '通勤経路変更']
@@ -40,6 +41,8 @@ const statusColor: Record<string, { bg: string; text: string }> = {
   '差し戻し': { bg: '#fee2e2', text: '#991b1b' },
 }
 
+const ARCHIVABLE_STATUSES = ['承認済み', '差し戻し']
+
 export default function WorkflowPage() {
   const router = useRouter()
   const [requests, setRequests] = useState<WorkflowRequest[]>([])
@@ -47,18 +50,70 @@ export default function WorkflowPage() {
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('すべて')
   const [filterType, setFilterType] = useState('すべて')
+  const [showArchived, setShowArchived] = useState(false)
+  const [archiving, setArchiving] = useState<number | null>(null)
+  const [bulkArchiving, setBulkArchiving] = useState(false)
+  const [showBulkConfirm, setShowBulkConfirm] = useState(false)
 
-  useEffect(() => { fetchRequests() }, [])
+  useEffect(() => { fetchRequests() }, [showArchived])
 
   async function fetchRequests() {
     setLoading(true)
-    const { data } = await supabase
+    const query = supabase
       .from('workflow_requests')
       .select('*')
       .neq('status', '再申請済み')
+      .eq('is_archived', showArchived)
       .order('created_at', { ascending: false })
+    const { data } = await query
     setRequests(data || [])
     setLoading(false)
+  }
+
+  async function handleArchive(id: number, e: React.MouseEvent) {
+    e.stopPropagation()
+    setArchiving(id)
+    try {
+      await supabase.from('workflow_requests').update({ is_archived: true }).eq('id', id)
+      await fetchRequests()
+    } catch (err) {
+      console.error(err)
+      alert('アーカイブに失敗しました')
+    } finally {
+      setArchiving(null)
+    }
+  }
+
+  async function handleUnarchive(id: number, e: React.MouseEvent) {
+    e.stopPropagation()
+    setArchiving(id)
+    try {
+      await supabase.from('workflow_requests').update({ is_archived: false }).eq('id', id)
+      await fetchRequests()
+    } catch (err) {
+      console.error(err)
+      alert('アーカイブ解除に失敗しました')
+    } finally {
+      setArchiving(null)
+    }
+  }
+
+  async function handleBulkArchive() {
+    setBulkArchiving(true)
+    try {
+      await supabase
+        .from('workflow_requests')
+        .update({ is_archived: true })
+        .in('status', ARCHIVABLE_STATUSES)
+        .eq('is_archived', false)
+      setShowBulkConfirm(false)
+      await fetchRequests()
+    } catch (err) {
+      console.error(err)
+      alert('一括アーカイブに失敗しました')
+    } finally {
+      setBulkArchiving(false)
+    }
   }
 
   const filtered = requests.filter(r => {
@@ -75,6 +130,11 @@ export default function WorkflowPage() {
     rejected: requests.filter(r => r.status === '差し戻し').length,
   }
 
+  // 通常ビューでアーカイブ可能な件数
+  const archivableCount = !showArchived
+    ? requests.filter(r => ARCHIVABLE_STATUSES.includes(r.status)).length
+    : 0
+
   const inp: React.CSSProperties = { width: '100%', padding: '1.1rem 1.5rem', fontSize: '1.5rem', border: '2px solid #e5e7eb', borderRadius: '1rem', outline: 'none', boxSizing: 'border-box' }
 
   return (
@@ -83,33 +143,66 @@ export default function WorkflowPage() {
       <div style={{ flex: 1, padding: '3rem', minWidth: 0 }}>
 
         {/* ヘッダー */}
-        <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
-          <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333', margin: '0 0 0.4rem' }}>ワークフロー管理</h1>
-          <p style={{ fontSize: '1.4rem', color: '#666', margin: 0 }}>従業員からの各種変更申請を管理します</p>
-        </div>
-
-        {/* 申請窓口 */}
-        <div style={{ background: 'white', borderRadius: '2rem', padding: '2.5rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
-          <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#333', marginBottom: '1.8rem' }}>申請窓口</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1.5rem' }}>
-            {TYPES.map(t => (
-              <button key={t.type} onClick={() => router.push(`/dashboard/workflow/new?type=${encodeURIComponent(t.type)}`)}
-                style={{ padding: '2rem', background: 'linear-gradient(135deg, #f8f9ff 0%, #f0f0ff 100%)', border: '2px solid #c7d2fe', borderRadius: '1.5rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s' }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'; e.currentTarget.style.border = '2px solid #667eea'; Array.from(e.currentTarget.children).forEach((c: Element) => { (c as HTMLElement).style.color = 'white' }) }}
-                onMouseLeave={e => { e.currentTarget.style.background = 'linear-gradient(135deg, #f8f9ff 0%, #f0f0ff 100%)'; e.currentTarget.style.border = '2px solid #c7d2fe'; Array.from(e.currentTarget.children).forEach((c: Element) => { (c as HTMLElement).style.color = '' }) }}
+        <div style={{ background: 'white', padding: '2rem 3rem', borderRadius: '2rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h1 style={{ fontSize: '3rem', fontWeight: 900, color: '#333', margin: '0 0 0.4rem' }}>ワークフロー管理</h1>
+            <p style={{ fontSize: '1.4rem', color: '#666', margin: 0 }}>従業員からの各種変更申請を管理します</p>
+          </div>
+          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+            {/* 一括アーカイブボタン（通常ビュー・アーカイブ可能件数がある時） */}
+            {!showArchived && archivableCount > 0 && (
+              <button
+                onClick={() => setShowBulkConfirm(true)}
+                style={{ padding: '1rem 1.8rem', background: '#f3f4f6', color: '#6b7280', border: '2px solid #d1d5db', borderRadius: '1rem', fontSize: '1.4rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.6rem' }}
               >
-                <div style={{ fontSize: '2.5rem', marginBottom: '0.8rem' }}>{t.icon}</div>
-                <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#333', marginBottom: '0.4rem' }}>{t.type}</div>
-                <div style={{ fontSize: '1.2rem', color: '#666' }}>{t.desc}</div>
+                📦 一括アーカイブ（{archivableCount}件）
               </button>
-            ))}
+            )}
+            {/* アーカイブ表示切替 */}
+            <button
+              onClick={() => { setShowArchived(v => !v); setSearch(''); setFilterStatus('すべて'); setFilterType('すべて') }}
+              style={{ padding: '1rem 1.8rem', background: showArchived ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'white', color: showArchived ? 'white' : '#667eea', border: '2px solid #667eea', borderRadius: '1rem', fontSize: '1.4rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.6rem' }}
+            >
+              {showArchived ? '← 通常表示に戻る' : '📂 アーカイブを見る'}
+            </button>
           </div>
         </div>
+
+        {/* アーカイブモードバナー */}
+        {showArchived && (
+          <div style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', padding: '1.5rem 2.5rem', borderRadius: '1.5rem', marginBottom: '2rem', display: 'flex', alignItems: 'center', gap: '1.2rem', boxShadow: '0 4px 15px rgba(102,126,234,0.3)' }}>
+            <span style={{ fontSize: '2rem' }}>📂</span>
+            <div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800 }}>アーカイブ表示中</div>
+              <div style={{ fontSize: '1.3rem', opacity: 0.9 }}>アーカイブ済みの申請を表示しています。通常表示に戻すには右上のボタンを押してください。</div>
+            </div>
+          </div>
+        )}
+
+        {/* 申請窓口（通常ビューのみ表示） */}
+        {!showArchived && (
+          <div style={{ background: 'white', borderRadius: '2rem', padding: '2.5rem', marginBottom: '3rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+            <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#333', marginBottom: '1.8rem' }}>申請窓口</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1.5rem' }}>
+              {TYPES.map(t => (
+                <button key={t.type} onClick={() => router.push(`/dashboard/workflow/new?type=${encodeURIComponent(t.type)}`)}
+                  style={{ padding: '2rem', background: 'linear-gradient(135deg, #f8f9ff 0%, #f0f0ff 100%)', border: '2px solid #c7d2fe', borderRadius: '1.5rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s' }}
+                  onMouseEnter={e => { e.currentTarget.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'; e.currentTarget.style.border = '2px solid #667eea'; Array.from(e.currentTarget.children).forEach((c: Element) => { (c as HTMLElement).style.color = 'white' }) }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'linear-gradient(135deg, #f8f9ff 0%, #f0f0ff 100%)'; e.currentTarget.style.border = '2px solid #c7d2fe'; Array.from(e.currentTarget.children).forEach((c: Element) => { (c as HTMLElement).style.color = '' }) }}
+                >
+                  <div style={{ fontSize: '2.5rem', marginBottom: '0.8rem' }}>{t.icon}</div>
+                  <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#333', marginBottom: '0.4rem' }}>{t.type}</div>
+                  <div style={{ fontSize: '1.2rem', color: '#666' }}>{t.desc}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* サマリーカード */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '2rem', marginBottom: '3rem' }}>
           {[
-            { label: '総申請数', value: counts.total,    color: '#667eea', icon: '📋' },
+            { label: showArchived ? 'アーカイブ総数' : '総申請数', value: counts.total,    color: '#667eea', icon: showArchived ? '📂' : '📋' },
             { label: '申請中',   value: counts.pending,  color: '#f59e0b', icon: '⏳' },
             { label: '承認済み', value: counts.approved, color: '#10b981', icon: '✅' },
             { label: '差し戻し', value: counts.rejected, color: '#ef4444', icon: '🔄' },
@@ -150,27 +243,31 @@ export default function WorkflowPage() {
           <div style={{ textAlign: 'center', padding: '4rem', fontSize: '1.6rem', color: '#666' }}>読み込み中...</div>
         ) : filtered.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '4rem', fontSize: '1.6rem', color: '#999' }}>
-            {requests.length === 0 ? '申請はまだありません。「＋ 新規申請」から申請を作成してください。' : '条件に一致する申請が見つかりません'}
+            {requests.length === 0
+              ? showArchived ? 'アーカイブされた申請はありません' : '申請はまだありません。「＋ 新規申請」から申請を作成してください。'
+              : '条件に一致する申請が見つかりません'}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
             {filtered.map(r => {
               const sc = statusColor[r.status] || { bg: '#f3f4f6', text: '#374151' }
+              const canArchive = !showArchived && ARCHIVABLE_STATUSES.includes(r.status)
               return (
                 <div
                   key={r.id}
                   onClick={() => router.push(`/dashboard/workflow/${r.id}`)}
-                  style={{ background: 'white', padding: '2rem 2.5rem', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: '2rem', cursor: 'pointer', border: '2px solid transparent', transition: 'all 0.15s' }}
+                  style={{ background: showArchived ? '#fafafa' : 'white', padding: '2rem 2.5rem', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', gap: '2rem', cursor: 'pointer', border: `2px solid ${showArchived ? '#e5e7eb' : 'transparent'}`, transition: 'all 0.15s' }}
                   onMouseEnter={e => (e.currentTarget.style.border = '2px solid #667eea')}
-                  onMouseLeave={e => (e.currentTarget.style.border = '2px solid transparent')}
+                  onMouseLeave={e => (e.currentTarget.style.border = `2px solid ${showArchived ? '#e5e7eb' : 'transparent'}`)}
                 >
-                  <div style={{ width: '5rem', height: '5rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', borderRadius: '1.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.4rem', flexShrink: 0 }}>
-                    {typeIcon[r.type] || '📋'}
+                  <div style={{ width: '5rem', height: '5rem', background: showArchived ? 'linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', borderRadius: '1.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.4rem', flexShrink: 0 }}>
+                    {showArchived ? '📂' : (typeIcon[r.type] || '📋')}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.5rem' }}>
-                      <span style={{ fontSize: '1.8rem', fontWeight: 700, color: '#333' }}>{r.type}</span>
+                      <span style={{ fontSize: '1.8rem', fontWeight: 700, color: showArchived ? '#9ca3af' : '#333' }}>{r.type}</span>
                       <span style={{ padding: '0.3rem 0.9rem', background: sc.bg, color: sc.text, borderRadius: '0.6rem', fontSize: '1.2rem', fontWeight: 700 }}>{r.status}</span>
+                      {showArchived && <span style={{ padding: '0.3rem 0.9rem', background: '#f3f4f6', color: '#9ca3af', borderRadius: '0.6rem', fontSize: '1.2rem', fontWeight: 700 }}>📂 アーカイブ済</span>}
                     </div>
                     <div style={{ fontSize: '1.4rem', color: '#666' }}>
                       👤 {r.employee_name || '（名前なし）'}
@@ -179,6 +276,25 @@ export default function WorkflowPage() {
                       {r.approved_at && <><span style={{ margin: '0 1rem', color: '#ddd' }}>|</span>承認日: {new Date(r.approved_at).toLocaleDateString('ja-JP')}</>}
                     </div>
                   </div>
+                  {/* アーカイブ / アーカイブ解除ボタン */}
+                  {canArchive && (
+                    <button
+                      onClick={e => handleArchive(r.id, e)}
+                      disabled={archiving === r.id}
+                      style={{ padding: '0.8rem 1.4rem', background: '#f3f4f6', color: '#6b7280', border: '1.5px solid #d1d5db', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}
+                    >
+                      {archiving === r.id ? '処理中...' : '📦 アーカイブ'}
+                    </button>
+                  )}
+                  {showArchived && (
+                    <button
+                      onClick={e => handleUnarchive(r.id, e)}
+                      disabled={archiving === r.id}
+                      style={{ padding: '0.8rem 1.4rem', background: '#eff6ff', color: '#3b82f6', border: '1.5px solid #93c5fd', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}
+                    >
+                      {archiving === r.id ? '処理中...' : '↩ 戻す'}
+                    </button>
+                  )}
                   <div style={{ color: '#667eea', fontSize: '2rem', flexShrink: 0 }}>›</div>
                 </div>
               )
@@ -186,6 +302,30 @@ export default function WorkflowPage() {
           </div>
         )}
         <div style={{ marginTop: '2rem', textAlign: 'center', fontSize: '1.4rem', color: '#999' }}>{filtered.length}件表示</div>
+
+        {/* 一括アーカイブ確認モーダル */}
+        {showBulkConfirm && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
+            <div style={{ background: 'white', borderRadius: '2rem', padding: '3rem', maxWidth: '480px', width: '90%', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }}>
+              <div style={{ fontSize: '3rem', textAlign: 'center', marginBottom: '1.5rem' }}>📦</div>
+              <h2 style={{ fontSize: '2rem', fontWeight: 800, color: '#333', textAlign: 'center', marginBottom: '1rem' }}>一括アーカイブの確認</h2>
+              <p style={{ fontSize: '1.5rem', color: '#666', textAlign: 'center', marginBottom: '0.8rem', lineHeight: 1.7 }}>
+                承認済み・差し戻し済みの申請 <strong style={{ color: '#667eea' }}>{archivableCount}件</strong> をアーカイブします。
+              </p>
+              <p style={{ fontSize: '1.3rem', color: '#999', textAlign: 'center', marginBottom: '2.5rem' }}>
+                アーカイブ後も「アーカイブを見る」から確認・復元できます。
+              </p>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <button onClick={() => setShowBulkConfirm(false)} style={{ flex: 1, padding: '1.2rem', background: '#f3f4f6', color: '#555', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer' }}>
+                  キャンセル
+                </button>
+                <button onClick={handleBulkArchive} disabled={bulkArchiving} style={{ flex: 1, padding: '1.2rem', background: bulkArchiving ? '#9ca3af' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: bulkArchiving ? 'not-allowed' : 'pointer' }}>
+                  {bulkArchiving ? '処理中...' : 'アーカイブする'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
