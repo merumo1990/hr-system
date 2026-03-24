@@ -17,12 +17,12 @@ export async function GET(req: NextRequest) {
 
   // まず新カラム含むSELECTを試みる。カラム未追加時は基本SELECTにフォールバック
   let res = await fetch(
-    `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}&select=id,title,content,status,employee_name,employee_id,agreed_at,requested_at`,
+    `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}&select=id,title,content,file_path,status,employee_name,employee_id,agreed_at,requested_at`,
     { headers }
   )
   if (!res.ok) {
     res = await fetch(
-      `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}&select=id,title,content,status,employee_name,employee_id`,
+      `${SUPABASE_URL}/rest/v1/documents?id=eq.${id}&select=id,title,content,file_path,status,employee_name,employee_id`,
       { headers }
     )
   }
