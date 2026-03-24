@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import Link from 'next/link'
+import BackgroundCanvas from '@/app/components/BackgroundCanvas'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -57,15 +58,50 @@ const handleLogin = async (e: React.FormEvent) => {
       minHeight: '100vh',
       alignItems: 'center',
       justifyContent: 'center',
-      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+      position: 'relative',
+      overflow: 'hidden',
+      background: 'linear-gradient(135deg, #0f0c29 0%, #302b63 40%, #24243e 70%, #1a1a3e 100%)',
     }}>
+      {/* Canvas背景アニメーション */}
+      <BackgroundCanvas opacity={0.5} />
+
+      {/* 色オーバーレイ */}
       <div style={{
-        background: 'white',
+        position: 'absolute',
+        inset: 0,
+        background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(118, 75, 162, 0.25) 100%)',
+        zIndex: 2,
+      }}></div>
+
+      {/* 光るアクセント */}
+      <div style={{
+        position: 'absolute',
+        top: '-150px',
+        right: '-150px',
+        width: '600px',
+        height: '600px',
+        background: 'radial-gradient(circle, rgba(102, 126, 234, 0.15) 0%, transparent 70%)',
+        zIndex: 2,
+      }}></div>
+      <div style={{
+        position: 'absolute',
+        bottom: '-150px',
+        left: '-150px',
+        width: '600px',
+        height: '600px',
+        background: 'radial-gradient(circle, rgba(118, 75, 162, 0.15) 0%, transparent 70%)',
+        zIndex: 2,
+      }}></div>
+      <div style={{
+        position: 'relative',
+        zIndex: 10,
+        background: 'rgba(255, 255, 255, 0.97)',
         padding: '4rem',
         borderRadius: '2rem',
-        boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
+        boxShadow: '0 20px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255,255,255,0.1)',
         maxWidth: '450px',
         width: '90%',
+        backdropFilter: 'blur(20px)',
       }}>
         <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
           <h1 style={{
