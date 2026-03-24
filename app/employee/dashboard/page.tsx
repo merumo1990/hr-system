@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Image from 'next/image'
 import { supabase } from '@/lib/supabase'
 
 interface Employee {
@@ -212,15 +213,7 @@ export default function EmployeeDashboard() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           {/* IGNISロゴ */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <svg width="32" height="32" viewBox="0 0 40 44" fill="none">
-              <defs>
-                <linearGradient id="dash-flame" x1="20" y1="44" x2="20" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#fbbf24" />
-                  <stop offset="100%" stopColor="#ffffff" />
-                </linearGradient>
-              </defs>
-              <path d="M20 2 C20 2 30 12 30 22 C30 28 26 32 22 33 C24 29 23 25 20 22 C17 25 16 29 18 33 C14 32 10 28 10 22 C10 12 20 2 20 2Z" fill="url(#dash-flame)" />
-            </svg>
+            <Image src="/ignis-logo.svg" alt="IGNIS" width={44} height={55} style={{ filter: 'drop-shadow(0 0 8px rgba(249,115,22,0.7))' }} />
             <div>
               <div style={{ fontSize: '1.8rem', fontWeight: 900, letterSpacing: '0.15em', lineHeight: 1 }}>IGNIS</div>
               <div style={{ fontSize: '1rem', letterSpacing: '0.2em', opacity: 0.8, lineHeight: 1, marginTop: '0.2rem' }}>HR SYSTEM</div>
