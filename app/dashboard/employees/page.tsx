@@ -375,6 +375,17 @@ export default function EmployeesPage() {
       ])
       const { error } = await supabase.from('employees').delete().eq('id', eid)
       if (error) throw error
+
+      // Supabase Auth ユーザーも削除（同じメールで再招待できるようにする）
+      const authUserId = selectedEmployee.auth_user_id
+      if (authUserId) {
+        await fetch('/api/delete-auth-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ auth_user_id: authUserId }),
+        }).catch(e => console.warn('Auth削除失敗（無視）:', e))
+      }
+
       alert('従業員を削除しました')
       setShowDeleteConfirm(false)
       fetchAll()
