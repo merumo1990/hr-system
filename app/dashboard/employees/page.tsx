@@ -620,9 +620,7 @@ export default function EmployeesPage() {
                     </div>
                   </th>
                 ))}
-                <th style={thStyle}>詳細</th>
-                <th style={thStyle}>編集</th>
-                <th style={thStyle}>削除</th>
+                <th style={{ ...thStyle, textAlign: 'center' }}>従業員操作メニュー</th>
               </tr>
             </thead>
             <tbody>
@@ -671,18 +669,16 @@ export default function EmployeesPage() {
                     </td>
                   ))}
                   <td style={{ ...tdStyle, textAlign: 'center' }}>
-                    <button onClick={() => router.push(`/dashboard/employees/${emp.id}`)} style={{ padding: '0.6rem 1.2rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>詳細</button>
-                  </td>
-                  <td style={{ ...tdStyle, textAlign: 'center' }}>
-                    <button onClick={() => router.push(`/dashboard/employees/${emp.id}/edit`)} style={{ padding: '0.6rem 1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>編集</button>
-                  </td>
-                  <td style={{ ...tdStyle, textAlign: 'center' }}>
-                    <button onClick={() => handleDeleteClick(emp)} style={{ padding: '0.6rem 1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>削除</button>
+                    <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center' }}>
+                      <button onClick={() => router.push(`/dashboard/employees/${emp.id}`)} style={{ padding: '0.6rem 1.2rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>詳細</button>
+                      <button onClick={() => router.push(`/dashboard/employees/${emp.id}/edit`)} style={{ padding: '0.6rem 1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>編集</button>
+                      <button onClick={() => handleDeleteClick(emp)} style={{ padding: '0.6rem 1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>削除</button>
+                    </div>
                   </td>
                 </tr>
               ))}
               {filteredEmployees.length === 0 && (
-                <tr><td colSpan={visibleColumns.length + 3} style={{ padding: '4rem', textAlign: 'center', color: '#999', fontSize: '1.6rem' }}>該当する従業員が見つかりませんでした</td></tr>
+                <tr><td colSpan={visibleColumns.length + 1} style={{ padding: '4rem', textAlign: 'center', color: '#999', fontSize: '1.6rem' }}>該当する従業員が見つかりませんでした</td></tr>
               )}
             </tbody>
           </table>
