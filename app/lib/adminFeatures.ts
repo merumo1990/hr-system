@@ -17,6 +17,7 @@ export const ADMIN_FEATURES: AdminFeature[] = [
   { key: 'documents',      label: '書類管理',         icon: '📄', href: '/dashboard/documents',   description: '書類のアップロード・テンプレート・合意依頼' },
   { key: 'workflow',       label: 'ワークフロー',     icon: '📋', href: '/dashboard/workflow',    description: '申請の承認・差し戻し' },
   { key: 'mynumber',       label: 'マイナンバー',     icon: '🔒', href: '/dashboard/mynumber',    description: 'マイナンバーの管理・収集' },
+  { key: 'e_gov',          label: '電子申請',         icon: '📮', href: '/dashboard/e-gov',       description: 'e-Gov電子申請用CSVの作成（社会保険・雇用保険）' },
   { key: 'settings',       label: '設定',             icon: '⚙️', href: '/dashboard/settings',    description: 'システム設定・フォームフィールド管理' },
   { key: 'settings_roles', label: 'ロール管理',       icon: '🎭', href: '/dashboard/settings/roles', description: 'ロールの作成・権限設定・割り当て（全権管理者推奨）' },
 ]

@@ -11,6 +11,7 @@ const MENU_ITEMS = [
   { href: '/dashboard/documents',   icon: '📄', label: '書類管理',       featureKey: 'documents' },
   { href: '/dashboard/workflow',    icon: '📋', label: 'ワークフロー',   featureKey: 'workflow' },
   { href: '/dashboard/mynumber',    icon: '🔒', label: 'マイナンバー',   featureKey: 'mynumber' },
+  { href: '/dashboard/e-gov',       icon: '📮', label: '電子申請',       featureKey: 'e_gov' },
   { href: '/dashboard/settings',    icon: '⚙️', label: '設定',           featureKey: 'settings' },
 ]
 
