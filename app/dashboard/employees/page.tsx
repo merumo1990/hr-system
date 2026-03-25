@@ -57,10 +57,9 @@ interface FilterGroup { id: string; conditions: FilterCondition[] }
 const mkId = () => Math.random().toString(36).slice(2)
 const mkCond = (field = ''): FilterCondition => ({ id: mkId(), field, op: 'eq', values: [] })
 const mkGroup = (): FilterGroup => ({ id: mkId(), conditions: [mkCond()] })
-const FIXED_COL_KEYS = new Set(['id', 'name'])
+const FIXED_COL_KEYS = new Set(['name'])
 
 const FIXED_COLUMNS: Column[] = [
-  { key: 'id',              label: 'ID',         width: '70px',  visible: true,  filterable: false, filterValues: [] },
   { key: 'name',            label: '名前',       width: '150px', visible: true,  filterable: false, filterValues: [] },
   { key: 'email',           label: 'メール',     width: '200px', visible: true,  filterable: false, filterValues: [] },
   { key: 'department',      label: '部署',       width: '120px', visible: true,  filterable: true,  filterValues: [] },
