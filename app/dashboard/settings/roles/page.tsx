@@ -36,16 +36,17 @@ function getRoleColor(role: Role): string {
 
 export default function RolesPage() {
   const router = useRouter()
-  const { getPermission, roleName } = useAdminContext()
+  const { getPermission, roleName, isAdminRole } = useAdminContext()
   const myPerm = getPermission('settings_roles')
   const readOnly = myPerm === 'view'
   // 全権管理者ロールは全権管理者本人のみ編集可能
   const isSuperAdmin = roleName === '全権管理者'
 
-  // hidden の場合はリダイレクト
+  // hidden かつ管理者ロールでもない場合のみリダイレクト
+  // 管理者ロールは常にこのページにアクセス可能（全権管理者以外のロールを編集するため）
   useEffect(() => {
-    if (myPerm === 'hidden') router.push('/dashboard/settings')
-  }, [myPerm])
+    if (myPerm === 'hidden' && !isAdminRole) router.push('/dashboard/settings')
+  }, [myPerm, isAdminRole])
 
   const [roles, setRoles] = useState<Role[]>([])
   const [loading, setLoading] = useState(true)

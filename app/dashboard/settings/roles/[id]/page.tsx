@@ -43,11 +43,12 @@ export default function RolePermissionsPage() {
   const router = useRouter()
   const params = useParams()
   const roleId = Number(params.id)
-  const { getPermission: myGetPerm } = useAdminContext()
+  const { getPermission: myGetPerm, roleName: myRoleName, isAdminRole } = useAdminContext()
 
   // 現在のログインユーザーがロール設定を編集できるか
   const myRolePerm = myGetPerm('settings_roles')
   const readOnly = myRolePerm === 'view'
+  const isSuperAdmin = myRoleName === '全権管理者'
 
   const [role, setRole] = useState<Role | null>(null)
   const [fields, setFields] = useState<FormField[]>([])
@@ -62,10 +63,11 @@ export default function RolePermissionsPage() {
   const [roleDesc, setRoleDesc] = useState('')
   const [assignedCount, setAssignedCount] = useState(0)
 
-  // hidden の場合はリダイレクト
+  // hidden かつ管理者ロールでもない場合のみリダイレクト
+  // 管理者ロールは管理者・従業員ロールの権限設定ページにアクセス可能
   useEffect(() => {
-    if (myRolePerm === 'hidden') router.push('/dashboard/settings')
-  }, [myRolePerm])
+    if (myRolePerm === 'hidden' && !isAdminRole) router.push('/dashboard/settings')
+  }, [myRolePerm, isAdminRole])
 
   useEffect(() => {
     Promise.all([
@@ -76,6 +78,11 @@ export default function RolePermissionsPage() {
       supabase.from('employees').select('id, name, department, employee_id, role_id').order('name'),
     ]).then(([roleRes, fieldRes, catRes, permRes, empRes]) => {
       if (!roleRes.data) { router.push('/dashboard/settings/roles'); return }
+      // 管理者は全権管理者ロールの設定ページにアクセス不可
+      if (roleRes.data.name === '全権管理者' && !isSuperAdmin) {
+        router.push('/dashboard/settings/roles')
+        return
+      }
       setRole(roleRes.data)
       setRoleName(roleRes.data.name)
       setRoleDesc(roleRes.data.description || '')
