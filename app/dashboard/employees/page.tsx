@@ -668,7 +668,7 @@ export default function EmployeesPage() {
                     </div>
                   </th>
                 ))}
-                <th style={{ ...thStyle, textAlign: 'center', minWidth: '180px' }}>従業員操作メニュー</th>
+                <th style={{ ...thStyle, textAlign: 'center', width: '160px' }}>従業員操作メニュー</th>
               </tr>
             </thead>
             <tbody>
@@ -1022,8 +1022,8 @@ export default function EmployeesPage() {
 }
 
 
-const thStyle: React.CSSProperties = { padding: '1.5rem', fontSize: '1.5rem', fontWeight: 'bold', textAlign: 'left', whiteSpace: 'nowrap' }
-const tdStyle: React.CSSProperties = { padding: '1.5rem', fontSize: '1.4rem', borderBottom: '1px solid #e5e7eb', whiteSpace: 'nowrap' }
+const thStyle: React.CSSProperties = { padding: '1.5rem 2rem', fontSize: '1.5rem', fontWeight: 'bold', textAlign: 'left', whiteSpace: 'nowrap' }
+const tdStyle: React.CSSProperties = { padding: '1.5rem 2rem', fontSize: '1.4rem', borderBottom: '1px solid #e5e7eb', whiteSpace: 'nowrap' }
 const overlayStyle: React.CSSProperties = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }
 const modalStyle: React.CSSProperties = { background: 'white', borderRadius: '1.5rem', width: '90%', maxHeight: '85vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }
 const modalHeaderStyle: React.CSSProperties = { padding: '2rem 2.5rem', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: 'white', zIndex: 1 }
