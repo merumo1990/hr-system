@@ -70,8 +70,20 @@ const FIXED_COLUMNS: Column[] = [
   { key: 'age',             label: '年齢',       width: '80px',  visible: false, filterable: false, filterValues: [] },
   { key: 'gender',          label: '性別',       width: '80px',  visible: false, filterable: true,  filterValues: ['男性', '女性', 'その他'] },
   { key: 'join_date',       label: '入社日',     width: '130px', visible: true,  filterable: false, filterValues: [] },
+  { key: 'tenure_years',    label: '在籍年数',   width: '100px', visible: false, filterable: false, filterValues: [] },
   { key: 'status',          label: 'ステータス', width: '120px', visible: true,  filterable: true,  filterValues: ['在籍', '休職', '退職', '入社前'] },
 ]
+
+const calcTenure = (joinDate: string): string => {
+  if (!joinDate) return '-'
+  const join = new Date(joinDate)
+  const now = new Date()
+  const months = (now.getFullYear() - join.getFullYear()) * 12 + (now.getMonth() - join.getMonth())
+  if (months < 0) return '-'
+  const y = Math.floor(months / 12)
+  const m = months % 12
+  return y > 0 ? (m > 0 ? `${y}年${m}か月` : `${y}年`) : `${m}か月`
+}
 
 const toWareki = (dateStr: string): string => {
   if (!dateStr) return ''
@@ -601,7 +613,9 @@ export default function EmployeesPage() {
                     </div>
                   </th>
                 ))}
-                <th style={thStyle}>操作</th>
+                <th style={thStyle}>詳細</th>
+                <th style={thStyle}>編集</th>
+                <th style={thStyle}>削除</th>
               </tr>
             </thead>
             <tbody>
@@ -638,22 +652,26 @@ export default function EmployeesPage() {
                         })()
                       ) : col.key === 'join_date' ? (
                         formatDate(emp[col.key], dateMode)
+                      ) : col.key === 'tenure_years' ? (
+                        calcTenure(emp.join_date)
                       ) : (
                         emp[col.key] ?? '-'
                       )}
                     </td>
                   ))}
-                  <td style={tdStyle}>
-                    <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center' }}>
-                      <button onClick={() => router.push(`/dashboard/employees/${emp.id}`)} style={{ padding: '0.6rem 1.2rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>詳細</button>
-                      <button onClick={() => router.push(`/dashboard/employees/${emp.id}/edit`)} style={{ padding: '0.6rem 1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>編集</button>
-                      <button onClick={() => handleDeleteClick(emp)} style={{ padding: '0.6rem 1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>削除</button>
-                    </div>
+                  <td style={{ ...tdStyle, textAlign: 'center' }}>
+                    <button onClick={() => router.push(`/dashboard/employees/${emp.id}`)} style={{ padding: '0.6rem 1.2rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>詳細</button>
+                  </td>
+                  <td style={{ ...tdStyle, textAlign: 'center' }}>
+                    <button onClick={() => router.push(`/dashboard/employees/${emp.id}/edit`)} style={{ padding: '0.6rem 1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>編集</button>
+                  </td>
+                  <td style={{ ...tdStyle, textAlign: 'center' }}>
+                    <button onClick={() => handleDeleteClick(emp)} style={{ padding: '0.6rem 1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>削除</button>
                   </td>
                 </tr>
               ))}
               {filteredEmployees.length === 0 && (
-                <tr><td colSpan={visibleColumns.length + 1} style={{ padding: '4rem', textAlign: 'center', color: '#999', fontSize: '1.6rem' }}>該当する従業員が見つかりませんでした</td></tr>
+                <tr><td colSpan={visibleColumns.length + 3} style={{ padding: '4rem', textAlign: 'center', color: '#999', fontSize: '1.6rem' }}>該当する従業員が見つかりませんでした</td></tr>
               )}
             </tbody>
           </table>
