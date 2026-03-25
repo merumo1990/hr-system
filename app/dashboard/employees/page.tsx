@@ -43,6 +43,22 @@ interface Column {
   filterValues: string[]
 }
 
+// ---- SmartHR-style filter types ----
+type FilterOp = 'eq' | 'neq' | 'empty' | 'notempty'
+type JoinOp = 'and' | 'or'
+const OP_LABELS: Record<FilterOp, string> = {
+  eq: 'が次に等しい',
+  neq: 'が次に等しくない',
+  empty: 'が空である',
+  notempty: 'が空ではない',
+}
+interface FilterCondition { id: string; field: string; op: FilterOp; values: string[] }
+interface FilterGroup { id: string; conditions: FilterCondition[] }
+const mkId = () => Math.random().toString(36).slice(2)
+const mkCond = (field = ''): FilterCondition => ({ id: mkId(), field, op: 'eq', values: [] })
+const mkGroup = (): FilterGroup => ({ id: mkId(), conditions: [mkCond()] })
+const FIXED_COL_KEYS = new Set(['id', 'name'])
+
 const FIXED_COLUMNS: Column[] = [
   { key: 'id',              label: 'ID',         width: '70px',  visible: true,  filterable: false, filterValues: [] },
   { key: 'name',            label: '名前',       width: '150px', visible: true,  filterable: false, filterValues: [] },
@@ -102,10 +118,17 @@ export default function EmployeesPage() {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [hoveredRow, setHoveredRow] = useState<number | null>(null)
-  const [activeFilters, setActiveFilters] = useState<Record<string, string[]>>({})
-  const [tempFilters, setTempFilters] = useState<Record<string, string[]>>({})
   const [showFilterModal, setShowFilterModal] = useState(false)
   const [showColumnModal, setShowColumnModal] = useState(false)
+  // SmartHR-style filter
+  const [filterGroups, setFilterGroups] = useState<FilterGroup[]>([])
+  const [joinOps, setJoinOps] = useState<JoinOp[]>([])
+  const [tempFilterGroups, setTempFilterGroups] = useState<FilterGroup[]>([])
+  const [tempJoinOps, setTempJoinOps] = useState<JoinOp[]>([])
+  const [openValDrop, setOpenValDrop] = useState<string | null>(null)
+  // Column modal
+  const [colSearch, setColSearch] = useState('')
+  const [tempCols, setTempCols] = useState<Column[]>([])
   const [showCsvModal, setShowCsvModal] = useState(false)
   const [columns, setColumns] = useState<Column[]>(FIXED_COLUMNS.map(c => ({ ...c })))
   const [sortKey, setSortKey] = useState('')
@@ -329,29 +352,82 @@ export default function EmployeesPage() {
     else { setSortKey(key); setSortOrder('asc') }
   }
 
-  const toggleTempFilter = (key: string, value: string) => {
-    setTempFilters(prev => {
-      const cur = prev[key] || []
-      if (cur.includes(value)) {
-        const next = cur.filter(v => v !== value)
-        if (!next.length) { const n = { ...prev }; delete n[key]; return n }
-        return { ...prev, [key]: next }
-      }
-      return { ...prev, [key]: [...cur, value] }
+  // ---- Filter group handlers ----
+  const openFilterModal = () => {
+    const init = filterGroups.length > 0
+      ? filterGroups.map(g => ({ ...g, conditions: g.conditions.map(c => ({ ...c, values: [...c.values] })) }))
+      : [mkGroup()]
+    setTempFilterGroups(init)
+    setTempJoinOps([...joinOps])
+    setOpenValDrop(null)
+    setShowFilterModal(true)
+  }
+  const applyFilters = () => { setFilterGroups(tempFilterGroups); setJoinOps(tempJoinOps); setShowFilterModal(false) }
+  const clearAllFilters = () => { setFilterGroups([]); setJoinOps([]); setTempFilterGroups([]); setTempJoinOps([]); setShowFilterModal(false) }
+
+  const updateCond = (gid: string, cid: string, patch: Partial<FilterCondition>) =>
+    setTempFilterGroups(prev => prev.map(g => g.id !== gid ? g : {
+      ...g, conditions: g.conditions.map(c => c.id !== cid ? c : { ...c, ...patch })
+    }))
+
+  const addCond = (gid: string) =>
+    setTempFilterGroups(prev => prev.map(g => g.id !== gid ? g : { ...g, conditions: [...g.conditions, mkCond()] }))
+
+  const removeCond = (gid: string, cid: string) =>
+    setTempFilterGroups(prev => {
+      const next = prev.map(g => g.id !== gid ? g : { ...g, conditions: g.conditions.filter(c => c.id !== cid) }).filter(g => g.conditions.length > 0)
+      setTempJoinOps(jo => jo.slice(0, Math.max(0, next.length - 1)))
+      return next
     })
+
+  const addGroup = () => { setTempFilterGroups(prev => [...prev, mkGroup()]); setTempJoinOps(prev => [...prev, 'or']) }
+
+  const removeGroup = (gid: string) =>
+    setTempFilterGroups(prev => {
+      const idx = prev.findIndex(g => g.id === gid)
+      const next = prev.filter(g => g.id !== gid)
+      setTempJoinOps(jo => { const j = [...jo]; j.splice(Math.max(0, idx - 1), 1); return j.slice(0, Math.max(0, next.length - 1)) })
+      return next
+    })
+
+  const toggleJoinOp = (i: number) => setTempJoinOps(prev => prev.map((op, idx) => idx === i ? (op === 'and' ? 'or' : 'and') : op))
+
+  const toggleCondValue = (gid: string, cid: string, value: string) => {
+    const g = tempFilterGroups.find(g => g.id === gid)
+    const c = g?.conditions.find(c => c.id === cid)
+    const cur = c?.values || []
+    updateCond(gid, cid, { values: cur.includes(value) ? cur.filter(v => v !== value) : [...cur, value] })
   }
 
-  const openFilterModal = () => { setTempFilters(activeFilters); setShowFilterModal(true) }
-  const applyFilters = () => { setActiveFilters(tempFilters); setShowFilterModal(false) }
-  const clearAllFilters = () => { setTempFilters({}); setActiveFilters({}); setShowFilterModal(false) }
+  const getFieldOptions = (fieldKey: string) => columns.find(c => c.key === fieldKey)?.filterValues || []
 
-  const removeFilter = (key: string, value: string) => {
-    setActiveFilters(prev => {
-      const next = (prev[key] || []).filter(v => v !== value)
-      if (!next.length) { const n = { ...prev }; delete n[key]; return n }
-      return { ...prev, [key]: next }
+  // ---- Column modal handlers ----
+  const openColumnModal = () => { setTempCols(columns.map(c => ({ ...c }))); setColSearch(''); setShowColumnModal(true) }
+  const applyColumns = () => { setColumns(tempCols); setShowColumnModal(false) }
+  const colMoveToVisible = (key: string) => setTempCols(prev => prev.map(c => c.key === key ? { ...c, visible: true } : c))
+  const colMoveToHidden = (key: string) => { if (!FIXED_COL_KEYS.has(key)) setTempCols(prev => prev.map(c => c.key === key ? { ...c, visible: false } : c)) }
+  const colMoveUp = (key: string) =>
+    setTempCols(prev => {
+      const vis = prev.filter(c => c.visible)
+      const idx = vis.findIndex(c => c.key === key)
+      if (idx <= 0) return prev
+      const res = [...prev]
+      const ai = res.findIndex(c => c.key === key)
+      const bi = res.findIndex(c => c.key === vis[idx - 1].key)
+      ;[res[ai], res[bi]] = [res[bi], res[ai]]
+      return res
     })
-  }
+  const colMoveDown = (key: string) =>
+    setTempCols(prev => {
+      const vis = prev.filter(c => c.visible)
+      const idx = vis.findIndex(c => c.key === key)
+      if (idx >= vis.length - 1) return prev
+      const res = [...prev]
+      const ai = res.findIndex(c => c.key === key)
+      const bi = res.findIndex(c => c.key === vis[idx + 1].key)
+      ;[res[ai], res[bi]] = [res[bi], res[ai]]
+      return res
+    })
 
   const toggleColumn = (key: string) => {
     setColumns(prev => prev.map(c => c.key === key ? { ...c, visible: !c.visible } : c))
@@ -395,12 +471,28 @@ export default function EmployeesPage() {
     }
   }
 
+  const matchCond = (emp: Employee, cond: FilterCondition): boolean => {
+    const val = String(emp[cond.field] ?? '')
+    if (cond.op === 'empty') return !val
+    if (cond.op === 'notempty') return !!val
+    if (cond.op === 'eq') return cond.values.length === 0 || cond.values.includes(val)
+    if (cond.op === 'neq') return cond.values.length === 0 || !cond.values.includes(val)
+    return true
+  }
+  const matchGroup = (emp: Employee, g: FilterGroup) => g.conditions.every(c => !c.field || matchCond(emp, c))
+
   const filteredEmployees = employees
     .filter(emp => {
       const bizName = `${emp.business_last_name || ''} ${emp.business_first_name || ''}`.trim()
-      const matchSearch = emp.name.includes(searchTerm) || bizName.includes(searchTerm) || emp.email.includes(searchTerm) || emp.department.includes(searchTerm)
-      const matchFilters = Object.entries(activeFilters).every(([key, vals]) => vals.includes(emp[key]))
-      return matchSearch && matchFilters
+      const matchSearch = !searchTerm || emp.name.includes(searchTerm) || bizName.includes(searchTerm) || emp.email.includes(searchTerm) || (emp.department || '').includes(searchTerm)
+      if (!matchSearch) return false
+      if (filterGroups.length === 0) return true
+      let result = matchGroup(emp, filterGroups[0])
+      for (let i = 1; i < filterGroups.length; i++) {
+        const gr = matchGroup(emp, filterGroups[i])
+        result = joinOps[i - 1] === 'and' ? result && gr : result || gr
+      }
+      return result
     })
     .sort((a, b) => {
       if (!sortKey) return 0
@@ -408,7 +500,7 @@ export default function EmployeesPage() {
       return sortOrder === 'asc' ? av.localeCompare(bv, 'ja') : bv.localeCompare(av, 'ja')
     })
 
-  const activeFilterCount = Object.values(activeFilters).flat().length
+  const activeFilterCount = filterGroups.reduce((acc, g) => acc + g.conditions.filter(c => c.field).length, 0)
   const visibleColumns = columns.filter(c => c.visible)
   const filterableColumns = columns.filter(c => c.filterable && c.filterValues.length > 0)
 
@@ -460,7 +552,7 @@ export default function EmployeesPage() {
               ▼ フィルター
               {activeFilterCount > 0 && <span style={{ background: '#4f46e5', color: 'white', borderRadius: '9999px', padding: '0.1rem 0.7rem', fontSize: '1.2rem', fontWeight: 'bold' }}>{activeFilterCount}</span>}
             </button>
-            <button onClick={() => setShowColumnModal(true)} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.8rem 1.5rem', background: 'white', color: '#555', border: '2px solid #d1d5db', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>☰ 表示項目</button>
+            <button onClick={openColumnModal} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.8rem 1.5rem', background: 'white', color: '#555', border: '2px solid #d1d5db', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>☰ 表示項目</button>
             {/* CSV ボタン */}
             <button onClick={() => { setImportResult(null); setShowCsvModal(true) }} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.8rem 1.5rem', background: 'white', color: '#059669', border: '2px solid #6ee7b7', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
               📊 CSV
@@ -478,18 +570,16 @@ export default function EmployeesPage() {
           </div>
           {activeFilterCount > 0 && (
             <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap', marginTop: '1rem', alignItems: 'center' }}>
-              <span style={{ fontSize: '1.3rem', color: '#666', fontWeight: 600 }}>適用中:</span>
-              {Object.entries(activeFilters).map(([key, vals]) =>
-                vals.map(value => {
-                  const col = columns.find(c => c.key === key)
-                  return (
-                    <span key={`${key}-${value}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.4rem 1rem', background: '#eef2ff', color: '#4f46e5', border: '1px solid #c7d2fe', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
-                      {col?.label}: {value}
-                      <button onClick={() => removeFilter(key, value)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#4f46e5', fontSize: '1.4rem', lineHeight: 1, padding: 0 }}>×</button>
-                    </span>
-                  )
-                })
-              )}
+              <span style={{ fontSize: '1.3rem', color: '#666', fontWeight: 600 }}>フィルター適用中:</span>
+              {filterGroups.map((g, gi) => g.conditions.filter(c => c.field).map((c, ci) => {
+                const col = columns.find(col => col.key === c.field)
+                const label = c.values.length > 0 ? `${col?.label} ${OP_LABELS[c.op]} ${c.values.join(', ')}` : `${col?.label} ${OP_LABELS[c.op]}`
+                return (
+                  <span key={`${g.id}-${c.id}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.4rem 1rem', background: '#eef2ff', color: '#4f46e5', border: '1px solid #c7d2fe', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
+                    {label}
+                  </span>
+                )
+              }))}
               <button onClick={clearAllFilters} style={{ padding: '0.4rem 1rem', background: 'none', color: '#ef4444', border: '1px solid #fca5a5', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer' }}>すべてクリア</button>
             </div>
           )}
@@ -574,31 +664,107 @@ export default function EmployeesPage() {
         </div>
       </div>
 
-      {/* フィルターモーダル */}
+      {/* フィルターモーダル (SmartHR style) */}
       {showFilterModal && (
-        <div style={overlayStyle}>
-          <div style={{ ...modalStyle, maxWidth: '680px' }}>
+        <div style={overlayStyle} onClick={() => setOpenValDrop(null)}>
+          <div style={{ ...modalStyle, maxWidth: '860px' }} onClick={e => e.stopPropagation()}>
             <div style={modalHeaderStyle}>
               <h2 style={modalTitleStyle}>フィルター設定</h2>
               <button onClick={() => setShowFilterModal(false)} style={closeBtn}>×</button>
             </div>
-            <div style={{ padding: '2rem 2.5rem' }}>
-              {filterableColumns.length === 0 && <p style={{ fontSize: '1.4rem', color: '#999' }}>フィルター可能な項目がありません</p>}
-              {filterableColumns.map((col, i) => (
-                <div key={col.key} style={{ marginBottom: i < filterableColumns.length - 1 ? '2rem' : 0, paddingBottom: i < filterableColumns.length - 1 ? '2rem' : 0, borderBottom: i < filterableColumns.length - 1 ? '1px solid #f3f4f6' : 'none' }}>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#374151', marginBottom: '1rem' }}>{col.label}</div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.8rem' }}>
-                    {col.filterValues.map(value => {
-                      const selected = (tempFilters[col.key] || []).includes(value)
-                      return (
-                        <button key={value} onClick={() => toggleTempFilter(col.key, value)} style={{ padding: '0.7rem 1.5rem', background: selected ? '#4f46e5' : 'white', color: selected ? 'white' : '#374151', border: `2px solid ${selected ? '#4f46e5' : '#d1d5db'}`, borderRadius: '9999px', fontSize: '1.4rem', fontWeight: selected ? 'bold' : 'normal', cursor: 'pointer' }}>
-                          {selected && '✓ '}{value}
-                        </button>
-                      )
-                    })}
+            <div style={{ padding: '2rem 2.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {tempFilterGroups.map((grp, gi) => (
+                <div key={grp.id}>
+                  {/* join op between groups */}
+                  {gi > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}>
+                      <button onClick={() => toggleJoinOp(gi - 1)} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.4rem 1.2rem', background: 'white', border: '1px solid #d1d5db', borderRadius: '0.6rem', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer', color: '#374151' }}>
+                        {tempJoinOps[gi - 1] || 'or'} <span style={{ fontSize: '1rem', color: '#9ca3af' }}>▼</span>
+                      </button>
+                    </div>
+                  )}
+                  {/* group card */}
+                  <div style={{ border: '1px solid #e5e7eb', borderRadius: '1rem', padding: '1.5rem', background: '#fafafa', position: 'relative' }}>
+                    {tempFilterGroups.length > 1 && (
+                      <button onClick={() => removeGroup(grp.id)} style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', fontSize: '1.6rem', lineHeight: 1 }}>×</button>
+                    )}
+                    {grp.conditions.map((cond, ci) => (
+                      <div key={cond.id} style={{ display: 'flex', gap: '0.8rem', alignItems: 'flex-start', marginBottom: ci < grp.conditions.length - 1 ? '1rem' : 0 }}>
+                        {/* Field selector */}
+                        <div style={{ flex: '0 0 180px' }}>
+                          <select
+                            value={cond.field}
+                            onChange={e => { updateCond(grp.id, cond.id, { field: e.target.value, values: [], op: 'eq' }); setOpenValDrop(null) }}
+                            style={{ width: '100%', padding: '0.8rem 1rem', border: '1px solid #d1d5db', borderRadius: '0.6rem', fontSize: '1.4rem', background: 'white', cursor: 'pointer', outline: 'none' }}
+                          >
+                            <option value="">項目を選択</option>
+                            {columns.map(col => <option key={col.key} value={col.key}>{col.label}</option>)}
+                          </select>
+                        </div>
+                        {/* Operator selector */}
+                        <div style={{ flex: '0 0 160px' }}>
+                          {cond.field ? (
+                            <select
+                              value={cond.op}
+                              onChange={e => updateCond(grp.id, cond.id, { op: e.target.value as FilterOp, values: [] })}
+                              style={{ width: '100%', padding: '0.8rem 1rem', border: '1px solid #d1d5db', borderRadius: '0.6rem', fontSize: '1.4rem', background: 'white', cursor: 'pointer', outline: 'none' }}
+                            >
+                              {(Object.entries(OP_LABELS) as [FilterOp, string][]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                            </select>
+                          ) : <div style={{ width: '100%', padding: '0.8rem 1rem', border: '1px solid #e5e7eb', borderRadius: '0.6rem', fontSize: '1.4rem', background: '#f3f4f6', color: '#9ca3af' }}>条件</div>}
+                        </div>
+                        {/* Value input */}
+                        <div style={{ flex: 1, position: 'relative' }}>
+                          {cond.field && cond.op !== 'empty' && cond.op !== 'notempty' ? (
+                            <>
+                              <div
+                                onClick={e => { e.stopPropagation(); setOpenValDrop(openValDrop === cond.id ? null : cond.id) }}
+                                style={{ minHeight: '3.8rem', padding: '0.5rem 0.8rem', border: `1px solid ${openValDrop === cond.id ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.6rem', background: 'white', cursor: 'pointer', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}
+                              >
+                                {cond.values.length === 0 && <span style={{ color: '#9ca3af', fontSize: '1.4rem' }}>値を選択…</span>}
+                                {cond.values.map(v => (
+                                  <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.2rem 0.8rem', background: '#eef2ff', color: '#4f46e5', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
+                                    {v}
+                                    <span onClick={ev => { ev.stopPropagation(); toggleCondValue(grp.id, cond.id, v) }} style={{ cursor: 'pointer', fontSize: '1.2rem', color: '#818cf8' }}>×</span>
+                                  </span>
+                                ))}
+                              </div>
+                              {openValDrop === cond.id && (
+                                <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'white', border: '1px solid #e5e7eb', borderRadius: '0.6rem', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 100, maxHeight: '200px', overflowY: 'auto', marginTop: '4px' }}>
+                                  {getFieldOptions(cond.field).length > 0
+                                    ? getFieldOptions(cond.field).map(opt => (
+                                      <div key={opt} onClick={e => { e.stopPropagation(); toggleCondValue(grp.id, cond.id, opt) }}
+                                        style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.8rem', background: cond.values.includes(opt) ? '#eef2ff' : 'white', color: cond.values.includes(opt) ? '#4f46e5' : '#374151' }}>
+                                        <span style={{ width: '1.6rem', height: '1.6rem', border: `2px solid ${cond.values.includes(opt) ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.3rem', background: cond.values.includes(opt) ? '#4f46e5' : 'white', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', color: 'white', flexShrink: 0 }}>
+                                          {cond.values.includes(opt) ? '✓' : ''}
+                                        </span>
+                                        {opt}
+                                      </div>
+                                    ))
+                                    : <div style={{ padding: '1rem 1.2rem', fontSize: '1.3rem', color: '#9ca3af' }}>選択肢がありません（テキスト入力フィールドは直接検索をご利用ください）</div>
+                                  }
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div style={{ padding: '0.8rem 1rem', border: '1px solid #e5e7eb', borderRadius: '0.6rem', background: '#f3f4f6', color: '#9ca3af', fontSize: '1.4rem' }}>
+                              {!cond.field ? '項目を先に選択' : '条件に値は不要です'}
+                            </div>
+                          )}
+                        </div>
+                        {/* Remove condition */}
+                        <button onClick={() => removeCond(grp.id, cond.id)} style={{ flexShrink: 0, background: 'none', border: '1px solid #e5e7eb', borderRadius: '0.6rem', width: '3.6rem', height: '3.8rem', cursor: 'pointer', color: '#9ca3af', fontSize: '1.6rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
+                      </div>
+                    ))}
+                    <button onClick={() => addCond(grp.id)} style={{ marginTop: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'none', border: 'none', color: '#4f46e5', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer', padding: '0.4rem 0' }}>
+                      ＋ 条件を追加
+                    </button>
                   </div>
                 </div>
               ))}
+              <button onClick={addGroup} style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.8rem 1.5rem', background: 'white', border: '1px dashed #d1d5db', borderRadius: '0.8rem', color: '#374151', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer' }}>
+                ＋ フィルターの条件を追加
+              </button>
             </div>
             <div style={modalFooterStyle}>
               <button onClick={clearAllFilters} style={{ padding: '1rem 2rem', background: 'none', color: '#ef4444', border: '2px solid #fca5a5', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer' }}>すべてクリア</button>
@@ -611,31 +777,78 @@ export default function EmployeesPage() {
         </div>
       )}
 
-      {/* 表示項目モーダル */}
-      {showColumnModal && (
-        <div style={overlayStyle}>
-          <div style={{ ...modalStyle, maxWidth: '520px' }}>
-            <div style={modalHeaderStyle}>
-              <h2 style={modalTitleStyle}>表示項目</h2>
-              <button onClick={() => setShowColumnModal(false)} style={closeBtn}>×</button>
-            </div>
-            <div style={{ padding: '2rem 2.5rem' }}>
-              <p style={{ fontSize: '1.3rem', color: '#6b7280', marginBottom: '1.5rem' }}>一覧に表示する項目を選択してください</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {columns.map(col => (
-                  <label key={col.key} style={{ display: 'flex', alignItems: 'center', gap: '1.2rem', padding: '1.2rem 1.5rem', borderRadius: '1rem', border: '2px solid', borderColor: col.visible ? '#c7d2fe' : '#e5e7eb', background: col.visible ? '#eef2ff' : 'white', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={col.visible} onChange={() => toggleColumn(col.key)} style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#4f46e5' }} />
-                    <span style={{ fontSize: '1.5rem', fontWeight: col.visible ? 600 : 'normal', color: col.visible ? '#4f46e5' : '#374151' }}>{col.label}</span>
-                  </label>
-                ))}
+      {/* 表示項目モーダル (SmartHR style) */}
+      {showColumnModal && (() => {
+        const hiddenCols = tempCols.filter(c => !c.visible && c.label.toLowerCase().includes(colSearch.toLowerCase()))
+        const visibleCols = tempCols.filter(c => c.visible)
+        return (
+          <div style={overlayStyle}>
+            <div style={{ ...modalStyle, maxWidth: '860px' }}>
+              <div style={modalHeaderStyle}>
+                <h2 style={modalTitleStyle}>表示項目の設定</h2>
+                <button onClick={() => setShowColumnModal(false)} style={closeBtn}>×</button>
+              </div>
+              <div style={{ padding: '2rem 2.5rem', display: 'flex', gap: '1.5rem', minHeight: '380px' }}>
+                {/* Left: hidden columns */}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', border: '1px solid #e5e7eb', borderRadius: '0.8rem', overflow: 'hidden' }}>
+                  <div style={{ padding: '1rem', borderBottom: '1px solid #e5e7eb', background: '#f9fafb' }}>
+                    <div style={{ fontSize: '1.3rem', fontWeight: 600, color: '#6b7280', marginBottom: '0.6rem' }}>すべての項目</div>
+                    <input type="text" placeholder="🔍 検索" value={colSearch} onChange={e => setColSearch(e.target.value)}
+                      style={{ width: '100%', padding: '0.6rem 0.8rem', border: '1px solid #d1d5db', borderRadius: '0.5rem', fontSize: '1.3rem', outline: 'none', boxSizing: 'border-box' }} />
+                  </div>
+                  <div style={{ flex: 1, overflowY: 'auto' }}>
+                    {hiddenCols.length === 0
+                      ? <div style={{ padding: '2rem', textAlign: 'center', color: '#9ca3af', fontSize: '1.3rem' }}>項目がありません</div>
+                      : hiddenCols.map(col => (
+                        <div key={col.key} onClick={() => colMoveToVisible(col.key)}
+                          style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', color: '#374151', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <span style={{ color: '#9ca3af', fontSize: '1.2rem' }}>＋</span> {col.label}
+                        </div>
+                      ))
+                    }
+                  </div>
+                </div>
+
+                {/* Center arrows */}
+                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.8rem' }}>
+                  <button style={{ width: '3rem', height: '3rem', border: '1px solid #d1d5db', borderRadius: '0.5rem', background: 'white', cursor: 'pointer', fontSize: '1.4rem', color: '#374151', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>›</button>
+                  <button style={{ width: '3rem', height: '3rem', border: '1px solid #d1d5db', borderRadius: '0.5rem', background: 'white', cursor: 'pointer', fontSize: '1.4rem', color: '#374151', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>‹</button>
+                </div>
+
+                {/* Right: visible columns */}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', border: '1px solid #e5e7eb', borderRadius: '0.8rem', overflow: 'hidden' }}>
+                  <div style={{ padding: '1rem', borderBottom: '1px solid #e5e7eb', background: '#f9fafb' }}>
+                    <div style={{ fontSize: '1.3rem', fontWeight: 600, color: '#6b7280' }}>表示項目</div>
+                  </div>
+                  <div style={{ flex: 1, overflowY: 'auto' }}>
+                    {visibleCols.map((col, idx) => {
+                      const isFixed = FIXED_COL_KEYS.has(col.key)
+                      return (
+                        <div key={col.key}
+                          style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', color: isFixed ? '#9ca3af' : '#374151', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <span style={{ flex: 1 }}>{col.label}{isFixed && <span style={{ fontSize: '1.1rem', color: '#c4b5fd', marginLeft: '0.4rem' }}>(固定)</span>}</span>
+                          <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            <button onClick={() => colMoveUp(col.key)} disabled={idx === 0} style={{ width: '2.4rem', height: '2.4rem', border: '1px solid #e5e7eb', borderRadius: '0.4rem', background: 'white', cursor: idx === 0 ? 'default' : 'pointer', color: idx === 0 ? '#d1d5db' : '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>▲</button>
+                            <button onClick={() => colMoveDown(col.key)} disabled={idx === visibleCols.length - 1} style={{ width: '2.4rem', height: '2.4rem', border: '1px solid #e5e7eb', borderRadius: '0.4rem', background: 'white', cursor: idx === visibleCols.length - 1 ? 'default' : 'pointer', color: idx === visibleCols.length - 1 ? '#d1d5db' : '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>▼</button>
+                            {!isFixed && <button onClick={() => colMoveToHidden(col.key)} style={{ width: '2.4rem', height: '2.4rem', border: '1px solid #e5e7eb', borderRadius: '0.4rem', background: 'white', cursor: 'pointer', color: '#9ca3af', fontSize: '1.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+              <div style={modalFooterStyle}>
+                <div />
+                <div style={{ display: 'flex', gap: '1rem' }}>
+                  <button onClick={() => setShowColumnModal(false)} style={{ padding: '1rem 2rem', background: 'white', color: '#555', border: '2px solid #d1d5db', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer' }}>キャンセル</button>
+                  <button onClick={applyColumns} style={{ padding: '1rem 2.5rem', background: '#4f46e5', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>適用</button>
+                </div>
               </div>
             </div>
-            <div style={modalFooterStyle}>
-              <button onClick={() => setShowColumnModal(false)} style={{ padding: '1rem 2.5rem', background: '#4f46e5', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>完了</button>
-            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {/* CSV モーダル */}
       {showCsvModal && (
