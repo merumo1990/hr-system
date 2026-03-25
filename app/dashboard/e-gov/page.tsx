@@ -306,7 +306,7 @@ export default function EGovPage() {
       })
   }, [])
 
-  // 選択済み従業員のカスタムデータ取得
+  // 選択済み従業員のカスタムデータ取得 → perEmpDataも自動補完
   useEffect(() => {
     if (selectedIds.length === 0) return
     supabase.from('employee_custom_data')
@@ -319,6 +319,24 @@ export default function EGovPage() {
           map[row.employee_id].push({ field_name: row.field_name, field_value: row.field_value })
         }
         setCustomMap(map)
+        // 従業員情報から申請フィールドを自動補完（未入力の場合のみ）
+        setPerEmpData(prev => {
+          const updated = { ...prev }
+          for (const empId of selectedIds) {
+            const getC = (key: string) => map[empId]?.find(d => d.field_name === key)?.field_value ?? ''
+            const existing = prev[empId] ?? {}
+            updated[empId] = {
+              ...existing,
+              // 雇用保険被保険者番号
+              hihokensha_number: existing.hihokensha_number || getC('koyo_hoken_hihokensha_bango') || undefined,
+              // 社会保険被保険者整理番号
+              seiriNumber: existing.seiriNumber || getC('shakai_hoken_seiri_bango') || undefined,
+              // 報酬月額（通貨）
+              hoshu_tsuka: existing.hoshu_tsuka || getC('hoshu_getsugaku') || undefined,
+            }
+          }
+          return updated
+        })
       })
   }, [selectedIds])
 
@@ -619,7 +637,10 @@ export default function EGovPage() {
                   {/* 雇用保険共通 */}
                   {isKoyo && (
                     <div>
-                      <label style={labelStyle}>被保険者番号</label>
+                      <label style={labelStyle}>
+                        被保険者番号
+                        {getC('koyo_hoken_hihokensha_bango') && <span style={{ marginLeft: '0.5rem', fontSize: '1.1rem', background: '#d1fae5', color: '#065f46', borderRadius: '0.3rem', padding: '0.1rem 0.4rem' }}>従業員情報から取得</span>}
+                      </label>
                       <input type="text" placeholder="例：1234-567890-1" value={cd.hihokensha_number ?? ''} onChange={e => updatePerEmp(emp.id, 'hihokensha_number', e.target.value)} style={inputStyle} />
                     </div>
                   )}
@@ -628,7 +649,10 @@ export default function EGovPage() {
                   {isShakai && (
                     <>
                       <div>
-                        <label style={labelStyle}>被保険者整理番号</label>
+                        <label style={labelStyle}>
+                          被保険者整理番号
+                          {getC('shakai_hoken_seiri_bango') && <span style={{ marginLeft: '0.5rem', fontSize: '1.1rem', background: '#d1fae5', color: '#065f46', borderRadius: '0.3rem', padding: '0.1rem 0.4rem' }}>従業員情報から取得</span>}
+                        </label>
                         <input type="text" placeholder="例：001" value={cd.seiriNumber ?? ''} onChange={e => updatePerEmp(emp.id, 'seiriNumber', e.target.value)} style={inputStyle} />
                       </div>
                       <div>
@@ -723,7 +747,10 @@ export default function EGovPage() {
                         <input type="date" value={cd.shutoku_date ?? emp.join_date ?? ''} onChange={e => updatePerEmp(emp.id, 'shutoku_date', e.target.value)} style={inputStyle} />
                       </div>
                       <div>
-                        <label style={labelStyle}>報酬月額（通貨）円 <span style={{ color: '#ef4444' }}>*</span></label>
+                        <label style={labelStyle}>
+                          報酬月額（通貨）円 <span style={{ color: '#ef4444' }}>*</span>
+                          {getC('hoshu_getsugaku') && <span style={{ marginLeft: '0.5rem', fontSize: '1.1rem', background: '#d1fae5', color: '#065f46', borderRadius: '0.3rem', padding: '0.1rem 0.4rem' }}>従業員情報から取得</span>}
+                        </label>
                         <input type="number" placeholder="例：250000" value={cd.hoshu_tsuka ?? ''} onChange={e => updatePerEmp(emp.id, 'hoshu_tsuka', e.target.value)} style={inputStyle} />
                       </div>
                       <div>
