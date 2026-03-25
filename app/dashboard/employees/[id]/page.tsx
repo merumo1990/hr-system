@@ -109,6 +109,16 @@ const toWareki = (dateStr: string): string => {
 
 const FIXED_FIELD_NAMES = ['last_name', 'first_name', 'name', 'email', 'department', 'department_code', 'position', 'employment_type', 'location', 'status', 'join_date', 'age', 'gender']
 
+const calcTenure = (joinDate: string): string => {
+  if (!joinDate) return '-'
+  const join = new Date(joinDate)
+  const now = new Date()
+  const months = (now.getFullYear() - join.getFullYear()) * 12 + (now.getMonth() - join.getMonth())
+  if (months < 0) return '-'
+  const y = Math.floor(months / 12), m = months % 12
+  return y > 0 ? (m > 0 ? `${y}年${m}か月` : `${y}年`) : `${m}か月`
+}
+
 const formatDate = (dateStr: string, mode: 'seireki' | 'wareki'): string => {
   if (!dateStr || dateStr === '-') return '-'
   if (mode === 'wareki') return toWareki(dateStr)
@@ -327,6 +337,7 @@ export default function EmployeeDetailPage() {
                 <InfoItem label="ビジネスネーム（名）" value={customData.find(d => d.field_name === 'business_first_name')?.field_value || '-'} fieldName="business_first_name" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="ビジネスネーム（姓）ヨミガナ" value={customData.find(d => d.field_name === 'business_last_name_kana')?.field_value || '-'} fieldName="business_last_name_kana" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="ビジネスネーム（名）ヨミガナ" value={customData.find(d => d.field_name === 'business_first_name_kana')?.field_value || '-'} fieldName="business_first_name_kana" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="社員番号" value={customData.find(d => d.field_name === 'employee_number')?.field_value || '-'} fieldName="employee_number" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="メールアドレス" value={employee.email || '-'} fieldName="email" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="生年月日" value={customData.find(d => d.field_name === 'birth_date')?.field_value || '-'} fieldName="birth_date" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="年齢" value={employee.age ? `${employee.age}歳` : '-'} fieldName="age" changeLogs={changeLogs} employeeId={String(employee.id)} />
@@ -345,6 +356,7 @@ export default function EmployeeDetailPage() {
                 <InfoItem label="勤務地" value={employee.location || '-'} fieldName="location" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="在籍状況" value={normalizeStatus(employee.status)} fieldName="status" changeLogs={changeLogs} employeeId={String(employee.id)} />
                 <InfoItem label="入社日" value={formatDate(employee.join_date, dateMode)} fieldName="join_date" changeLogs={changeLogs} employeeId={String(employee.id)} />
+                <InfoItem label="勤続年数" value={calcTenure(employee.join_date)} />
               </div>
             </div>
 

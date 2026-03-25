@@ -9,6 +9,16 @@ import { ImeInput, ImeTextarea } from '@/app/components/ImeInput'
 
 const FIXED_FIELDS = ['last_name', 'first_name', 'name', 'email', 'department', 'department_code', 'position', 'employment_type', 'location', 'status', 'join_date', 'age', 'gender']
 
+const calcTenure = (joinDate: string): string => {
+  if (!joinDate) return '-'
+  const join = new Date(joinDate)
+  const now = new Date()
+  const months = (now.getFullYear() - join.getFullYear()) * 12 + (now.getMonth() - join.getMonth())
+  if (months < 0) return '-'
+  const y = Math.floor(months / 12), m = months % 12
+  return y > 0 ? (m > 0 ? `${y}年${m}か月` : `${y}年`) : `${m}か月`
+}
+
 const FIXED_FIELD_LABELS: Record<string, string> = {
   last_name: '姓', first_name: '名', email: 'メールアドレス', department: '部署',
   position: '役職', employment_type: '雇用形態', location: '勤務地',
@@ -804,6 +814,11 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 <div style={{ flex: 1 }}><FieldWrapper label="ビジネスネーム（姓）ヨミガナ"><ImeInput type="text" value={formValues['business_last_name_kana'] || ''} onChange={v => handleChange('business_last_name_kana', v)} style={inputStyle} placeholder="例：スズキ" /></FieldWrapper></div>
                 <div style={{ flex: 1 }}><FieldWrapper label="ビジネスネーム（名）ヨミガナ"><ImeInput type="text" value={formValues['business_first_name_kana'] || ''} onChange={v => handleChange('business_first_name_kana', v)} style={inputStyle} placeholder="例：ハナコ" /></FieldWrapper></div>
               </div>
+              <div style={{ marginBottom: '1.5rem' }}>
+                <FieldWrapper label="社員番号">
+                  <ImeInput type="text" value={formValues['employee_number'] || ''} onChange={v => handleChange('employee_number', v)} style={inputStyle} placeholder="例：EMP-0001" />
+                </FieldWrapper>
+              </div>
               <FieldWrapper label="メールアドレス" required>
                 <input type="email" value={formValues.email} onChange={e => handleChange('email', e.target.value)} style={inputStyle} placeholder="yamada@example.com" />
               </FieldWrapper>
@@ -876,6 +891,14 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
                 {isFieldActive('join_date') && (
                   <FieldWrapper label={getFieldLabel('join_date', '入社日')} required={getFieldRequired('join_date', true)}>
                     <input type="date" value={formValues.join_date} onChange={e => handleChange('join_date', e.target.value)} style={inputStyle} />
+                  </FieldWrapper>
+                )}
+                {formValues.join_date && (
+                  <FieldWrapper label="勤続年数">
+                    <div style={{ ...inputStyle, background: '#f9fafb', color: '#6b7280', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      {calcTenure(formValues.join_date)}
+                      <span style={{ fontSize: '1.1rem', color: '#d1d5db' }}>（自動計算）</span>
+                    </div>
                   </FieldWrapper>
                 )}
               </div>
