@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import VideoBackground from '@/app/components/VideoBackground'
@@ -484,29 +484,11 @@ export default function InvitePage() {
         const isNoEmpty = field.required && opts.length > 0
         const displayVal = val || (isNoEmpty ? opts[0] : '')
         // 「今年1月1日時点の住所」フィールド判定
-        const isJan1Field = field.field_label.includes('1月1日時点')
         return (
-          <>
-            <select value={displayVal} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle}>
-              {!isNoEmpty && <option value="">選択してください</option>}
-              {opts.map(o => <option key={o} value={o}>{o}</option>)}
-            </select>
-            {/* ③: 「異なる」選択時に住所入力フィールドを表示 */}
-            {isJan1Field && displayVal === '異なる' && (
-              <div style={{ marginTop: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '1.4rem', fontWeight: 600, color: '#333', marginBottom: '0.5rem' }}>
-                  今年1月1日時点の住所（詳細） <span style={{ color: '#ef4444' }}>*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData['jan1_address_detail'] || ''}
-                  onChange={e => handleChange('jan1_address_detail', e.target.value)}
-                  placeholder="例）東京都渋谷区〇〇1-2-3"
-                  style={inputStyle}
-                />
-              </div>
-            )}
-          </>
+          <select value={displayVal} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle}>
+            {!isNoEmpty && <option value="">選択してください</option>}
+            {opts.map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
         )
       }
       case 'date':
@@ -678,11 +660,27 @@ export default function InvitePage() {
                   </>
                 )}
                 {fields.map(field => (
-                  <div key={field.id} style={field.field_type === 'textarea' || field.field_type === 'file' ? { gridColumn: '1 / -1' } : {}}>
-                    <FieldWrapper label={field.field_label} required={field.required} helperText={field.helper_text}>
-                      {renderInput(field)}
-                    </FieldWrapper>
-                  </div>
+                  <React.Fragment key={field.id}>
+                    <div style={field.field_type === 'textarea' || field.field_type === 'file' ? { gridColumn: '1 / -1' } : {}}>
+                      <FieldWrapper label={field.field_label} required={field.required} helperText={field.helper_text}>
+                        {renderInput(field)}
+                      </FieldWrapper>
+                    </div>
+                    {/* 「今年1月1日時点の住所」が「異なる」の場合、詳細住所入力欄を全幅で表示 */}
+                    {field.field_label.includes('1月1日時点') && formData[field.field_name] === '異なる' && (
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <FieldWrapper label="今年1月1日時点の住所（詳細）" required>
+                          <input
+                            type="text"
+                            value={formData['jan1_address_detail'] || ''}
+                            onChange={e => handleChange('jan1_address_detail', e.target.value)}
+                            placeholder="例）東京都渋谷区〇〇1-2-3"
+                            style={inputStyle}
+                          />
+                        </FieldWrapper>
+                      </div>
+                    )}
+                  </React.Fragment>
                 ))}
               </div>
             </div>
@@ -694,11 +692,26 @@ export default function InvitePage() {
             <h2 style={sectionTitleStyle}>📝 追加情報</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.5rem' }}>
               {uncategorizedFields.map(field => (
-                <div key={field.id} style={field.field_type === 'textarea' || field.field_type === 'file' ? { gridColumn: '1 / -1' } : {}}>
-                  <FieldWrapper label={field.field_label} required={field.required} helperText={field.helper_text}>
-                    {renderInput(field)}
-                  </FieldWrapper>
-                </div>
+                <React.Fragment key={field.id}>
+                  <div style={field.field_type === 'textarea' || field.field_type === 'file' ? { gridColumn: '1 / -1' } : {}}>
+                    <FieldWrapper label={field.field_label} required={field.required} helperText={field.helper_text}>
+                      {renderInput(field)}
+                    </FieldWrapper>
+                  </div>
+                  {field.field_label.includes('1月1日時点') && formData[field.field_name] === '異なる' && (
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <FieldWrapper label="今年1月1日時点の住所（詳細）" required>
+                        <input
+                          type="text"
+                          value={formData['jan1_address_detail'] || ''}
+                          onChange={e => handleChange('jan1_address_detail', e.target.value)}
+                          placeholder="例）東京都渋谷区〇〇1-2-3"
+                          style={inputStyle}
+                        />
+                      </FieldWrapper>
+                    </div>
+                  )}
+                </React.Fragment>
               ))}
             </div>
           </div>
