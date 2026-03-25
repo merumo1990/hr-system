@@ -24,6 +24,7 @@ interface Invitation {
   expires_at: string
   accepted_at?: string
   is_admin?: boolean
+  employee_number?: string
 }
 
 export default function InvitationsPage() {
@@ -51,6 +52,7 @@ export default function InvitationsPage() {
     employment_type: '正社員',
     invited_by: '管理者',
     is_admin: false,
+    employee_number: '',
   })
 
   useEffect(() => { fetchInvitations() }, [])
@@ -103,6 +105,7 @@ export default function InvitationsPage() {
           location: '',
           invited_by: formData.invited_by,
           is_admin: formData.is_admin,
+          employee_number: formData.employee_number || '',
           token,
           expires_at: expiresAt.toISOString(),
           status: 'pending',
@@ -140,6 +143,7 @@ export default function InvitationsPage() {
         employment_type: '正社員',
         invited_by: '管理者',
         is_admin: false,
+        employee_number: '',
       })
       fetchInvitations()
     } catch (error) {
@@ -234,6 +238,7 @@ export default function InvitationsPage() {
               else if (sortKey === 'department') { va = a.department || ''; vb = b.department || '' }
               else if (sortKey === 'position') { va = a.position || ''; vb = b.position || '' }
               else if (sortKey === 'email') { va = a.email; vb = b.email }
+              else if (sortKey === 'employee_number') { va = a.employee_number || ''; vb = b.employee_number || '' }
               const cmp = va < vb ? -1 : va > vb ? 1 : 0
               return sortOrder === 'asc' ? cmp : -cmp
             })
@@ -242,6 +247,7 @@ export default function InvitationsPage() {
             <thead>
               <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
                 {[
+                  { key: 'employee_number', label: '社員番号' },
                   { key: 'name', label: '氏名' },
                   { key: 'email', label: 'メールアドレス' },
                   { key: 'department', label: '部署' },
@@ -266,6 +272,7 @@ export default function InvitationsPage() {
             <tbody>
               {filtered.map((inv, i) => (
                 <tr key={inv.id} style={{ background: i % 2 === 0 ? '#f9fafb' : 'white' }}>
+                  <td style={{ ...tdStyle, fontFamily: 'monospace', fontWeight: 600 }}>{inv.employee_number || <span style={{ color: '#d1d5db' }}>未設定</span>}</td>
                   <td style={tdStyle}>{inv.last_name && inv.first_name ? `${inv.last_name} ${inv.first_name}` : '未設定'}</td>
                   <td style={tdStyle}>{inv.email}</td>
                   <td style={tdStyle}>{inv.department}</td>
@@ -339,6 +346,10 @@ export default function InvitationsPage() {
                 </FormField>
               </div>
             </div>
+
+            <FormField label="社員番号">
+              <input type="text" value={formData.employee_number} onChange={(e) => setFormData({ ...formData, employee_number: e.target.value })} style={inputStyle} placeholder="例：EMP-0001" />
+            </FormField>
 
             <FormField label="メールアドレス" required>
               <input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} style={inputStyle} placeholder="example@company.com" />
