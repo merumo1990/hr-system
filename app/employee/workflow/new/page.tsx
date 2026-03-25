@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import EmployeeHeader from '@/app/components/EmployeeHeader'
@@ -166,7 +166,7 @@ function SectionCard({ title, children }: { title: string; children: React.React
   )
 }
 
-export default function EmployeeWorkflowNewPage() {
+function EmployeeWorkflowNewPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -933,5 +933,13 @@ export default function EmployeeWorkflowNewPage() {
 
       </div>
     </div>
+  )
+}
+
+export default function EmployeeWorkflowNewPage() {
+  return (
+    <Suspense fallback={<div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>読み込み中...</div>}>
+      <EmployeeWorkflowNewPageInner />
+    </Suspense>
   )
 }
