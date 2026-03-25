@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Sidebar from '@/app/components/Sidebar'
 import { supabase } from '@/lib/supabase'
@@ -172,7 +172,7 @@ function DashAddressFields({ prefix, cityReq, streetReq, form, setF, autoFill }:
   )
 }
 
-export default function WorkflowNewPage() {
+function WorkflowNewPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -1019,5 +1019,13 @@ export default function WorkflowNewPage() {
 
       </div>
     </div>
+  )
+}
+
+export default function WorkflowNewPage() {
+  return (
+    <Suspense fallback={<div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>読み込み中...</div>}>
+      <WorkflowNewPageInner />
+    </Suspense>
   )
 }

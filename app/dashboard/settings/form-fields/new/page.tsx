@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -35,7 +35,7 @@ const generateFieldName = (label: string) => {
   return `${slug}_${ts}`
 }
 
-export default function NewFieldPage() {
+function NewFieldPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const defaultCategory = searchParams.get('category')
@@ -190,6 +190,14 @@ export default function NewFieldPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function NewFieldPage() {
+  return (
+    <Suspense fallback={<div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>読み込み中...</div>}>
+      <NewFieldPageInner />
+    </Suspense>
   )
 }
 
