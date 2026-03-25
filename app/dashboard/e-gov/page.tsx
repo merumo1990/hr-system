@@ -329,8 +329,8 @@ export default function EGovPage() {
               ...existing,
               // 雇用保険被保険者番号
               hihokensha_number: existing.hihokensha_number || getC('koyo_hoken_hihokensha_bango') || undefined,
-              // 社会保険被保険者整理番号
-              seiriNumber: existing.seiriNumber || getC('shakai_hoken_seiri_bango') || undefined,
+              // 社会保険被保険者整理番号（厚生年金優先、なければ健康保険）
+              seiriNumber: existing.seiriNumber || getC('pension_insured_number') || getC('health_insured_number') || undefined,
               // 報酬月額（通貨）
               hoshu_tsuka: existing.hoshu_tsuka || getC('hoshu_getsugaku') || undefined,
             }
@@ -651,7 +651,7 @@ export default function EGovPage() {
                       <div>
                         <label style={labelStyle}>
                           被保険者整理番号
-                          {getC('shakai_hoken_seiri_bango') && <span style={{ marginLeft: '0.5rem', fontSize: '1.1rem', background: '#d1fae5', color: '#065f46', borderRadius: '0.3rem', padding: '0.1rem 0.4rem' }}>従業員情報から取得</span>}
+                          {(getC('pension_insured_number') || getC('health_insured_number')) && <span style={{ marginLeft: '0.5rem', fontSize: '1.1rem', background: '#d1fae5', color: '#065f46', borderRadius: '0.3rem', padding: '0.1rem 0.4rem' }}>従業員情報から取得</span>}
                         </label>
                         <input type="text" placeholder="例：001" value={cd.seiriNumber ?? ''} onChange={e => updatePerEmp(emp.id, 'seiriNumber', e.target.value)} style={inputStyle} />
                       </div>
