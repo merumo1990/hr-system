@@ -43,8 +43,8 @@ export function getAdminPermission(
     if (featureKey in adminPermissions) {
       return adminPermissions[featureKey] as AdminPermission
     }
-    // 設定オブジェクトはあるがこのキーは未設定 → 管理者ロールなら'edit'（新機能追加時の後方互換）、それ以外は'hidden'
-    return isAdminRole ? 'edit' : 'hidden'
+    // 設定オブジェクトはあるがこのキーは未設定 → 'edit'（新機能追加時の後方互換）
+    return 'edit'
   }
   // admin_permissionsが未設定(null)の場合 → is_admin_roleで判断（後方互換・全権管理者用）
   return isAdminRole ? 'edit' : 'hidden'
