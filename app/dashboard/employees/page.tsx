@@ -29,7 +29,6 @@ interface FormField {
   field_name: string
   field_label: string
   field_type: string
-  category_id?: number
   options?: string
   is_active: boolean
   order_index: number
@@ -38,7 +37,6 @@ interface FormField {
 interface Column {
   key: string
   label: string
-  categoryLabel?: string  // カテゴリ名（セクション）
   width: string
   visible: boolean
   filterable: boolean
@@ -59,10 +57,10 @@ interface FilterGroup { id: string; conditions: FilterCondition[] }
 const mkId = () => Math.random().toString(36).slice(2)
 const mkCond = (field = ''): FilterCondition => ({ id: mkId(), field, op: 'eq', values: [] })
 const mkGroup = (): FilterGroup => ({ id: mkId(), conditions: [mkCond()] })
-const FIXED_COL_KEYS = new Set(['employee_number', 'name'])
+const FIXED_COL_KEYS = new Set(['id', 'name'])
 
 const FIXED_COLUMNS: Column[] = [
-  { key: 'employee_number', label: '社員番号',   width: '100px', visible: true,  filterable: false, filterValues: [] },
+  { key: 'id',              label: 'ID',         width: '70px',  visible: true,  filterable: false, filterValues: [] },
   { key: 'name',            label: '名前',       width: '150px', visible: true,  filterable: false, filterValues: [] },
   { key: 'email',           label: 'メール',     width: '200px', visible: true,  filterable: false, filterValues: [] },
   { key: 'department',      label: '部署',       width: '120px', visible: true,  filterable: true,  filterValues: [] },
@@ -72,20 +70,8 @@ const FIXED_COLUMNS: Column[] = [
   { key: 'age',             label: '年齢',       width: '80px',  visible: false, filterable: false, filterValues: [] },
   { key: 'gender',          label: '性別',       width: '80px',  visible: false, filterable: true,  filterValues: ['男性', '女性', 'その他'] },
   { key: 'join_date',       label: '入社日',     width: '130px', visible: true,  filterable: false, filterValues: [] },
-  { key: 'tenure_years',    label: '在籍年数',   width: '100px', visible: false, filterable: false, filterValues: [] },
   { key: 'status',          label: 'ステータス', width: '120px', visible: true,  filterable: true,  filterValues: ['在籍', '休職', '退職', '入社前'] },
 ]
-
-const calcTenure = (joinDate: string): string => {
-  if (!joinDate) return '-'
-  const join = new Date(joinDate)
-  const now = new Date()
-  const months = (now.getFullYear() - join.getFullYear()) * 12 + (now.getMonth() - join.getMonth())
-  if (months < 0) return '-'
-  const y = Math.floor(months / 12)
-  const m = months % 12
-  return y > 0 ? (m > 0 ? `${y}年${m}か月` : `${y}年`) : `${m}か月`
-}
 
 const toWareki = (dateStr: string): string => {
   if (!dateStr) return ''
@@ -127,9 +113,12 @@ const downloadCsv = (rows: string[][], filename: string) => {
 export default function EmployeesPage() {
   const router = useRouter()
   const importRef = useRef<HTMLInputElement>(null)
+  const isFirstLoad = useRef(true)
 
   const [employees, setEmployees] = useState<Employee[]>([])
   const [loading, setLoading] = useState(true)
+  const [savingPref, setSavingPref] = useState(false)
+  const [prefSavedMsg, setPrefSavedMsg] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [hoveredRow, setHoveredRow] = useState<number | null>(null)
   const [showFilterModal, setShowFilterModal] = useState(false)
@@ -140,7 +129,6 @@ export default function EmployeesPage() {
   const [tempFilterGroups, setTempFilterGroups] = useState<FilterGroup[]>([])
   const [tempJoinOps, setTempJoinOps] = useState<JoinOp[]>([])
   const [openValDrop, setOpenValDrop] = useState<string | null>(null)
-  const [condInputText, setCondInputText] = useState<Record<string, string>>({})
   // Column modal
   const [colSearch, setColSearch] = useState('')
   const [tempCols, setTempCols] = useState<Column[]>([])
@@ -159,15 +147,30 @@ export default function EmployeesPage() {
   const fetchAll = async () => {
     try {
       setLoading(true)
-      const [empRes, fieldRes, catRes] = await Promise.all([
+
+      // 初回ロード時のみユーザー設定を取得
+      let prefData: { visibleKeys: string[], order: string[] } | null = null
+      if (isFirstLoad.current) {
+        isFirstLoad.current = false
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user) {
+          const { data: pref } = await supabase
+            .from('user_column_preferences')
+            .select('column_config')
+            .eq('auth_user_id', user.id)
+            .eq('page', 'employees')
+            .single()
+          if (pref?.column_config) {
+            prefData = pref.column_config as { visibleKeys: string[], order: string[] }
+          }
+        }
+      }
+
+      const [empRes, fieldRes] = await Promise.all([
         supabase.from('employees').select('*').order('id', { ascending: true }),
         supabase.from('form_fields').select('*').eq('is_active', true).order('order_index'),
-        supabase.from('form_categories').select('id, category_label').order('order_index'),
       ])
       if (empRes.error) throw empRes.error
-
-      const catMap: Record<number, string> = {}
-      for (const cat of catRes.data || []) catMap[cat.id] = cat.category_label
 
       const fixedKeys = FIXED_COLUMNS.map(c => c.key)
       const customFields: FormField[] = (fieldRes.data || []).filter(
@@ -181,13 +184,26 @@ export default function EmployeesPage() {
           .map(f => ({
             key: f.field_name,
             label: f.field_label,
-            categoryLabel: f.category_id ? catMap[f.category_id] : undefined,
             width: '120px',
             visible: false,
             filterable: f.field_type === 'select',
             filterValues: f.field_type === 'select' ? parseOptions(f.options) : [],
           }))
-        return [...prev, ...newCols]
+        let allCols = [...prev, ...newCols]
+
+        // 保存済み設定を適用（初回ロード時のみ）
+        if (prefData) {
+          const keyToCol = new Map(allCols.map(c => [c.key, c]))
+          const orderedKeys = [
+            ...prefData.order.filter(k => keyToCol.has(k)),
+            ...allCols.filter(c => !prefData!.order.includes(c.key)).map(c => c.key),
+          ]
+          allCols = orderedKeys.map(k => ({
+            ...keyToCol.get(k)!,
+            visible: FIXED_COL_KEYS.has(k) ? true : prefData!.visibleKeys.includes(k),
+          }))
+        }
+        return allCols
       })
 
       const empData: Employee[] = (empRes.data || []).map(emp => ({
@@ -453,6 +469,30 @@ export default function EmployeesPage() {
     setColumns(prev => prev.map(c => c.key === key ? { ...c, visible: !c.visible } : c))
   }
 
+  const saveColumnPreferences = async () => {
+    setSavingPref(true)
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) { alert('ログインが必要です'); return }
+      const visibleKeys = tempCols.filter(c => c.visible).map(c => c.key)
+      const order = tempCols.map(c => c.key)
+      const { error } = await supabase
+        .from('user_column_preferences')
+        .upsert(
+          { auth_user_id: user.id, page: 'employees', column_config: { visibleKeys, order }, updated_at: new Date().toISOString() },
+          { onConflict: 'auth_user_id,page' }
+        )
+      if (error) throw error
+      setPrefSavedMsg('デフォルトとして保存しました！')
+      setTimeout(() => setPrefSavedMsg(''), 3000)
+    } catch (e) {
+      console.error('列設定保存エラー:', e)
+      alert('設定の保存に失敗しました')
+    } finally {
+      setSavingPref(false)
+    }
+  }
+
   const handleDeleteClick = (emp: Employee) => { setSelectedEmployee(emp); setShowDeleteConfirm(true) }
 
   const handleConfirmDelete = async () => {
@@ -620,7 +660,7 @@ export default function EmployeesPage() {
                     </div>
                   </th>
                 ))}
-                <th style={{ ...thStyle, textAlign: 'center' }}>従業員操作メニュー</th>
+                <th style={thStyle}>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -631,11 +671,7 @@ export default function EmployeesPage() {
                   style={{ background: hoveredRow === emp.id ? '#f0f4ff' : idx % 2 === 0 ? '#f9fafb' : 'white', transition: 'background 0.15s' }}>
                   {visibleColumns.map(col => (
                     <td key={col.key} style={tdStyle}>
-                      {col.key === 'employee_number' ? (
-                        <span style={{ fontWeight: 600, color: '#6b7280', fontFamily: 'monospace', fontSize: '1.3rem' }}>
-                          {emp.employee_number || String(emp.id).padStart(4, '0')}
-                        </span>
-                      ) : col.key === 'name' ? (
+                      {col.key === 'name' ? (
                         (() => {
                           const bizLast = emp.business_last_name || ''
                           const bizFirst = emp.business_first_name || ''
@@ -661,14 +697,12 @@ export default function EmployeesPage() {
                         })()
                       ) : col.key === 'join_date' ? (
                         formatDate(emp[col.key], dateMode)
-                      ) : col.key === 'tenure_years' ? (
-                        calcTenure(emp.join_date)
                       ) : (
                         emp[col.key] ?? '-'
                       )}
                     </td>
                   ))}
-                  <td style={{ ...tdStyle, textAlign: 'center' }}>
+                  <td style={tdStyle}>
                     <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center' }}>
                       <button onClick={() => router.push(`/dashboard/employees/${emp.id}`)} style={{ padding: '0.6rem 1.2rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>詳細</button>
                       <button onClick={() => router.push(`/dashboard/employees/${emp.id}/edit`)} style={{ padding: '0.6rem 1.2rem', background: '#10b981', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>編集</button>
@@ -742,64 +776,36 @@ export default function EmployeesPage() {
                         {/* Value input */}
                         <div style={{ flex: 1, position: 'relative' }}>
                           {cond.field && cond.op !== 'empty' && cond.op !== 'notempty' ? (
-                            (() => {
-                              const opts = getFieldOptions(cond.field)
-                              const hasOpts = opts.length > 0
-                              return hasOpts ? (
-                                // ---- Select field: dropdown ----
-                                <>
-                                  <div
-                                    onClick={e => { e.stopPropagation(); setOpenValDrop(openValDrop === cond.id ? null : cond.id) }}
-                                    style={{ minHeight: '3.8rem', padding: '0.5rem 0.8rem', border: `1px solid ${openValDrop === cond.id ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.6rem', background: 'white', cursor: 'pointer', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}
-                                  >
-                                    {cond.values.length === 0 && <span style={{ color: '#9ca3af', fontSize: '1.4rem' }}>値を選択…</span>}
-                                    {cond.values.map(v => (
-                                      <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.2rem 0.8rem', background: '#eef2ff', color: '#4f46e5', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
-                                        {v}
-                                        <span onClick={ev => { ev.stopPropagation(); toggleCondValue(grp.id, cond.id, v) }} style={{ cursor: 'pointer', fontSize: '1.2rem', color: '#818cf8' }}>×</span>
-                                      </span>
-                                    ))}
-                                  </div>
-                                  {openValDrop === cond.id && (
-                                    <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'white', border: '1px solid #e5e7eb', borderRadius: '0.6rem', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 100, maxHeight: '200px', overflowY: 'auto', marginTop: '4px' }}>
-                                      {opts.map(opt => (
-                                        <div key={opt} onClick={e => { e.stopPropagation(); toggleCondValue(grp.id, cond.id, opt) }}
-                                          style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.8rem', background: cond.values.includes(opt) ? '#eef2ff' : 'white', color: cond.values.includes(opt) ? '#4f46e5' : '#374151' }}>
-                                          <span style={{ width: '1.6rem', height: '1.6rem', border: `2px solid ${cond.values.includes(opt) ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.3rem', background: cond.values.includes(opt) ? '#4f46e5' : 'white', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', color: 'white', flexShrink: 0 }}>
-                                            {cond.values.includes(opt) ? '✓' : ''}
-                                          </span>
-                                          {opt}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </>
-                              ) : (
-                                // ---- Text field: free input ----
-                                <div style={{ minHeight: '3.8rem', padding: '0.4rem 0.6rem', border: '1px solid #d1d5db', borderRadius: '0.6rem', background: 'white', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-                                  {cond.values.map(v => (
-                                    <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.2rem 0.8rem', background: '#eef2ff', color: '#4f46e5', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
-                                      {v}
-                                      <span onClick={() => toggleCondValue(grp.id, cond.id, v)} style={{ cursor: 'pointer', fontSize: '1.2rem', color: '#818cf8' }}>×</span>
-                                    </span>
-                                  ))}
-                                  <input
-                                    type="text"
-                                    placeholder={cond.values.length === 0 ? '値を入力してEnterで確定' : '追加入力…'}
-                                    value={condInputText[cond.id] || ''}
-                                    onChange={e => setCondInputText(prev => ({ ...prev, [cond.id]: e.target.value }))}
-                                    onKeyDown={e => {
-                                      if (e.key === 'Enter') {
-                                        e.preventDefault()
-                                        const val = (condInputText[cond.id] || '').trim()
-                                        if (val) { toggleCondValue(grp.id, cond.id, val); setCondInputText(prev => ({ ...prev, [cond.id]: '' })) }
-                                      }
-                                    }}
-                                    style={{ flex: 1, minWidth: '120px', border: 'none', outline: 'none', fontSize: '1.4rem', padding: '0.2rem 0.4rem', background: 'transparent' }}
-                                  />
+                            <>
+                              <div
+                                onClick={e => { e.stopPropagation(); setOpenValDrop(openValDrop === cond.id ? null : cond.id) }}
+                                style={{ minHeight: '3.8rem', padding: '0.5rem 0.8rem', border: `1px solid ${openValDrop === cond.id ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.6rem', background: 'white', cursor: 'pointer', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}
+                              >
+                                {cond.values.length === 0 && <span style={{ color: '#9ca3af', fontSize: '1.4rem' }}>値を選択…</span>}
+                                {cond.values.map(v => (
+                                  <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.2rem 0.8rem', background: '#eef2ff', color: '#4f46e5', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
+                                    {v}
+                                    <span onClick={ev => { ev.stopPropagation(); toggleCondValue(grp.id, cond.id, v) }} style={{ cursor: 'pointer', fontSize: '1.2rem', color: '#818cf8' }}>×</span>
+                                  </span>
+                                ))}
+                              </div>
+                              {openValDrop === cond.id && (
+                                <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'white', border: '1px solid #e5e7eb', borderRadius: '0.6rem', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 100, maxHeight: '200px', overflowY: 'auto', marginTop: '4px' }}>
+                                  {getFieldOptions(cond.field).length > 0
+                                    ? getFieldOptions(cond.field).map(opt => (
+                                      <div key={opt} onClick={e => { e.stopPropagation(); toggleCondValue(grp.id, cond.id, opt) }}
+                                        style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.8rem', background: cond.values.includes(opt) ? '#eef2ff' : 'white', color: cond.values.includes(opt) ? '#4f46e5' : '#374151' }}>
+                                        <span style={{ width: '1.6rem', height: '1.6rem', border: `2px solid ${cond.values.includes(opt) ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.3rem', background: cond.values.includes(opt) ? '#4f46e5' : 'white', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', color: 'white', flexShrink: 0 }}>
+                                          {cond.values.includes(opt) ? '✓' : ''}
+                                        </span>
+                                        {opt}
+                                      </div>
+                                    ))
+                                    : <div style={{ padding: '1rem 1.2rem', fontSize: '1.3rem', color: '#9ca3af' }}>選択肢がありません（テキスト入力フィールドは直接検索をご利用ください）</div>
+                                  }
                                 </div>
-                              )
-                            })()
+                              )}
+                            </>
                           ) : (
                             <div style={{ padding: '0.8rem 1rem', border: '1px solid #e5e7eb', borderRadius: '0.6rem', background: '#f3f4f6', color: '#9ca3af', fontSize: '1.4rem' }}>
                               {!cond.field ? '項目を先に選択' : '条件に値は不要です'}
@@ -833,10 +839,7 @@ export default function EmployeesPage() {
 
       {/* 表示項目モーダル (SmartHR style) */}
       {showColumnModal && (() => {
-        const hiddenCols = tempCols.filter(c => !c.visible && (
-          c.label.toLowerCase().includes(colSearch.toLowerCase()) ||
-          (c.categoryLabel || '').toLowerCase().includes(colSearch.toLowerCase())
-        ))
+        const hiddenCols = tempCols.filter(c => !c.visible && c.label.toLowerCase().includes(colSearch.toLowerCase()))
         const visibleCols = tempCols.filter(c => c.visible)
         return (
           <div style={overlayStyle}>
@@ -858,14 +861,8 @@ export default function EmployeesPage() {
                       ? <div style={{ padding: '2rem', textAlign: 'center', color: '#9ca3af', fontSize: '1.3rem' }}>項目がありません</div>
                       : hiddenCols.map(col => (
                         <div key={col.key} onClick={() => colMoveToVisible(col.key)}
-                          style={{ padding: '0.8rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', color: '#374151', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                          <span style={{ color: '#9ca3af', fontSize: '1.2rem', flexShrink: 0 }}>＋</span>
-                          <div>
-                            {col.categoryLabel && (
-                              <div style={{ fontSize: '1.1rem', color: '#9ca3af', lineHeight: 1.3 }}>{col.categoryLabel}</div>
-                            )}
-                            <div style={{ lineHeight: 1.4 }}>{col.label}</div>
-                          </div>
+                          style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', color: '#374151', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <span style={{ color: '#9ca3af', fontSize: '1.2rem' }}>＋</span> {col.label}
                         </div>
                       ))
                     }
@@ -889,12 +886,7 @@ export default function EmployeesPage() {
                       return (
                         <div key={col.key}
                           style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', color: isFixed ? '#9ca3af' : '#374151', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                          <div style={{ flex: 1 }}>
-                            {col.categoryLabel && (
-                              <div style={{ fontSize: '1.1rem', color: '#9ca3af', lineHeight: 1.3 }}>{col.categoryLabel}</div>
-                            )}
-                            <div style={{ lineHeight: 1.4 }}>{col.label}{isFixed && <span style={{ fontSize: '1.1rem', color: '#c4b5fd', marginLeft: '0.4rem' }}>(固定)</span>}</div>
-                          </div>
+                          <span style={{ flex: 1 }}>{col.label}{isFixed && <span style={{ fontSize: '1.1rem', color: '#c4b5fd', marginLeft: '0.4rem' }}>(固定)</span>}</span>
                           <div style={{ display: 'flex', gap: '0.4rem' }}>
                             <button onClick={() => colMoveUp(col.key)} disabled={idx === 0} style={{ width: '2.4rem', height: '2.4rem', border: '1px solid #e5e7eb', borderRadius: '0.4rem', background: 'white', cursor: idx === 0 ? 'default' : 'pointer', color: idx === 0 ? '#d1d5db' : '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>▲</button>
                             <button onClick={() => colMoveDown(col.key)} disabled={idx === visibleCols.length - 1} style={{ width: '2.4rem', height: '2.4rem', border: '1px solid #e5e7eb', borderRadius: '0.4rem', background: 'white', cursor: idx === visibleCols.length - 1 ? 'default' : 'pointer', color: idx === visibleCols.length - 1 ? '#d1d5db' : '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>▼</button>
@@ -907,7 +899,13 @@ export default function EmployeesPage() {
                 </div>
               </div>
               <div style={modalFooterStyle}>
-                <div />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                  <button onClick={saveColumnPreferences} disabled={savingPref}
+                    style={{ padding: '1rem 2rem', background: '#f0fdf4', color: '#16a34a', border: '2px solid #bbf7d0', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: savingPref ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', opacity: savingPref ? 0.7 : 1 }}>
+                    💾 {savingPref ? '保存中...' : 'デフォルトとして保存'}
+                  </button>
+                  {prefSavedMsg && <span style={{ color: '#16a34a', fontSize: '1.3rem', fontWeight: 600 }}>✓ {prefSavedMsg}</span>}
+                </div>
                 <div style={{ display: 'flex', gap: '1rem' }}>
                   <button onClick={() => setShowColumnModal(false)} style={{ padding: '1rem 2rem', background: 'white', color: '#555', border: '2px solid #d1d5db', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer' }}>キャンセル</button>
                   <button onClick={applyColumns} style={{ padding: '1rem 2.5rem', background: '#4f46e5', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>適用</button>
