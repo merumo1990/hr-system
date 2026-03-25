@@ -32,6 +32,7 @@ interface FormField {
   options?: string
   is_active: boolean
   order_index: number
+  category_id?: number
 }
 
 interface Column {
