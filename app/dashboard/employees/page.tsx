@@ -534,7 +534,6 @@ export default function EmployeesPage() {
                               </div>
                               <div>
                                 <div style={{ fontWeight: 700, color: '#667eea' }}>{displayName}</div>
-                                {bizFullName && <div style={{ fontSize: '1.1rem', color: '#aaa', marginTop: '1px' }}>{emp.name}</div>}
                               </div>
                             </Link>
                           )
