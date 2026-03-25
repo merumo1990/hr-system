@@ -247,7 +247,6 @@ export default function InvitationsPage() {
             <thead>
               <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
                 {[
-                  { key: 'employee_number', label: '社員番号' },
                   { key: 'name', label: '氏名' },
                   { key: 'email', label: 'メールアドレス' },
                   { key: 'department', label: '部署' },
@@ -272,7 +271,6 @@ export default function InvitationsPage() {
             <tbody>
               {filtered.map((inv, i) => (
                 <tr key={inv.id} style={{ background: i % 2 === 0 ? '#f9fafb' : 'white' }}>
-                  <td style={{ ...tdStyle, fontFamily: 'monospace', fontWeight: 600 }}>{inv.employee_number || <span style={{ color: '#d1d5db' }}>未設定</span>}</td>
                   <td style={tdStyle}>{inv.last_name && inv.first_name ? `${inv.last_name} ${inv.first_name}` : '未設定'}</td>
                   <td style={tdStyle}>{inv.email}</td>
                   <td style={tdStyle}>{inv.department}</td>
