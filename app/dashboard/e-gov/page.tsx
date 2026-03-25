@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 
 // ─── 型定義 ───────────────────────────────────────────────
@@ -264,6 +265,7 @@ const sectionStyle: React.CSSProperties = {
 
 // ─── メインコンポーネント ──────────────────────────────────
 export default function EGovPage() {
+  const router = useRouter()
   const [step, setStep] = useState<Step>(1)
   const [formType, setFormType] = useState<FormType | null>(null)
   const [employees, setEmployees] = useState<Employee[]>([])
@@ -384,7 +386,15 @@ export default function EGovPage() {
 
   return (
     <div style={{ padding: '3rem', maxWidth: '960px', margin: '0 auto' }}>
-      <h1 style={{ fontSize: '2.4rem', fontWeight: 700, color: '#1f2937', marginBottom: '0.5rem' }}>電子申請CSV作成</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
+        <h1 style={{ fontSize: '2.4rem', fontWeight: 700, color: '#1f2937', margin: 0 }}>電子申請CSV作成</h1>
+        <button
+          onClick={() => router.push('/dashboard')}
+          style={{ padding: '0.8rem 2rem', background: '#e5e7eb', color: '#374151', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer' }}
+        >
+          ← トップページへ戻る
+        </button>
+      </div>
       <p style={{ fontSize: '1.4rem', color: '#6b7280', marginBottom: '3rem' }}>
         e-Gov電子申請用のCSVファイルを作成します
       </p>
