@@ -496,8 +496,8 @@ export default function EmployeesPage() {
         </div>
 
         {/* テーブル */}
-        <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1000px' }}>
+        <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflowX: 'auto', overflowY: 'visible' }}>
+          <table style={{ borderCollapse: 'collapse', minWidth: '100%', tableLayout: 'auto' }}>
             <thead>
               <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
                 {visibleColumns.map(col => (
@@ -733,7 +733,7 @@ export default function EmployeesPage() {
 
 
 const thStyle: React.CSSProperties = { padding: '1.5rem', fontSize: '1.5rem', fontWeight: 'bold', textAlign: 'left', whiteSpace: 'nowrap' }
-const tdStyle: React.CSSProperties = { padding: '1.5rem', fontSize: '1.4rem', borderBottom: '1px solid #e5e7eb' }
+const tdStyle: React.CSSProperties = { padding: '1.5rem', fontSize: '1.4rem', borderBottom: '1px solid #e5e7eb', whiteSpace: 'nowrap' }
 const overlayStyle: React.CSSProperties = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }
 const modalStyle: React.CSSProperties = { background: 'white', borderRadius: '1.5rem', width: '90%', maxHeight: '85vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.2)' }
 const modalHeaderStyle: React.CSSProperties = { padding: '2rem 2.5rem', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: 'white', zIndex: 1 }
