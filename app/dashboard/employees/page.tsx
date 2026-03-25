@@ -668,7 +668,7 @@ export default function EmployeesPage() {
                     </div>
                   </th>
                 ))}
-                <th style={thStyle}>従業員操作メニュー</th>
+                <th style={{ ...thStyle, textAlign: 'center', minWidth: '180px' }}>従業員操作メニュー</th>
               </tr>
             </thead>
             <tbody>
