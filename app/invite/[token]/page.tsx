@@ -661,7 +661,7 @@ export default function InvitePage() {
                 )}
                 {fields.map(field => (
                   <React.Fragment key={field.id}>
-                    <div style={field.field_type === 'textarea' || field.field_type === 'file' ? { gridColumn: '1 / -1' } : {}}>
+                    <div style={field.field_type === 'textarea' || field.field_type === 'file' || field.helper_text ? { gridColumn: '1 / -1' } : {}}>
                       <FieldWrapper label={field.field_label} required={field.required} helperText={field.helper_text}>
                         {renderInput(field)}
                       </FieldWrapper>

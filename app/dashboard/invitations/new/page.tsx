@@ -484,11 +484,15 @@ export default function NewInvitationPage() {
                     {groupFields.map(field => {
                       const input = renderFieldInput(field)
                       if (!input) return null
+                      // helper_textがある場合は全幅表示（テキストが折り返しにくくなる）
+                      const fullWidth = field.helper_text ? { gridColumn: '1 / -1' } : {}
                       return (
                         <React.Fragment key={field.id}>
+                          <div style={fullWidth}>
                           <FormField label={field.field_label} required={field.required} helperText={field.helper_text}>
                             {input}
                           </FormField>
+                          </div>
                           {/* 「今年1月1日時点の住所」が「異なる」の場合、詳細住所入力欄を表示 */}
                           {field.field_label.includes('1月1日時点') && formValues[field.field_name] === '異なる' && (
                             <div style={{ gridColumn: '1 / -1' }}>
