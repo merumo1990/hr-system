@@ -385,17 +385,9 @@ export default function EGovPage() {
   const steps = ['書類選択', '従業員選択', '必要情報入力', 'CSV確認・出力']
 
   return (
-    <div style={{ padding: '3rem', maxWidth: '960px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-        <h1 style={{ fontSize: '2.4rem', fontWeight: 700, color: '#1f2937', margin: 0 }}>電子申請CSV作成</h1>
-        <button
-          onClick={() => router.push('/dashboard')}
-          style={{ padding: '0.8rem 2rem', background: '#e5e7eb', color: '#374151', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer' }}
-        >
-          ← トップページへ戻る
-        </button>
-      </div>
-      <p style={{ fontSize: '1.4rem', color: '#6b7280', marginBottom: '3rem' }}>
+    <div style={{ padding: '3rem', maxWidth: '1200px', margin: '0 auto' }}>
+      <h1 style={{ fontSize: '2.8rem', fontWeight: 700, color: '#1f2937', marginBottom: '0.5rem' }}>電子申請CSV作成</h1>
+      <p style={{ fontSize: '1.5rem', color: '#6b7280', marginBottom: '3rem' }}>
         e-Gov電子申請用のCSVファイルを作成します
       </p>
 
@@ -429,32 +421,38 @@ export default function EGovPage() {
       {/* ─ STEP 1: 書類選択 ─ */}
       {step === 1 && (
         <div>
-          <h2 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: '1.5rem', color: '#374151' }}>申請書類を選択してください</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '2rem' }}>
+          <h2 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '2rem', color: '#374151' }}>申請書類を選択してください</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginBottom: '3rem' }}>
             {FORM_TYPES.map(ft => (
               <button
                 key={ft.id}
                 onClick={() => setFormType(ft.id)}
                 style={{
-                  padding: '2rem',
+                  padding: '3rem',
                   border: `2px solid ${formType === ft.id ? ft.color : ft.border}`,
-                  borderRadius: '1rem',
+                  borderRadius: '1.2rem',
                   background: formType === ft.id ? ft.bg : '#fff',
                   cursor: 'pointer',
                   textAlign: 'left',
                   transition: 'all 0.15s',
-                  boxShadow: formType === ft.id ? `0 0 0 3px ${ft.color}33` : 'none',
+                  boxShadow: formType === ft.id ? `0 0 0 3px ${ft.color}33` : '0 1px 4px rgba(0,0,0,0.06)',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', marginBottom: '0.8rem' }}>
-                  <span style={{ fontSize: '2.4rem' }}>{ft.icon}</span>
-                  <span style={{ fontSize: '1.2rem', background: ft.bg, color: ft.color, border: `1px solid ${ft.border}`, borderRadius: '0.4rem', padding: '0.2rem 0.6rem', fontWeight: 600 }}>{ft.category}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
+                  <span style={{ fontSize: '3rem' }}>{ft.icon}</span>
+                  <span style={{ fontSize: '1.3rem', background: ft.bg, color: ft.color, border: `1px solid ${ft.border}`, borderRadius: '0.5rem', padding: '0.3rem 0.8rem', fontWeight: 600 }}>{ft.category}</span>
                 </div>
-                <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1f2937', whiteSpace: 'pre-line', lineHeight: 1.5 }}>{ft.label}</div>
+                <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#1f2937', whiteSpace: 'pre-line', lineHeight: 1.6 }}>{ft.label}</div>
               </button>
             ))}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <button
+              onClick={() => router.push('/dashboard')}
+              style={{ padding: '1rem 3rem', background: '#e5e7eb', color: '#374151', border: 'none', borderRadius: '0.8rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer' }}
+            >
+              ← トップページへ戻る
+            </button>
             <button
               onClick={() => setStep(2)}
               disabled={!formType}
