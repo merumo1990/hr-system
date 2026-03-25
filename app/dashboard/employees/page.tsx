@@ -59,10 +59,10 @@ interface FilterGroup { id: string; conditions: FilterCondition[] }
 const mkId = () => Math.random().toString(36).slice(2)
 const mkCond = (field = ''): FilterCondition => ({ id: mkId(), field, op: 'eq', values: [] })
 const mkGroup = (): FilterGroup => ({ id: mkId(), conditions: [mkCond()] })
-const FIXED_COL_KEYS = new Set(['id', 'name'])
+const FIXED_COL_KEYS = new Set(['employee_number', 'name'])
 
 const FIXED_COLUMNS: Column[] = [
-  { key: 'id',              label: 'ID',         width: '70px',  visible: true,  filterable: false, filterValues: [] },
+  { key: 'employee_number', label: '社員番号',   width: '100px', visible: true,  filterable: false, filterValues: [] },
   { key: 'name',            label: '名前',       width: '150px', visible: true,  filterable: false, filterValues: [] },
   { key: 'email',           label: 'メール',     width: '200px', visible: true,  filterable: false, filterValues: [] },
   { key: 'department',      label: '部署',       width: '120px', visible: true,  filterable: true,  filterValues: [] },
@@ -633,7 +633,11 @@ export default function EmployeesPage() {
                   style={{ background: hoveredRow === emp.id ? '#f0f4ff' : idx % 2 === 0 ? '#f9fafb' : 'white', transition: 'background 0.15s' }}>
                   {visibleColumns.map(col => (
                     <td key={col.key} style={tdStyle}>
-                      {col.key === 'name' ? (
+                      {col.key === 'employee_number' ? (
+                        <span style={{ fontWeight: 600, color: '#6b7280', fontFamily: 'monospace', fontSize: '1.3rem' }}>
+                          {emp.employee_number || String(emp.id).padStart(4, '0')}
+                        </span>
+                      ) : col.key === 'name' ? (
                         (() => {
                           const bizLast = emp.business_last_name || ''
                           const bizFirst = emp.business_first_name || ''
