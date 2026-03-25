@@ -34,6 +34,13 @@ export default function InvitationsPage() {
   const [searchText, setSearchText] = useState('')
   const [filterStatus, setFilterStatus] = useState('all')
   const [filterRole, setFilterRole] = useState('all')
+  const [sortKey, setSortKey] = useState<string>('invited_at')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
+
+  const handleSort = (key: string) => {
+    if (sortKey === key) setSortOrder(o => o === 'asc' ? 'desc' : 'asc')
+    else { setSortKey(key); setSortOrder('asc') }
+  }
   const [formData, setFormData] = useState({
     last_name: '',
     first_name: '',
@@ -216,19 +223,43 @@ export default function InvitationsPage() {
               const matchStatus = filterStatus === 'all' || inv.status === filterStatus
               const matchRole = filterRole === 'all' || (filterRole === 'admin' ? inv.is_admin : !inv.is_admin)
               return matchText && matchStatus && matchRole
+            }).sort((a, b) => {
+              let va: string | number = ''
+              let vb: string | number = ''
+              if (sortKey === 'name') { va = `${a.last_name || ''}${a.first_name || ''}`; vb = `${b.last_name || ''}${b.first_name || ''}` }
+              else if (sortKey === 'status') { va = a.status; vb = b.status }
+              else if (sortKey === 'is_admin') { va = a.is_admin ? 1 : 0; vb = b.is_admin ? 1 : 0 }
+              else if (sortKey === 'invited_at') { va = a.invited_at; vb = b.invited_at }
+              else if (sortKey === 'expires_at') { va = a.expires_at; vb = b.expires_at }
+              else if (sortKey === 'department') { va = a.department || ''; vb = b.department || '' }
+              else if (sortKey === 'position') { va = a.position || ''; vb = b.position || '' }
+              else if (sortKey === 'email') { va = a.email; vb = b.email }
+              const cmp = va < vb ? -1 : va > vb ? 1 : 0
+              return sortOrder === 'asc' ? cmp : -cmp
             })
             return (
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1100px' }}>
             <thead>
               <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
-                <th style={thStyle}>氏名</th>
-                <th style={thStyle}>メールアドレス</th>
-                <th style={thStyle}>部署</th>
-                <th style={thStyle}>役職</th>
-                <th style={thStyle}>権限</th>
-                <th style={thStyle}>ステータス</th>
-                <th style={thStyle}>招待日時</th>
-                <th style={thStyle}>有効期限</th>
+                {[
+                  { key: 'name', label: '氏名' },
+                  { key: 'email', label: 'メールアドレス' },
+                  { key: 'department', label: '部署' },
+                  { key: 'position', label: '役職' },
+                  { key: 'is_admin', label: '権限' },
+                  { key: 'status', label: 'ステータス' },
+                  { key: 'invited_at', label: '招待日時' },
+                  { key: 'expires_at', label: '有効期限' },
+                ].map(col => (
+                  <th key={col.key} onClick={() => handleSort(col.key)} style={{ ...thStyle, cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      {col.label}
+                      <span style={{ fontSize: '1.1rem', opacity: sortKey === col.key ? 1 : 0.35 }}>
+                        {sortKey === col.key && sortOrder === 'desc' ? '▼' : '▲'}
+                      </span>
+                    </div>
+                  </th>
+                ))}
                 <th style={{ ...thStyle, textAlign: 'center', minWidth: '180px' }}>招待操作メニュー</th>
               </tr>
             </thead>
