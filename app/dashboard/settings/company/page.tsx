@@ -44,11 +44,24 @@ const EMPTY_OFFICE: Omit<Office, 'id'> = {
   is_headquarters: false,
 }
 
+interface EGovNumbers {
+  koyoJigyoshoNumber: string
+  shakaiSeiriKigo: string
+  shakaiJigyoshoNumber: string
+}
+
+const EMPTY_EGOV: EGovNumbers = { koyoJigyoshoNumber: '', shakaiSeiriKigo: '', shakaiJigyoshoNumber: '' }
+const LS_KEY = 'ignis_egov_company'
+
 export default function CompanySettingsPage() {
   const [company, setCompany] = useState<CompanyInfo | null>(null)
   const [offices, setOffices] = useState<Office[]>([])
   const [loading, setLoading] = useState(true)
   const [editingCompany, setEditingCompany] = useState(false)
+  const [egovNumbers, setEgovNumbers] = useState<EGovNumbers>(EMPTY_EGOV)
+  const [editingEgov, setEditingEgov] = useState(false)
+  const [egovForm, setEgovForm] = useState<EGovNumbers>(EMPTY_EGOV)
+  const [egovSaved, setEgovSaved] = useState(false)
   const [companyForm, setCompanyForm] = useState<Omit<CompanyInfo, 'id'>>({
     company_name: '', phone: '', postal_code: '', prefecture: '', city: '',
     street: '', building: '', representative_name: '', representative_name_kana: '',
@@ -59,7 +72,13 @@ export default function CompanySettingsPage() {
   const [savingOffice, setSavingOffice] = useState(false)
   const [deletingOfficeId, setDeletingOfficeId] = useState<number | null>(null)
 
-  useEffect(() => { fetchAll() }, [])
+  useEffect(() => {
+    fetchAll()
+    try {
+      const saved = localStorage.getItem(LS_KEY)
+      if (saved) setEgovNumbers(JSON.parse(saved))
+    } catch { /* ignore */ }
+  }, [])
 
   async function fetchAll() {
     setLoading(true)
@@ -138,6 +157,16 @@ export default function CompanySettingsPage() {
     setSavingOffice(false)
   }
 
+  function saveEgov() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(egovForm))
+      setEgovNumbers(egovForm)
+      setEditingEgov(false)
+      setEgovSaved(true)
+      setTimeout(() => setEgovSaved(false), 3000)
+    } catch { alert('保存に失敗しました') }
+  }
+
   async function deleteOffice(id: number) {
     if (!confirm('この事業所を削除しますか？')) return
     setDeletingOfficeId(id)
@@ -209,6 +238,49 @@ export default function CompanySettingsPage() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
                 <InfoItem label="大分類" value={company?.industry_major} />
                 <InfoItem label="中分類" value={company?.industry_minor} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 電子申請番号 */}
+        <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', marginBottom: '2.5rem', overflow: 'hidden' }}>
+          <div style={{ background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', padding: '1.5rem 2.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'white' }}>📮 電子申請番号</div>
+              <div style={{ fontSize: '1.2rem', color: 'rgba(255,255,255,0.75)', marginTop: '0.2rem' }}>e-Gov電子申請CSV作成時に自動入力されます</div>
+            </div>
+            <button
+              onClick={() => { setEgovForm({ ...egovNumbers }); setEditingEgov(true) }}
+              style={{ padding: '0.7rem 1.8rem', background: 'rgba(255,255,255,0.2)', color: 'white', border: '1px solid rgba(255,255,255,0.5)', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 600, cursor: 'pointer' }}
+            >
+              ✏️ 編集
+            </button>
+          </div>
+          <div style={{ padding: '2.5rem' }}>
+            {egovSaved && (
+              <div style={{ background: '#d1fae5', border: '1px solid #6ee7b7', borderRadius: '0.8rem', padding: '1rem 1.5rem', marginBottom: '1.5rem', fontSize: '1.4rem', color: '#065f46', fontWeight: 600 }}>
+                ✓ 保存しました
+              </div>
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+              <div>
+                <div style={{ fontSize: '1.2rem', color: '#999', marginBottom: '0.4rem' }}>事業所番号（雇用保険）</div>
+                <div style={{ fontSize: '1.5rem', color: egovNumbers.koyoJigyoshoNumber ? '#333' : '#bbb', fontWeight: egovNumbers.koyoJigyoshoNumber ? 500 : 400, fontFamily: 'monospace' }}>
+                  {egovNumbers.koyoJigyoshoNumber || '未設定'}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '1.2rem', color: '#999', marginBottom: '0.4rem' }}>事業所整理記号（健康保険）</div>
+                <div style={{ fontSize: '1.5rem', color: egovNumbers.shakaiSeiriKigo ? '#333' : '#bbb', fontWeight: egovNumbers.shakaiSeiriKigo ? 500 : 400, fontFamily: 'monospace' }}>
+                  {egovNumbers.shakaiSeiriKigo || '未設定'}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '1.2rem', color: '#999', marginBottom: '0.4rem' }}>事業所番号（厚生年金保険）</div>
+                <div style={{ fontSize: '1.5rem', color: egovNumbers.shakaiJigyoshoNumber ? '#333' : '#bbb', fontWeight: egovNumbers.shakaiJigyoshoNumber ? 500 : 400, fontFamily: 'monospace' }}>
+                  {egovNumbers.shakaiJigyoshoNumber || '未設定'}
+                </div>
               </div>
             </div>
           </div>
@@ -328,6 +400,41 @@ export default function CompanySettingsPage() {
               <button onClick={saveCompany} disabled={savingCompany} style={{ padding: '1rem 2.5rem', background: savingCompany ? '#ccc' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: savingCompany ? 'not-allowed' : 'pointer' }}>
                 {savingCompany ? '保存中...' : '保存する'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 電子申請番号編集モーダル */}
+      {editingEgov && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem' }}
+          onClick={e => { if (e.target === e.currentTarget) setEditingEgov(false) }}
+        >
+          <div style={{ background: 'white', borderRadius: '2rem', width: '100%', maxWidth: '600px', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+            <div style={{ background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', padding: '2rem 2.5rem', borderRadius: '2rem 2rem 0 0' }}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 900, color: 'white' }}>📮 電子申請番号を編集</div>
+              <div style={{ fontSize: '1.3rem', color: 'rgba(255,255,255,0.8)', marginTop: '0.4rem' }}>電子申請CSV作成時に自動入力されます</div>
+            </div>
+            <div style={{ padding: '2.5rem', display: 'flex', flexDirection: 'column', gap: '1.8rem' }}>
+              <div>
+                <label style={labelStyle}>事業所番号（雇用保険）</label>
+                <input type="text" value={egovForm.koyoJigyoshoNumber} onChange={e => setEgovForm(f => ({ ...f, koyoJigyoshoNumber: e.target.value }))} style={inputStyle} placeholder="例：1234-567890-0" />
+                <div style={{ fontSize: '1.2rem', color: '#9ca3af', marginTop: '0.4rem' }}>雇用保険被保険者資格取得・喪失届に使用</div>
+              </div>
+              <div>
+                <label style={labelStyle}>事業所整理記号（健康保険）</label>
+                <input type="text" value={egovForm.shakaiSeiriKigo} onChange={e => setEgovForm(f => ({ ...f, shakaiSeiriKigo: e.target.value }))} style={inputStyle} placeholder="例：01-ア" />
+                <div style={{ fontSize: '1.2rem', color: '#9ca3af', marginTop: '0.4rem' }}>健康保険・厚生年金保険資格取得・喪失届に使用</div>
+              </div>
+              <div>
+                <label style={labelStyle}>事業所番号（厚生年金保険）</label>
+                <input type="text" value={egovForm.shakaiJigyoshoNumber} onChange={e => setEgovForm(f => ({ ...f, shakaiJigyoshoNumber: e.target.value }))} style={inputStyle} placeholder="例：12345678" />
+                <div style={{ fontSize: '1.2rem', color: '#9ca3af', marginTop: '0.4rem' }}>健康保険・厚生年金保険資格取得・喪失届に使用</div>
+              </div>
+            </div>
+            <div style={{ padding: '1.5rem 2.5rem', borderTop: '1px solid #e5e7eb', display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
+              <button onClick={() => setEditingEgov(false)} style={{ padding: '1rem 2.5rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 600, cursor: 'pointer' }}>キャンセル</button>
+              <button onClick={saveEgov} style={{ padding: '1rem 2.5rem', background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 700, cursor: 'pointer' }}>保存する</button>
             </div>
           </div>
         </div>

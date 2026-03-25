@@ -275,10 +275,27 @@ export default function EGovPage() {
     shakaiSeiriKigo: '',
     shakaiJigyoshoNumber: '',
   })
+  const [savedCompanyInfo, setSavedCompanyInfo] = useState(false)
   const [perEmpData, setPerEmpData] = useState<Record<number, PerEmpData>>({})
   const [searchEmp, setSearchEmp] = useState('')
   const [loading, setLoading] = useState(false)
   const [csvContent, setCsvContent] = useState('')
+
+  // localStorageから事業所番号を復元
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('ignis_egov_company')
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        setCompanyInfo(prev => ({
+          ...prev,
+          koyoJigyoshoNumber: parsed.koyoJigyoshoNumber ?? '',
+          shakaiSeiriKigo: parsed.shakaiSeiriKigo ?? '',
+          shakaiJigyoshoNumber: parsed.shakaiJigyoshoNumber ?? '',
+        }))
+      }
+    } catch { /* ignore */ }
+  }, [])
 
   useEffect(() => {
     setLoading(true)
@@ -519,9 +536,30 @@ export default function EGovPage() {
 
           {/* 事業所情報 */}
           <div style={sectionStyle}>
-            <h3 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#374151', marginBottom: '1.5rem', paddingBottom: '0.8rem', borderBottom: '1px solid #e5e7eb' }}>
-              事業所情報
-            </h3>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', paddingBottom: '0.8rem', borderBottom: '1px solid #e5e7eb' }}>
+              <h3 style={{ fontSize: '1.6rem', fontWeight: 700, color: '#374151', margin: 0 }}>事業所情報</h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                {savedCompanyInfo && (
+                  <span style={{ fontSize: '1.2rem', color: '#10b981', fontWeight: 600 }}>✓ 保存済み</span>
+                )}
+                <button
+                  onClick={() => {
+                    try {
+                      localStorage.setItem('ignis_egov_company', JSON.stringify({
+                        koyoJigyoshoNumber: companyInfo.koyoJigyoshoNumber,
+                        shakaiSeiriKigo: companyInfo.shakaiSeiriKigo,
+                        shakaiJigyoshoNumber: companyInfo.shakaiJigyoshoNumber,
+                      }))
+                      setSavedCompanyInfo(true)
+                      setTimeout(() => setSavedCompanyInfo(false), 3000)
+                    } catch { /* ignore */ }
+                  }}
+                  style={{ padding: '0.5rem 1.2rem', background: '#eff6ff', color: '#3b82f6', border: '1px solid #bfdbfe', borderRadius: '0.6rem', fontSize: '1.2rem', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  💾 番号を保存する
+                </button>
+              </div>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
               <div>
                 <label style={labelStyle}>提出年月日 <span style={{ color: '#ef4444' }}>*</span></label>
