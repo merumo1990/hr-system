@@ -562,7 +562,7 @@ function FormField({ label, required, helperText, children }: { label: string; r
       <label style={{ display: 'block', fontSize: '1.4rem', fontWeight: 600, color: '#333', marginBottom: '0.5rem' }}>
         {label} {required && <span style={{ color: '#ef4444' }}>*</span>}
       </label>
-      {helperText && <p style={{ fontSize: '1.3rem', color: '#6b7280', marginBottom: '0.6rem', background: '#f3f4f6', padding: '0.6rem 1rem', borderRadius: '0.5rem', borderLeft: '3px solid #d1d5db' }}>💡 {helperText}</p>}
+      {helperText && <p style={{ fontSize: '1.25rem', color: '#9ca3af', marginBottom: '0.8rem', lineHeight: 1.7, paddingLeft: '0.2rem' }}>{helperText}</p>}
       {children}
     </div>
   )
