@@ -36,9 +36,11 @@ function getRoleColor(role: Role): string {
 
 export default function RolesPage() {
   const router = useRouter()
-  const { getPermission } = useAdminContext()
+  const { getPermission, roleName } = useAdminContext()
   const myPerm = getPermission('settings_roles')
   const readOnly = myPerm === 'view'
+  // 全権管理者ロールは全権管理者本人のみ編集可能
+  const isSuperAdmin = roleName === '全権管理者'
 
   // hidden の場合はリダイレクト
   useEffect(() => {
@@ -203,17 +205,24 @@ export default function RolesPage() {
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
-                  <button onClick={() => router.push(`/dashboard/settings/roles/${role.id}`)}
-                    style={{ flex: 1, padding: '0.9rem 1.2rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer', minWidth: '100px' }}>
-                    {readOnly ? '👁️ 権限を見る' : '✏️ 権限設定'}
-                  </button>
-                  {!readOnly && (
+                  {/* 全権管理者ロールは全権管理者本人のみ編集可能 */}
+                  {(role.name !== '全権管理者' || isSuperAdmin) ? (
+                    <button onClick={() => router.push(`/dashboard/settings/roles/${role.id}`)}
+                      style={{ flex: 1, padding: '0.9rem 1.2rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer', minWidth: '100px' }}>
+                      {readOnly ? '👁️ 権限を見る' : '✏️ 権限設定'}
+                    </button>
+                  ) : (
+                    <div style={{ flex: 1, padding: '0.9rem 1.2rem', background: '#f3f4f6', color: '#9ca3af', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, textAlign: 'center', minWidth: '100px' }}>
+                      🔒 編集不可
+                    </div>
+                  )}
+                  {!readOnly && (role.name !== '全権管理者' || isSuperAdmin) && (
                     <button onClick={() => { setDuplicateSource(role); setNewRoleName(role.name + ' のコピー'); setNewRoleDesc(role.description || ''); setShowDuplicateModal(true) }}
                       style={{ padding: '0.9rem 1.2rem', background: '#f3f4f6', color: '#374151', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
                       📋 複製
                     </button>
                   )}
-                  {!readOnly && (deleteConfirm === role.id ? (
+                  {!readOnly && (role.name !== '全権管理者' || isSuperAdmin) && (deleteConfirm === role.id ? (
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                       <button onClick={() => handleDelete(role.id)}
                         style={{ padding: '0.9rem 1rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
