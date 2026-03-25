@@ -130,7 +130,14 @@ export default function NewInvitationPage() {
     invited_by: '管理者', is_admin: false, role_level: 'employee',
   })
 
-  useEffect(() => { fetchSchema() }, [])
+  useEffect(() => {
+    fetchSchema()
+    // スキーマ確保: role_idカラムを自動追加（バックグラウンド）
+    fetch('/api/ensure-invitation-schema', { method: 'POST' })
+      .then(r => r.json())
+      .then(d => { if (!d.success && d.needsSql) console.warn('Supabaseで以下のSQLを実行してください: ALTER TABLE employee_invitations ADD COLUMN IF NOT EXISTS role_id integer;') })
+      .catch(() => {})
+  }, [])
 
   const fetchSchema = async () => {
     try {
@@ -236,8 +243,8 @@ export default function NewInvitationPage() {
       const selectedRole = roles.find(r => r.id === formValues.role_id)
       const isAdmin = selectedRole ? selectedRole.is_admin_role : false
 
-      // DB保存（role_idをINSERTに含める）
-      const invPayload: any = {
+      // DB保存（role_idカラムがない場合は除いて再試行）
+      const basePayload: any = {
         last_name: formValues.last_name, first_name: formValues.first_name,
         email: formValues.email, department: formValues.department || '未設定',
         department_code: formValues.department_code || '',
@@ -245,14 +252,17 @@ export default function NewInvitationPage() {
         location: '', invited_by: formValues.invited_by,
         is_admin: isAdmin, token,
         expires_at: expiresAt.toISOString(), status: 'pending',
-        role_id: formValues.role_id || null,
       }
 
-      const { error: dbError } = await supabase
-        .from('employee_invitations').insert([invPayload])
-      if (dbError) {
-        console.error('DB挿入エラー:', dbError)
-        throw new Error(`DB保存エラー: ${dbError.message}`)
+      const { error: e1 } = await supabase
+        .from('employee_invitations').insert([{ ...basePayload, role_id: formValues.role_id || null }])
+      if (e1) {
+        // role_idカラムが存在しない場合はカラムなしで再試行
+        const isColumnError = e1.message?.includes('role_id') || e1.code === '42703' || e1.message?.includes('schema cache')
+        if (!isColumnError) throw new Error(`DB保存エラー: ${e1.message}`)
+        console.warn('role_idカラム未追加のため除いて保存。Supabaseで: ALTER TABLE employee_invitations ADD COLUMN IF NOT EXISTS role_id integer;')
+        const { error: e2 } = await supabase.from('employee_invitations').insert([basePayload])
+        if (e2) throw new Error(`DB保存エラー: ${e2.message}`)
       }
 
       const invitationUrl = `${window.location.origin}/invite/${token}`

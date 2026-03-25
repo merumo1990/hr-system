@@ -41,6 +41,29 @@ const parseOptions = (options?: string | string[]): string[] => {
 // age・gender は employees テーブルに insert しないので除外しない（employee_custom_data 経由で保存）
 const FIXED_FIELDS = ['last_name', 'first_name', 'name', 'email', 'department', 'department_code', 'position', 'employment_type', 'location', 'status', 'join_date']
 
+// 招待のロールIDを解決する（role_idカラムがない場合はis_adminとロール名で推定）
+function resolveRoleId(
+  invitation: any,
+  roles: { id: number; name: string; is_admin_role: boolean; admin_permissions: any }[]
+): number | null {
+  // role_idカラムが存在してかつ値がある場合はそのまま使用
+  if (invitation.role_id) return invitation.role_id
+
+  if (!roles.length) return null
+
+  if (invitation.is_admin) {
+    // 管理者: admin_permissionsがnullでない（全権管理者ではない）ロールを優先
+    const adminRole =
+      roles.find(r => r.is_admin_role && r.admin_permissions !== null) ||
+      roles.find(r => r.is_admin_role)
+    return adminRole?.id ?? null
+  } else {
+    // 従業員: is_admin_role=falseのロール
+    const empRole = roles.find(r => !r.is_admin_role)
+    return empRole?.id ?? null
+  }
+}
+
 // ===== 郵便番号API =====
 const PREF_KANA: Record<string, string> = {
   '北海道':'ホッカイドウ','青森県':'アオモリケン','岩手県':'イワテケン','宮城県':'ミヤギケン',
@@ -132,16 +155,19 @@ export default function InvitePage() {
     last_name: '', first_name: '',
     password: '', password_confirm: '',
   })
+  const [allRoles, setAllRoles] = useState<{ id: number; name: string; is_admin_role: boolean; admin_permissions: any }[]>([])
 
   useEffect(() => { fetchAll() }, [token])
 
   const fetchAll = async () => {
     try {
-      const [invRes, fieldRes, catRes] = await Promise.all([
+      const [invRes, fieldRes, catRes, rolesRes] = await Promise.all([
         supabase.from('employee_invitations').select('*').eq('token', token).eq('status', 'pending').single(),
         supabase.from('form_fields').select('*').eq('is_active', true).order('order_index'),
         supabase.from('form_categories').select('*').eq('is_active', true).order('order_index'),
+        supabase.from('roles').select('id, name, is_admin_role, admin_permissions').order('id'),
       ])
+      setAllRoles(rolesRes.data || [])
       if (invRes.error || !invRes.data) { setError('招待が見つからないか、既に使用されています'); setLoading(false); return }
       if (new Date(invRes.data.expires_at) < new Date()) { setError('この招待リンクは有効期限切れです'); setLoading(false); return }
       setInvitation(invRes.data)
@@ -276,7 +302,7 @@ export default function InvitePage() {
         status: '在籍',
         auth_user_id: authData.user?.id,
         is_admin: invitation.is_admin || false,
-        role_id: invitation.role_id || null,
+        role_id: resolveRoleId(invitation, allRoles),
         age: formData.age ? parseInt(formData.age) : null,
         gender: formData.gender || null,
       }]).select('id').single()
