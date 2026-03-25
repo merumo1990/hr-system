@@ -126,6 +126,7 @@ export default function EmployeesPage() {
   const [tempFilterGroups, setTempFilterGroups] = useState<FilterGroup[]>([])
   const [tempJoinOps, setTempJoinOps] = useState<JoinOp[]>([])
   const [openValDrop, setOpenValDrop] = useState<string | null>(null)
+  const [condInputText, setCondInputText] = useState<Record<string, string>>({})
   // Column modal
   const [colSearch, setColSearch] = useState('')
   const [tempCols, setTempCols] = useState<Column[]>([])
@@ -716,36 +717,64 @@ export default function EmployeesPage() {
                         {/* Value input */}
                         <div style={{ flex: 1, position: 'relative' }}>
                           {cond.field && cond.op !== 'empty' && cond.op !== 'notempty' ? (
-                            <>
-                              <div
-                                onClick={e => { e.stopPropagation(); setOpenValDrop(openValDrop === cond.id ? null : cond.id) }}
-                                style={{ minHeight: '3.8rem', padding: '0.5rem 0.8rem', border: `1px solid ${openValDrop === cond.id ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.6rem', background: 'white', cursor: 'pointer', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}
-                              >
-                                {cond.values.length === 0 && <span style={{ color: '#9ca3af', fontSize: '1.4rem' }}>値を選択…</span>}
-                                {cond.values.map(v => (
-                                  <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.2rem 0.8rem', background: '#eef2ff', color: '#4f46e5', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
-                                    {v}
-                                    <span onClick={ev => { ev.stopPropagation(); toggleCondValue(grp.id, cond.id, v) }} style={{ cursor: 'pointer', fontSize: '1.2rem', color: '#818cf8' }}>×</span>
-                                  </span>
-                                ))}
-                              </div>
-                              {openValDrop === cond.id && (
-                                <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'white', border: '1px solid #e5e7eb', borderRadius: '0.6rem', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 100, maxHeight: '200px', overflowY: 'auto', marginTop: '4px' }}>
-                                  {getFieldOptions(cond.field).length > 0
-                                    ? getFieldOptions(cond.field).map(opt => (
-                                      <div key={opt} onClick={e => { e.stopPropagation(); toggleCondValue(grp.id, cond.id, opt) }}
-                                        style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.8rem', background: cond.values.includes(opt) ? '#eef2ff' : 'white', color: cond.values.includes(opt) ? '#4f46e5' : '#374151' }}>
-                                        <span style={{ width: '1.6rem', height: '1.6rem', border: `2px solid ${cond.values.includes(opt) ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.3rem', background: cond.values.includes(opt) ? '#4f46e5' : 'white', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', color: 'white', flexShrink: 0 }}>
-                                          {cond.values.includes(opt) ? '✓' : ''}
-                                        </span>
-                                        {opt}
-                                      </div>
-                                    ))
-                                    : <div style={{ padding: '1rem 1.2rem', fontSize: '1.3rem', color: '#9ca3af' }}>選択肢がありません（テキスト入力フィールドは直接検索をご利用ください）</div>
-                                  }
+                            (() => {
+                              const opts = getFieldOptions(cond.field)
+                              const hasOpts = opts.length > 0
+                              return hasOpts ? (
+                                // ---- Select field: dropdown ----
+                                <>
+                                  <div
+                                    onClick={e => { e.stopPropagation(); setOpenValDrop(openValDrop === cond.id ? null : cond.id) }}
+                                    style={{ minHeight: '3.8rem', padding: '0.5rem 0.8rem', border: `1px solid ${openValDrop === cond.id ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.6rem', background: 'white', cursor: 'pointer', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}
+                                  >
+                                    {cond.values.length === 0 && <span style={{ color: '#9ca3af', fontSize: '1.4rem' }}>値を選択…</span>}
+                                    {cond.values.map(v => (
+                                      <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.2rem 0.8rem', background: '#eef2ff', color: '#4f46e5', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
+                                        {v}
+                                        <span onClick={ev => { ev.stopPropagation(); toggleCondValue(grp.id, cond.id, v) }} style={{ cursor: 'pointer', fontSize: '1.2rem', color: '#818cf8' }}>×</span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                  {openValDrop === cond.id && (
+                                    <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'white', border: '1px solid #e5e7eb', borderRadius: '0.6rem', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 100, maxHeight: '200px', overflowY: 'auto', marginTop: '4px' }}>
+                                      {opts.map(opt => (
+                                        <div key={opt} onClick={e => { e.stopPropagation(); toggleCondValue(grp.id, cond.id, opt) }}
+                                          style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.8rem', background: cond.values.includes(opt) ? '#eef2ff' : 'white', color: cond.values.includes(opt) ? '#4f46e5' : '#374151' }}>
+                                          <span style={{ width: '1.6rem', height: '1.6rem', border: `2px solid ${cond.values.includes(opt) ? '#4f46e5' : '#d1d5db'}`, borderRadius: '0.3rem', background: cond.values.includes(opt) ? '#4f46e5' : 'white', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', color: 'white', flexShrink: 0 }}>
+                                            {cond.values.includes(opt) ? '✓' : ''}
+                                          </span>
+                                          {opt}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </>
+                              ) : (
+                                // ---- Text field: free input ----
+                                <div style={{ minHeight: '3.8rem', padding: '0.4rem 0.6rem', border: '1px solid #d1d5db', borderRadius: '0.6rem', background: 'white', display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+                                  {cond.values.map(v => (
+                                    <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.2rem 0.8rem', background: '#eef2ff', color: '#4f46e5', borderRadius: '9999px', fontSize: '1.3rem', fontWeight: 600 }}>
+                                      {v}
+                                      <span onClick={() => toggleCondValue(grp.id, cond.id, v)} style={{ cursor: 'pointer', fontSize: '1.2rem', color: '#818cf8' }}>×</span>
+                                    </span>
+                                  ))}
+                                  <input
+                                    type="text"
+                                    placeholder={cond.values.length === 0 ? '値を入力してEnterで確定' : '追加入力…'}
+                                    value={condInputText[cond.id] || ''}
+                                    onChange={e => setCondInputText(prev => ({ ...prev, [cond.id]: e.target.value }))}
+                                    onKeyDown={e => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault()
+                                        const val = (condInputText[cond.id] || '').trim()
+                                        if (val) { toggleCondValue(grp.id, cond.id, val); setCondInputText(prev => ({ ...prev, [cond.id]: '' })) }
+                                      }
+                                    }}
+                                    style={{ flex: 1, minWidth: '120px', border: 'none', outline: 'none', fontSize: '1.4rem', padding: '0.2rem 0.4rem', background: 'transparent' }}
+                                  />
                                 </div>
-                              )}
-                            </>
+                              )
+                            })()
                           ) : (
                             <div style={{ padding: '0.8rem 1rem', border: '1px solid #e5e7eb', borderRadius: '0.6rem', background: '#f3f4f6', color: '#9ca3af', fontSize: '1.4rem' }}>
                               {!cond.field ? '項目を先に選択' : '条件に値は不要です'}
