@@ -113,9 +113,12 @@ const downloadCsv = (rows: string[][], filename: string) => {
 export default function EmployeesPage() {
   const router = useRouter()
   const importRef = useRef<HTMLInputElement>(null)
+  const isFirstLoad = useRef(true)
 
   const [employees, setEmployees] = useState<Employee[]>([])
   const [loading, setLoading] = useState(true)
+  const [savingPref, setSavingPref] = useState(false)
+  const [prefSavedMsg, setPrefSavedMsg] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [hoveredRow, setHoveredRow] = useState<number | null>(null)
   const [showFilterModal, setShowFilterModal] = useState(false)
@@ -144,6 +147,25 @@ export default function EmployeesPage() {
   const fetchAll = async () => {
     try {
       setLoading(true)
+
+      // 初回ロード時のみユーザー設定を取得
+      let prefData: { visibleKeys: string[], order: string[] } | null = null
+      if (isFirstLoad.current) {
+        isFirstLoad.current = false
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user) {
+          const { data: pref } = await supabase
+            .from('user_column_preferences')
+            .select('column_config')
+            .eq('auth_user_id', user.id)
+            .eq('page', 'employees')
+            .single()
+          if (pref?.column_config) {
+            prefData = pref.column_config as { visibleKeys: string[], order: string[] }
+          }
+        }
+      }
+
       const [empRes, fieldRes] = await Promise.all([
         supabase.from('employees').select('*').order('id', { ascending: true }),
         supabase.from('form_fields').select('*').eq('is_active', true).order('order_index'),
@@ -167,7 +189,21 @@ export default function EmployeesPage() {
             filterable: f.field_type === 'select',
             filterValues: f.field_type === 'select' ? parseOptions(f.options) : [],
           }))
-        return [...prev, ...newCols]
+        let allCols = [...prev, ...newCols]
+
+        // 保存済み設定を適用（初回ロード時のみ）
+        if (prefData) {
+          const keyToCol = new Map(allCols.map(c => [c.key, c]))
+          const orderedKeys = [
+            ...prefData.order.filter(k => keyToCol.has(k)),
+            ...allCols.filter(c => !prefData!.order.includes(c.key)).map(c => c.key),
+          ]
+          allCols = orderedKeys.map(k => ({
+            ...keyToCol.get(k)!,
+            visible: FIXED_COL_KEYS.has(k) ? true : prefData!.visibleKeys.includes(k),
+          }))
+        }
+        return allCols
       })
 
       const empData: Employee[] = (empRes.data || []).map(emp => ({
@@ -431,6 +467,30 @@ export default function EmployeesPage() {
 
   const toggleColumn = (key: string) => {
     setColumns(prev => prev.map(c => c.key === key ? { ...c, visible: !c.visible } : c))
+  }
+
+  const saveColumnPreferences = async () => {
+    setSavingPref(true)
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) { alert('ログインが必要です'); return }
+      const visibleKeys = tempCols.filter(c => c.visible).map(c => c.key)
+      const order = tempCols.map(c => c.key)
+      const { error } = await supabase
+        .from('user_column_preferences')
+        .upsert(
+          { auth_user_id: user.id, page: 'employees', column_config: { visibleKeys, order }, updated_at: new Date().toISOString() },
+          { onConflict: 'auth_user_id,page' }
+        )
+      if (error) throw error
+      setPrefSavedMsg('デフォルトとして保存しました！')
+      setTimeout(() => setPrefSavedMsg(''), 3000)
+    } catch (e) {
+      console.error('列設定保存エラー:', e)
+      alert('設定の保存に失敗しました')
+    } finally {
+      setSavingPref(false)
+    }
   }
 
   const handleDeleteClick = (emp: Employee) => { setSelectedEmployee(emp); setShowDeleteConfirm(true) }
@@ -839,7 +899,13 @@ export default function EmployeesPage() {
                 </div>
               </div>
               <div style={modalFooterStyle}>
-                <div />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                  <button onClick={saveColumnPreferences} disabled={savingPref}
+                    style={{ padding: '1rem 2rem', background: '#f0fdf4', color: '#16a34a', border: '2px solid #bbf7d0', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: savingPref ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', opacity: savingPref ? 0.7 : 1 }}>
+                    💾 {savingPref ? '保存中...' : 'デフォルトとして保存'}
+                  </button>
+                  {prefSavedMsg && <span style={{ color: '#16a34a', fontSize: '1.3rem', fontWeight: 600 }}>✓ {prefSavedMsg}</span>}
+                </div>
                 <div style={{ display: 'flex', gap: '1rem' }}>
                   <button onClick={() => setShowColumnModal(false)} style={{ padding: '1rem 2rem', background: 'white', color: '#555', border: '2px solid #d1d5db', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 600, cursor: 'pointer' }}>キャンセル</button>
                   <button onClick={applyColumns} style={{ padding: '1rem 2.5rem', background: '#4f46e5', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.4rem', fontWeight: 'bold', cursor: 'pointer' }}>適用</button>
