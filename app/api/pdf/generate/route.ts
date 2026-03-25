@@ -1,14 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
-import puppeteer from 'puppeteer'
+
+export const maxDuration = 60
 
 export async function POST(req: NextRequest) {
   try {
     const { htmlContent, filename } = await req.json()
 
-    const browser = await puppeteer.launch({
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
-    })
+    let browser
+    // Vercel本番環境では@sparticuz/chromiumを使用
+    if (process.env.VERCEL) {
+      const chromium = await import('@sparticuz/chromium')
+      const puppeteerCore = await import('puppeteer-core')
+      browser = await puppeteerCore.default.launch({
+        args: chromium.default.args,
+        executablePath: await chromium.default.executablePath(),
+        headless: true,
+      })
+    } else {
+      // ローカル開発環境では通常のpuppeteerを使用
+      const puppeteer = await import('puppeteer')
+      browser = await puppeteer.default.launch({
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      })
+    }
 
     const page = await browser.newPage()
     // A4コンテンツ幅(190mm @96dpi≈718px)に固定 → 左右余白10mmで最大幅を確保
