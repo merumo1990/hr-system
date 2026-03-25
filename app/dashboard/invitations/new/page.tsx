@@ -28,6 +28,7 @@ interface FormField {
   required: boolean
   order_index: number
   is_active: boolean
+  helper_text?: string
 }
 
 const parseOptions = (options?: any): string[] => {
