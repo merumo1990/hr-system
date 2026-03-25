@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -147,11 +147,21 @@ export default function NewInvitationPage() {
         supabase.from('roles').select('id, name, is_admin_role').order('is_admin_role').order('id'),
       ])
       setCategories(catRes.data || [])
-      setFields((fieldRes.data || []).sort((a, b) => a.order_index - b.order_index))
+      const sortedFields = (fieldRes.data || []).sort((a: any, b: any) => a.order_index - b.order_index)
+      setFields(sortedFields)
       setRoles(rolesRes.data || [])
       // デフォルト: 最初の非管理者ロールを選択
       const defaultRole = (rolesRes.data || []).find((r: Role) => !r.is_admin_role)
-      if (defaultRole) setFormValues(prev => ({ ...prev, role_id: defaultRole.id, role_level: 'employee' }))
+      const initial: Record<string, any> = {}
+      if (defaultRole) { initial.role_id = defaultRole.id; initial.role_level = 'employee' }
+      // required な select フィールドは最初の選択肢を初期値にセット
+      sortedFields.forEach((f: any) => {
+        if (f.field_type === 'select' && f.required && !FIXED_FIELDS.includes(f.field_name)) {
+          const opts = parseOptions(f.options)
+          if (opts.length > 0) initial[f.field_name] = opts[0]
+        }
+      })
+      setFormValues(prev => ({ ...prev, ...initial }))
     } catch (e) {
       console.error('スキーマ取得エラー:', e)
     } finally { setLoading(false) }
@@ -356,9 +366,11 @@ export default function NewInvitationPage() {
         )
       case 'select': {
         const opts = parseOptions(field.options)
+        const isNoEmpty = field.required && opts.length > 0
+        const displayVal = val || (isNoEmpty ? opts[0] : '')
         return (
-          <select value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle}>
-            <option value="">選択してください</option>
+          <select value={displayVal} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle}>
+            {!isNoEmpty && <option value="">選択してください</option>}
             {opts.map(o => <option key={o} value={o}>{o}</option>)}
           </select>
         )
@@ -471,7 +483,27 @@ export default function NewInvitationPage() {
                     {groupFields.map(field => {
                       const input = renderFieldInput(field)
                       if (!input) return null
-                      return <FormField key={field.id} label={field.field_label} required={field.required}>{input}</FormField>
+                      return (
+                        <React.Fragment key={field.id}>
+                          <FormField label={field.field_label} required={field.required} helperText={field.helper_text}>
+                            {input}
+                          </FormField>
+                          {/* 「今年1月1日時点の住所」が「異なる」の場合、詳細住所入力欄を表示 */}
+                          {field.field_label.includes('1月1日時点') && formValues[field.field_name] === '異なる' && (
+                            <div style={{ gridColumn: '1 / -1' }}>
+                              <FormField label="今年1月1日時点の住所（詳細）" required>
+                                <input
+                                  type="text"
+                                  value={formValues['jan1_address_detail'] || ''}
+                                  onChange={e => handleChange('jan1_address_detail', e.target.value)}
+                                  placeholder="例）東京都渋谷区〇〇1-2-3"
+                                  style={inputStyle}
+                                />
+                              </FormField>
+                            </div>
+                          )}
+                        </React.Fragment>
+                      )
                     })}
                   </div>
                 </div>
@@ -523,12 +555,13 @@ export default function NewInvitationPage() {
   )
 }
 
-function FormField({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+function FormField({ label, required, helperText, children }: { label: string; required?: boolean; helperText?: string; children: React.ReactNode }) {
   return (
     <div>
       <label style={{ display: 'block', fontSize: '1.4rem', fontWeight: 600, color: '#333', marginBottom: '0.5rem' }}>
         {label} {required && <span style={{ color: '#ef4444' }}>*</span>}
       </label>
+      {helperText && <p style={{ fontSize: '1.3rem', color: '#6b7280', marginBottom: '0.6rem', background: '#f3f4f6', padding: '0.6rem 1rem', borderRadius: '0.5rem', borderLeft: '3px solid #d1d5db' }}>💡 {helperText}</p>}
       {children}
     </div>
   )
