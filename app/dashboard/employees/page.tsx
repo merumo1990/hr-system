@@ -37,6 +37,7 @@ interface FormField {
 interface Column {
   key: string
   label: string
+  categoryLabel?: string
   width: string
   visible: boolean
   filterable: boolean
@@ -165,11 +166,15 @@ export default function EmployeesPage() {
         }
       }
 
-      const [empRes, fieldRes] = await Promise.all([
+      const [empRes, fieldRes, catRes] = await Promise.all([
         supabase.from('employees').select('*').order('id', { ascending: true }),
         supabase.from('form_fields').select('*').eq('is_active', true).order('order_index'),
+        supabase.from('form_categories').select('id, category_label').order('order_index'),
       ])
       if (empRes.error) throw empRes.error
+
+      const catMap: Record<number, string> = {}
+      for (const cat of catRes.data || []) catMap[cat.id] = cat.category_label
 
       const fixedKeys = FIXED_COLUMNS.map(c => c.key)
       const customFields: FormField[] = (fieldRes.data || []).filter(
@@ -183,6 +188,7 @@ export default function EmployeesPage() {
           .map(f => ({
             key: f.field_name,
             label: f.field_label,
+            categoryLabel: f.category_id ? catMap[f.category_id] : undefined,
             width: '120px',
             visible: false,
             filterable: f.field_type === 'select',
@@ -861,7 +867,11 @@ export default function EmployeesPage() {
                       : hiddenCols.map(col => (
                         <div key={col.key} onClick={() => colMoveToVisible(col.key)}
                           style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', color: '#374151', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                          <span style={{ color: '#9ca3af', fontSize: '1.2rem' }}>＋</span> {col.label}
+                          <span style={{ color: '#9ca3af', fontSize: '1.2rem' }}>＋</span>
+                          <span style={{ flex: 1 }}>
+                            {col.categoryLabel && <span style={{ fontSize: '1.1rem', color: '#9ca3af', marginRight: '0.4rem' }}>{col.categoryLabel}</span>}
+                            {col.label}
+                          </span>
                         </div>
                       ))
                     }
