@@ -31,6 +31,9 @@ export default function InvitationsPage() {
   const [invitations, setInvitations] = useState<Invitation[]>([])
   const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [searchText, setSearchText] = useState('')
+  const [filterStatus, setFilterStatus] = useState('all')
+  const [filterRole, setFilterRole] = useState('all')
   const [formData, setFormData] = useState({
     last_name: '',
     first_name: '',
@@ -178,7 +181,43 @@ export default function InvitationsPage() {
           </div>
         </div>
 
+        {/* フィルターバー */}
+        <div style={{ background: 'white', borderRadius: '1.5rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', padding: '1.5rem 2rem', marginBottom: '1.5rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <input
+            type="text"
+            placeholder="🔍 氏名・メール・部署で検索"
+            value={searchText}
+            onChange={e => setSearchText(e.target.value)}
+            style={{ flex: 1, minWidth: '220px', padding: '0.9rem 1.2rem', border: '1.5px solid #e5e7eb', borderRadius: '0.8rem', fontSize: '1.4rem', outline: 'none' }}
+          />
+          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ padding: '0.9rem 1.2rem', border: '1.5px solid #e5e7eb', borderRadius: '0.8rem', fontSize: '1.4rem', outline: 'none', background: 'white' }}>
+            <option value="all">すべてのステータス</option>
+            <option value="pending">保留中</option>
+            <option value="accepted">承認済み</option>
+            <option value="expired">期限切れ</option>
+          </select>
+          <select value={filterRole} onChange={e => setFilterRole(e.target.value)} style={{ padding: '0.9rem 1.2rem', border: '1.5px solid #e5e7eb', borderRadius: '0.8rem', fontSize: '1.4rem', outline: 'none', background: 'white' }}>
+            <option value="all">すべての権限</option>
+            <option value="admin">管理者</option>
+            <option value="general">一般</option>
+          </select>
+          {(searchText || filterStatus !== 'all' || filterRole !== 'all') && (
+            <button onClick={() => { setSearchText(''); setFilterStatus('all'); setFilterRole('all') }} style={{ padding: '0.9rem 1.5rem', background: '#f3f4f6', color: '#6b7280', border: '1.5px solid #e5e7eb', borderRadius: '0.8rem', fontSize: '1.4rem', cursor: 'pointer', fontWeight: 600 }}>
+              ✕ クリア
+            </button>
+          )}
+        </div>
+
         <div style={{ background: 'white', borderRadius: '2rem', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', overflow: 'auto' }}>
+          {(() => {
+            const filtered = invitations.filter(inv => {
+              const name = `${inv.last_name || ''} ${inv.first_name || ''}`.trim()
+              const matchText = !searchText || name.includes(searchText) || inv.email.includes(searchText) || (inv.department || '').includes(searchText)
+              const matchStatus = filterStatus === 'all' || inv.status === filterStatus
+              const matchRole = filterRole === 'all' || (filterRole === 'admin' ? inv.is_admin : !inv.is_admin)
+              return matchText && matchStatus && matchRole
+            })
+            return (
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1100px' }}>
             <thead>
               <tr style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
@@ -190,11 +229,11 @@ export default function InvitationsPage() {
                 <th style={thStyle}>ステータス</th>
                 <th style={thStyle}>招待日時</th>
                 <th style={thStyle}>有効期限</th>
-                <th style={thStyle}>操作</th>
+                <th style={{ ...thStyle, textAlign: 'center', minWidth: '180px' }}>招待操作メニュー</th>
               </tr>
             </thead>
             <tbody>
-              {invitations.map((inv, i) => (
+              {filtered.map((inv, i) => (
                 <tr key={inv.id} style={{ background: i % 2 === 0 ? '#f9fafb' : 'white' }}>
                   <td style={tdStyle}>{inv.last_name && inv.first_name ? `${inv.last_name} ${inv.first_name}` : '未設定'}</td>
                   <td style={tdStyle}>{inv.email}</td>
@@ -214,18 +253,29 @@ export default function InvitationsPage() {
                   <td style={tdStyle}>{new Date(inv.expires_at).toLocaleString('ja-JP')}</td>
                   <td style={tdStyle}>
                     <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'center' }}>
-                      <button onClick={() => copyInvitationLink(inv.token)} style={{ padding: '0.8rem 1.5rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', cursor: 'pointer', fontWeight: 'bold' }}>📋 コピー</button>
-                      <button onClick={() => deleteInvitation(inv.id)} style={{ padding: '0.8rem 1.5rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', cursor: 'pointer', fontWeight: 'bold' }}>削除</button>
+                      <button onClick={() => copyInvitationLink(inv.token)} style={{ padding: '0.6rem 1.2rem', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>📋 コピー</button>
+                      <button onClick={() => deleteInvitation(inv.id)} style={{ padding: '0.6rem 1.2rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.6rem', fontSize: '1.2rem', cursor: 'pointer', fontWeight: 'bold' }}>削除</button>
                     </div>
                   </td>
                 </tr>
               ))}
+              {filtered.length === 0 && (
+                <tr><td colSpan={9} style={{ padding: '4rem', textAlign: 'center', color: '#999', fontSize: '1.6rem' }}>該当する招待が見つかりませんでした</td></tr>
+              )}
             </tbody>
           </table>
+            )
+          })()}
         </div>
 
         <div style={{ marginTop: '2rem', textAlign: 'center', fontSize: '1.6rem', color: '#666', fontWeight: 600 }}>
-          {invitations.length}件の招待が見つかりました
+          {invitations.filter(inv => {
+            const name = `${inv.last_name || ''} ${inv.first_name || ''}`.trim()
+            const matchText = !searchText || name.includes(searchText) || inv.email.includes(searchText) || (inv.department || '').includes(searchText)
+            const matchStatus = filterStatus === 'all' || inv.status === filterStatus
+            const matchRole = filterRole === 'all' || (filterRole === 'admin' ? inv.is_admin : !inv.is_admin)
+            return matchText && matchStatus && matchRole
+          }).length} / {invitations.length}件の招待が見つかりました
         </div>
       </div>
 
