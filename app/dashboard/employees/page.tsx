@@ -29,6 +29,7 @@ interface FormField {
   field_name: string
   field_label: string
   field_type: string
+  category_id?: number
   options?: string
   is_active: boolean
   order_index: number
@@ -37,6 +38,7 @@ interface FormField {
 interface Column {
   key: string
   label: string
+  categoryLabel?: string  // カテゴリ名（セクション）
   width: string
   visible: boolean
   filterable: boolean
@@ -157,11 +159,15 @@ export default function EmployeesPage() {
   const fetchAll = async () => {
     try {
       setLoading(true)
-      const [empRes, fieldRes] = await Promise.all([
+      const [empRes, fieldRes, catRes] = await Promise.all([
         supabase.from('employees').select('*').order('id', { ascending: true }),
         supabase.from('form_fields').select('*').eq('is_active', true).order('order_index'),
+        supabase.from('form_categories').select('id, category_label').order('order_index'),
       ])
       if (empRes.error) throw empRes.error
+
+      const catMap: Record<number, string> = {}
+      for (const cat of catRes.data || []) catMap[cat.id] = cat.category_label
 
       const fixedKeys = FIXED_COLUMNS.map(c => c.key)
       const customFields: FormField[] = (fieldRes.data || []).filter(
@@ -175,6 +181,7 @@ export default function EmployeesPage() {
           .map(f => ({
             key: f.field_name,
             label: f.field_label,
+            categoryLabel: f.category_id ? catMap[f.category_id] : undefined,
             width: '120px',
             visible: false,
             filterable: f.field_type === 'select',
@@ -826,7 +833,10 @@ export default function EmployeesPage() {
 
       {/* 表示項目モーダル (SmartHR style) */}
       {showColumnModal && (() => {
-        const hiddenCols = tempCols.filter(c => !c.visible && c.label.toLowerCase().includes(colSearch.toLowerCase()))
+        const hiddenCols = tempCols.filter(c => !c.visible && (
+          c.label.toLowerCase().includes(colSearch.toLowerCase()) ||
+          (c.categoryLabel || '').toLowerCase().includes(colSearch.toLowerCase())
+        ))
         const visibleCols = tempCols.filter(c => c.visible)
         return (
           <div style={overlayStyle}>
@@ -848,8 +858,14 @@ export default function EmployeesPage() {
                       ? <div style={{ padding: '2rem', textAlign: 'center', color: '#9ca3af', fontSize: '1.3rem' }}>項目がありません</div>
                       : hiddenCols.map(col => (
                         <div key={col.key} onClick={() => colMoveToVisible(col.key)}
-                          style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', color: '#374151', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                          <span style={{ color: '#9ca3af', fontSize: '1.2rem' }}>＋</span> {col.label}
+                          style={{ padding: '0.8rem 1.2rem', fontSize: '1.4rem', cursor: 'pointer', color: '#374151', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <span style={{ color: '#9ca3af', fontSize: '1.2rem', flexShrink: 0 }}>＋</span>
+                          <div>
+                            {col.categoryLabel && (
+                              <div style={{ fontSize: '1.1rem', color: '#9ca3af', lineHeight: 1.3 }}>{col.categoryLabel}</div>
+                            )}
+                            <div style={{ lineHeight: 1.4 }}>{col.label}</div>
+                          </div>
                         </div>
                       ))
                     }
@@ -873,7 +889,12 @@ export default function EmployeesPage() {
                       return (
                         <div key={col.key}
                           style={{ padding: '0.9rem 1.2rem', fontSize: '1.4rem', color: isFixed ? '#9ca3af' : '#374151', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                          <span style={{ flex: 1 }}>{col.label}{isFixed && <span style={{ fontSize: '1.1rem', color: '#c4b5fd', marginLeft: '0.4rem' }}>(固定)</span>}</span>
+                          <div style={{ flex: 1 }}>
+                            {col.categoryLabel && (
+                              <div style={{ fontSize: '1.1rem', color: '#9ca3af', lineHeight: 1.3 }}>{col.categoryLabel}</div>
+                            )}
+                            <div style={{ lineHeight: 1.4 }}>{col.label}{isFixed && <span style={{ fontSize: '1.1rem', color: '#c4b5fd', marginLeft: '0.4rem' }}>(固定)</span>}</div>
+                          </div>
                           <div style={{ display: 'flex', gap: '0.4rem' }}>
                             <button onClick={() => colMoveUp(col.key)} disabled={idx === 0} style={{ width: '2.4rem', height: '2.4rem', border: '1px solid #e5e7eb', borderRadius: '0.4rem', background: 'white', cursor: idx === 0 ? 'default' : 'pointer', color: idx === 0 ? '#d1d5db' : '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>▲</button>
                             <button onClick={() => colMoveDown(col.key)} disabled={idx === visibleCols.length - 1} style={{ width: '2.4rem', height: '2.4rem', border: '1px solid #e5e7eb', borderRadius: '0.4rem', background: 'white', cursor: idx === visibleCols.length - 1 ? 'default' : 'pointer', color: idx === visibleCols.length - 1 ? '#d1d5db' : '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>▼</button>
