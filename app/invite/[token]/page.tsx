@@ -179,9 +179,21 @@ export default function InvitePage() {
       }))
       setCategories(catRes.data || [])
       // 招待フォーム設定で「入力可能（edit）」に設定されたフィールドのみ表示
-      setEditableFields((fieldRes.data || []).filter(f =>
+      const filtered = (fieldRes.data || []).filter(f =>
         f.employee_permission === 'edit' && !FIXED_FIELDS.includes(f.field_name)
-      ))
+      )
+      setEditableFields(filtered)
+      // required な select フィールドは最初の選択肢を初期値としてセット
+      const initialSelects: Record<string, any> = {}
+      filtered.forEach(f => {
+        if (f.field_type === 'select' && f.required) {
+          const opts = parseOptions(f.options)
+          if (opts.length > 0) initialSelects[f.field_name] = opts[0]
+        }
+      })
+      if (Object.keys(initialSelects).length > 0) {
+        setFormData(prev => ({ ...prev, ...initialSelects }))
+      }
     } catch (e) {
       console.error('取得エラー:', e)
       setError('招待情報の取得に失敗しました')
@@ -272,9 +284,17 @@ export default function InvitePage() {
     if (!formData.password || formData.password.length < 8) { alert('パスワードは8文字以上で設定してください'); return false }
     if (formData.password !== formData.password_confirm) { alert('パスワードが一致しません'); return false }
     for (const f of editableFields) {
-      if (f.required && f.field_type !== 'file' && !formData[f.field_name]) {
-        alert(`「${f.field_label}」は必須項目です`); return false
+      if (f.required && f.field_type !== 'file') {
+        // required select は初期値がセットされているので空欄チェックをスキップ（最初の選択肢が入っている）
+        const val = formData[f.field_name]
+        if (!val) { alert(`「${f.field_label}」は必須項目です`); return false }
       }
+    }
+    // 「今年1月1日時点の住所」が「異なる」の場合、詳細住所を必須チェック
+    const jan1Field = editableFields.find(f => f.field_label.includes('1月1日時点'))
+    if (jan1Field && formData[jan1Field.field_name] === '異なる' && !formData['jan1_address_detail']) {
+      alert('今年1月1日時点の住所（詳細）を入力してください')
+      return false
     }
     return true
   }
@@ -324,6 +344,10 @@ export default function InvitePage() {
       // birth_date は editableFields に含まれていない場合も保存
       if (formData.birth_date && !customRows.find(r => r.field_name === 'birth_date')) {
         customRows.push({ employee_id: newEmp.id, field_name: 'birth_date', field_value: String(formData.birth_date) })
+      }
+      // 条件付きフィールド（1月1日時点の住所詳細）を保存
+      if (formData['jan1_address_detail']) {
+        customRows.push({ employee_id: newEmp.id, field_name: 'jan1_address_detail', field_value: String(formData['jan1_address_detail']) })
       }
       if (customRows.length > 0) await supabase.from('employee_custom_data').insert(customRows)
       await supabase.from('employee_invitations').update({ status: 'accepted', accepted_at: new Date().toISOString() }).eq('id', invitation.id)
@@ -456,11 +480,33 @@ export default function InvitePage() {
         )
       case 'select': {
         const opts = parseOptions(field.options)
+        // required な select は空欄オプションなし・最初の選択肢をデフォルト
+        const isNoEmpty = field.required && opts.length > 0
+        const displayVal = val || (isNoEmpty ? opts[0] : '')
+        // 「今年1月1日時点の住所」フィールド判定
+        const isJan1Field = field.field_label.includes('1月1日時点')
         return (
-          <select value={val} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle}>
-            <option value="">選択してください</option>
-            {opts.map(o => <option key={o} value={o}>{o}</option>)}
-          </select>
+          <>
+            <select value={displayVal} onChange={e => handleChange(field.field_name, e.target.value)} style={inputStyle}>
+              {!isNoEmpty && <option value="">選択してください</option>}
+              {opts.map(o => <option key={o} value={o}>{o}</option>)}
+            </select>
+            {/* ③: 「異なる」選択時に住所入力フィールドを表示 */}
+            {isJan1Field && displayVal === '異なる' && (
+              <div style={{ marginTop: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '1.4rem', fontWeight: 600, color: '#333', marginBottom: '0.5rem' }}>
+                  今年1月1日時点の住所（詳細） <span style={{ color: '#ef4444' }}>*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData['jan1_address_detail'] || ''}
+                  onChange={e => handleChange('jan1_address_detail', e.target.value)}
+                  placeholder="例）東京都渋谷区〇〇1-2-3"
+                  style={inputStyle}
+                />
+              </div>
+            )}
+          </>
         )
       }
       case 'date':
