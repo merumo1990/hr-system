@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     await browser.close()
 
     const safeFilename = encodeURIComponent(filename || 'document')
-    return new NextResponse(pdf as unknown as BodyInit, {
+    return new NextResponse(Buffer.from(pdf), {
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename*=UTF-8''${safeFilename}.pdf`,
