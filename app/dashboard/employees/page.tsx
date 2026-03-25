@@ -62,6 +62,7 @@ const mkGroup = (): FilterGroup => ({ id: mkId(), conditions: [mkCond()] })
 const FIXED_COL_KEYS = new Set(['name'])
 
 const FIXED_COLUMNS: Column[] = [
+  { key: 'employee_number', label: '社員番号',   width: '100px', visible: true,  filterable: false, filterValues: [] },
   { key: 'name',            label: '名前',       width: '150px', visible: true,  filterable: false, filterValues: [] },
   { key: 'email',           label: 'メール',     width: '200px', visible: true,  filterable: false, filterValues: [] },
   { key: 'department',      label: '部署',       width: '120px', visible: true,  filterable: true,  filterValues: [] },
@@ -71,6 +72,7 @@ const FIXED_COLUMNS: Column[] = [
   { key: 'age',             label: '年齢',       width: '80px',  visible: false, filterable: false, filterValues: [] },
   { key: 'gender',          label: '性別',       width: '80px',  visible: false, filterable: true,  filterValues: ['男性', '女性', 'その他'] },
   { key: 'join_date',       label: '入社日',     width: '130px', visible: true,  filterable: false, filterValues: [] },
+  { key: 'tenure_years',    label: '在籍年数',   width: '100px', visible: false, filterable: false, filterValues: [] },
   { key: 'status',          label: 'ステータス', width: '120px', visible: true,  filterable: true,  filterValues: ['在籍', '休職', '退職', '入社前'] },
 ]
 
