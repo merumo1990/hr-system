@@ -119,6 +119,7 @@ export default function DocumentEditor({ content, onChange }: Props) {
 
   useEffect(() => {
     if (editor && content !== editor.getHTML()) {
+      // @ts-ignore
       editor.commands.setContent(content, false)
     }
   }, [content])

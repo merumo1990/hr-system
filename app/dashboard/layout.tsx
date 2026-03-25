@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { AdminPermission, getAdminPermission } from '@/app/lib/adminFeatures'
 
 export interface AdminContextType {
-  adminPermissions: Record<string, string>
+  adminPermissions: Record<string, string> | null
   roleName: string
   isAdminRole: boolean
   getPermission: (key: string) => AdminPermission
