@@ -25,14 +25,15 @@ type SortKey = 'name' | 'department' | 'role'
 
 export default function RoleAssignPage() {
   const router = useRouter()
-  const { getPermission, roleName } = useAdminContext()
+  const { getPermission, roleName, isAdminRole } = useAdminContext()
   const myPerm = getPermission('settings_roles')
   const readOnly = myPerm === 'view'
   const isSuperAdmin = roleName === '全権管理者'
 
+  // 管理者ロールは settings_roles が hidden でもアクセス可能
   useEffect(() => {
-    if (myPerm === 'hidden') router.push('/dashboard/settings')
-  }, [myPerm])
+    if (myPerm === 'hidden' && !isAdminRole) router.push('/dashboard/settings')
+  }, [myPerm, isAdminRole])
 
   const [roles, setRoles] = useState<Role[]>([])
   const [employees, setEmployees] = useState<Employee[]>([])
