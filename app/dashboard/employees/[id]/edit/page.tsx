@@ -253,7 +253,10 @@ export default function EditEmployeePage({ params }: { params: Promise<{ id: str
       for (const f of fileFields) { const url = await uploadFile(f.field_name, parseInt(id)); if (url) formValues[f.field_name] = url }
       const customFields = fields.filter(f => !FIXED_FIELDS.includes(f.field_name))
       if (customFields.length > 0) {
-        const rows = customFields.filter(f => formValues[f.field_name] !== undefined && formValues[f.field_name] !== '').map(f => ({ employee_id: parseInt(id), field_name: f.field_name, field_value: String(formValues[f.field_name]) }))
+        const rowsRaw = customFields.filter(f => formValues[f.field_name] !== undefined && formValues[f.field_name] !== '').map(f => ({ employee_id: parseInt(id), field_name: f.field_name, field_value: String(formValues[f.field_name]) }))
+        // field_name重複排除（form_fieldsに同名フィールドが複数ある場合の対策）
+        const rowsMap = new Map(rowsRaw.map(r => [r.field_name, r]))
+        const rows = Array.from(rowsMap.values())
         if (rows.length > 0) { const { error } = await supabase.from('employee_custom_data').upsert(rows, { onConflict: 'employee_id,field_name' }); if (error) throw error }
       }
       // ビジネスネームを保存（姓・名別々）
