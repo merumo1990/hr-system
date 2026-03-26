@@ -206,40 +206,42 @@ export default function RolesPage() {
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
-                  {/* 全権管理者ロールは全権管理者本人のみ編集可能 */}
-                  {(role.name !== '全権管理者' || isSuperAdmin) ? (
-                    <button onClick={() => router.push(`/dashboard/settings/roles/${role.id}`)}
-                      style={{ flex: 1, padding: '0.9rem 1.2rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer', minWidth: '100px' }}>
-                      {readOnly ? '👁️ 権限を見る' : '✏️ 権限設定'}
-                    </button>
+                  {/* 全権管理者のみ権限設定・複製・削除が可能。管理者はすべて編集不可 */}
+                  {isSuperAdmin && role.name !== '全権管理者' ? (
+                    <>
+                      <button onClick={() => router.push(`/dashboard/settings/roles/${role.id}`)}
+                        style={{ flex: 1, padding: '0.9rem 1.2rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer', minWidth: '100px' }}>
+                        {readOnly ? '👁️ 権限を見る' : '✏️ 権限設定'}
+                      </button>
+                      {!readOnly && (
+                        <button onClick={() => { setDuplicateSource(role); setNewRoleName(role.name + ' のコピー'); setNewRoleDesc(role.description || ''); setShowDuplicateModal(true) }}
+                          style={{ padding: '0.9rem 1.2rem', background: '#f3f4f6', color: '#374151', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
+                          📋 複製
+                        </button>
+                      )}
+                      {!readOnly && (deleteConfirm === role.id ? (
+                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                          <button onClick={() => handleDelete(role.id)}
+                            style={{ padding: '0.9rem 1rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
+                            確認削除
+                          </button>
+                          <button onClick={() => setDeleteConfirm(null)}
+                            style={{ padding: '0.9rem 1rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', cursor: 'pointer' }}>
+                            ✕
+                          </button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setDeleteConfirm(role.id)}
+                          style={{ padding: '0.9rem 1.2rem', background: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
+                          🗑️
+                        </button>
+                      ))}
+                    </>
                   ) : (
                     <div style={{ flex: 1, padding: '0.9rem 1.2rem', background: '#f3f4f6', color: '#9ca3af', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, textAlign: 'center', minWidth: '100px' }}>
                       🔒 編集不可
                     </div>
                   )}
-                  {!readOnly && (role.name !== '全権管理者' || isSuperAdmin) && (
-                    <button onClick={() => { setDuplicateSource(role); setNewRoleName(role.name + ' のコピー'); setNewRoleDesc(role.description || ''); setShowDuplicateModal(true) }}
-                      style={{ padding: '0.9rem 1.2rem', background: '#f3f4f6', color: '#374151', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
-                      📋 複製
-                    </button>
-                  )}
-                  {!readOnly && (role.name !== '全権管理者' || isSuperAdmin) && (deleteConfirm === role.id ? (
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <button onClick={() => handleDelete(role.id)}
-                        style={{ padding: '0.9rem 1rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
-                        確認削除
-                      </button>
-                      <button onClick={() => setDeleteConfirm(null)}
-                        style={{ padding: '0.9rem 1rem', background: '#e5e7eb', color: '#333', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', cursor: 'pointer' }}>
-                        ✕
-                      </button>
-                    </div>
-                  ) : (
-                    <button onClick={() => setDeleteConfirm(role.id)}
-                      style={{ padding: '0.9rem 1.2rem', background: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer' }}>
-                      🗑️
-                    </button>
-                  ))}
                 </div>
               </div>
             </div>
