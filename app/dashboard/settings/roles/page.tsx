@@ -166,7 +166,7 @@ export default function RolesPage() {
               style={{ padding: '1.2rem 2.5rem', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', borderRadius: '1rem', textDecoration: 'none', fontSize: '1.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.6rem', boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}>
               👥 ロール割り当て管理
             </Link>
-            {!readOnly && (
+            {!readOnly && isSuperAdmin && (
               <button onClick={() => setShowCreateModal(true)}
                 style={{ padding: '1.2rem 2.5rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '1rem', fontSize: '1.5rem', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 12px rgba(102,126,234,0.3)' }}>
                 ＋ 新規ロール作成

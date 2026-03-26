@@ -25,9 +25,10 @@ type SortKey = 'name' | 'department' | 'role'
 
 export default function RoleAssignPage() {
   const router = useRouter()
-  const { getPermission } = useAdminContext()
+  const { getPermission, roleName } = useAdminContext()
   const myPerm = getPermission('settings_roles')
   const readOnly = myPerm === 'view'
+  const isSuperAdmin = roleName === '全権管理者'
 
   useEffect(() => {
     if (myPerm === 'hidden') router.push('/dashboard/settings')
@@ -57,11 +58,19 @@ export default function RoleAssignPage() {
     return emp.id in pendingChanges ? pendingChanges[emp.id] : emp.role_id
   }
 
+  const isSuperAdminRole = (roleId: number | null) => {
+    if (roleId === null) return false
+    return roles.find(r => r.id === roleId)?.name === '全権管理者'
+  }
+
   const handleRoleChange = (empId: number, newRoleId: number | null) => {
     const emp = employees.find(e => e.id === empId)
     if (!emp) return
+    // 全権管理者以外は全権管理者ロールの付与・剥奪を禁止
+    if (!isSuperAdmin) {
+      if (isSuperAdminRole(emp.role_id) || isSuperAdminRole(newRoleId)) return
+    }
     if (newRoleId === emp.role_id) {
-      // 元の値に戻した場合はpending解除
       setPendingChanges(prev => {
         const next = { ...prev }
         delete next[empId]
@@ -236,33 +245,46 @@ export default function RoleAssignPage() {
                     <td style={{ padding: '1.3rem 1.5rem', fontSize: '1.4rem', color: '#6b7280' }}>{emp.department || '-'}</td>
                     <td style={{ padding: '1.3rem 1.5rem', fontSize: '1.3rem', color: '#9ca3af', fontFamily: 'monospace' }}>{emp.employee_id || '-'}</td>
                     <td style={{ padding: '1rem 2rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        <select
-                          value={currentRoleId ?? ''}
-                          onChange={e => !readOnly && handleRoleChange(emp.id, e.target.value === '' ? null : parseInt(e.target.value))}
-              disabled={readOnly}
-                          style={{ flex: 1, padding: '0.7rem 1rem', fontSize: '1.4rem', border: `2px solid ${isDirty ? '#f59e0b' : '#e5e7eb'}`, borderRadius: '0.8rem', outline: 'none', color: '#333', background: isDirty ? '#fffbeb' : 'white', cursor: 'pointer' }}
-                        >
-                          <option value="">未設定</option>
-                          {roles.filter(r => r.is_admin_role).length > 0 && (
-                            <optgroup label="管理者ロール">
-                              {roles.filter(r => r.is_admin_role).map(r => (
-                                <option key={r.id} value={r.id}>{r.name}</option>
-                              ))}
-                            </optgroup>
-                          )}
-                          {roles.filter(r => !r.is_admin_role).length > 0 && (
-                            <optgroup label="従業員ロール">
-                              {roles.filter(r => !r.is_admin_role).map(r => (
-                                <option key={r.id} value={r.id}>{r.name}</option>
-                              ))}
-                            </optgroup>
-                          )}
-                        </select>
-                        <span style={{ padding: '0.4rem 0.8rem', background: badge.bg, color: badge.color, borderRadius: '0.6rem', fontSize: '1.2rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                          {badge.label}
-                        </span>
-                      </div>
+                      {/* 全権管理者行は全権管理者本人のみ操作可能 */}
+                      {!isSuperAdmin && isSuperAdminRole(currentRoleId) ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                          <div style={{ flex: 1, padding: '0.7rem 1rem', fontSize: '1.4rem', background: '#f3f4f6', color: '#9ca3af', borderRadius: '0.8rem', border: '2px solid #e5e7eb' }}>
+                            🔒 変更不可（全権管理者）
+                          </div>
+                          <span style={{ padding: '0.4rem 0.8rem', background: badge.bg, color: badge.color, borderRadius: '0.6rem', fontSize: '1.2rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                            {badge.label}
+                          </span>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                          <select
+                            value={currentRoleId ?? ''}
+                            onChange={e => !readOnly && handleRoleChange(emp.id, e.target.value === '' ? null : parseInt(e.target.value))}
+                            disabled={readOnly}
+                            style={{ flex: 1, padding: '0.7rem 1rem', fontSize: '1.4rem', border: `2px solid ${isDirty ? '#f59e0b' : '#e5e7eb'}`, borderRadius: '0.8rem', outline: 'none', color: '#333', background: isDirty ? '#fffbeb' : 'white', cursor: 'pointer' }}
+                          >
+                            <option value="">未設定</option>
+                            {/* 全権管理者以外は全権管理者ロールを選択肢から除外 */}
+                            {roles.filter(r => r.is_admin_role && (isSuperAdmin || r.name !== '全権管理者')).length > 0 && (
+                              <optgroup label="管理者ロール">
+                                {roles.filter(r => r.is_admin_role && (isSuperAdmin || r.name !== '全権管理者')).map(r => (
+                                  <option key={r.id} value={r.id}>{r.name}</option>
+                                ))}
+                              </optgroup>
+                            )}
+                            {roles.filter(r => !r.is_admin_role).length > 0 && (
+                              <optgroup label="従業員ロール">
+                                {roles.filter(r => !r.is_admin_role).map(r => (
+                                  <option key={r.id} value={r.id}>{r.name}</option>
+                                ))}
+                              </optgroup>
+                            )}
+                          </select>
+                          <span style={{ padding: '0.4rem 0.8rem', background: badge.bg, color: badge.color, borderRadius: '0.6rem', fontSize: '1.2rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                            {badge.label}
+                          </span>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 )
