@@ -207,7 +207,7 @@ export default function RolesPage() {
 
                 <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
                   {/* 全権管理者のみ権限設定・複製・削除が可能。管理者はすべて編集不可 */}
-                  {isSuperAdmin && role.name !== '全権管理者' ? (
+                  {isSuperAdmin ? (
                     <>
                       <button onClick={() => router.push(`/dashboard/settings/roles/${role.id}`)}
                         style={{ flex: 1, padding: '0.9rem 1.2rem', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white', border: 'none', borderRadius: '0.8rem', fontSize: '1.3rem', fontWeight: 700, cursor: 'pointer', minWidth: '100px' }}>
